@@ -137,13 +137,6 @@ export function ReaderOutline({
     <nav
       ref={rootRef}
       aria-label={t('reader.sections')}
-      onPointerEnter={keepOpen}
-      onPointerLeave={scheduleClose}
-      onFocus={keepOpen}
-      onBlur={(event) => {
-        const next = event.relatedTarget;
-        if (!(next instanceof Node) || !event.currentTarget.contains(next)) scheduleClose();
-      }}
       className="pointer-events-none absolute inset-y-3 right-6 z-20 flex w-12 flex-col items-end max-md:hidden"
     >
       <div className="relative my-auto flex min-h-0 w-full flex-col items-end">
@@ -159,6 +152,13 @@ export function ReaderOutline({
         </div>
         <div
           ref={listRef}
+          onPointerEnter={keepOpen}
+          onPointerLeave={scheduleClose}
+          onFocus={keepOpen}
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (!(next instanceof Node) || !event.currentTarget.contains(next)) scheduleClose();
+          }}
           className="pointer-events-auto mt-2 flex min-h-0 w-full scrollbar-none flex-col items-end overflow-y-auto [&::-webkit-scrollbar]:hidden"
         >
           {sections.map((section, index) => {
@@ -195,6 +195,8 @@ export function ReaderOutline({
         {total > 0 ? (
           <div
             data-reader-outline-panel=""
+            onPointerEnter={keepOpen}
+            onPointerLeave={scheduleClose}
             className={cn(
               'pointer-events-auto absolute top-1/2 right-full z-10 mr-2 w-max max-w-[calc(100vw-7rem)] -translate-y-1/2 flex-col rounded-xl border border-border bg-popover p-1.5 shadow-lg before:absolute before:inset-y-0 before:-right-2 before:w-2 before:content-[""]',
               open ? 'flex' : 'hidden',

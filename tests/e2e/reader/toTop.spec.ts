@@ -32,6 +32,32 @@ test('the back-to-top icon sits under the rail and returns to the first line', a
     .toBe(0);
 });
 
+test('hovering the back-to-top icon never opens the outline panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await openApp(page, fixtures);
+  await page.getByRole('button', { name: /First post/ }).click();
+
+  const nav = page
+    .getByRole('region', { name: 'Reader' })
+    .getByRole('navigation', { name: 'Article sections' });
+  const panel = nav.locator('[data-reader-outline-panel]');
+  const toTop = nav.getByRole('button', { name: 'Back to top' });
+  await expect(panel).toBeHidden();
+
+  // The icon lives in the rail but outside the section track, so it neither opens the panel
+  // on hover nor on the click that focuses it.
+  await toTop.hover();
+  await page.waitForTimeout(300);
+  await expect(panel).toBeHidden();
+
+  await toTop.click();
+  await page.waitForTimeout(300);
+  await expect(panel).toBeHidden();
+
+  await nav.getByRole('button', { name: 'Section 20', exact: true }).hover();
+  await expect(panel).toBeVisible();
+});
+
 test('a short pane scrolls the rows instead of pushing the icon out', async ({ page }) => {
   const many: Fixtures = {
     ...baseFixtures,
