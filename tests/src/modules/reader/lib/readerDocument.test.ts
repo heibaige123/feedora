@@ -2,6 +2,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { loadDiagrams } from '@/modules/reader/lib/diagrams';
 import { loadHighlight } from '@/modules/reader/lib/highlight';
 import { buildDocument } from '@/modules/reader/lib/readerDocument';
 import { transformCodeBlocks } from '@/modules/reader/lib/codeBlocks';
@@ -14,9 +15,15 @@ const HTML = `<p>Body</p>
 
 const base: ReaderOptions = { codeWrap: false, showCodeLanguage: true, highlight: true };
 
-// The highlighter is a lazily imported module now; the app warms it on idle.
+const palette = { bg: '#ffffff', fg: '#1c1c1e', muted: '#66615a' };
+const DIAGRAM = `<pre><code class="language-mermaid">flowchart LR
+  A["One"] --> B["Two"]
+</code></pre>`;
+
+// Both code renderers are lazily imported modules; the app warms them on demand.
 beforeAll(async () => {
   await loadHighlight();
+  await loadDiagrams();
 });
 
 describe('transformCodeBlocks', () => {
@@ -50,6 +57,32 @@ describe('transformCodeBlocks', () => {
   });
 });
 
+describe('mermaid fences', () => {
+  it('draws the diagram in the host and keeps the fence source for copying', () => {
+    const out = transformCodeBlocks(DIAGRAM, base, 'en', palette);
+    expect(out).toContain('class="code-diagram"');
+    expect(out).toContain('src="data:image/svg+xml;charset=utf-8,%3Csvg');
+    expect(out).toContain('alt="Diagram"');
+    expect(out).not.toContain('<pre');
+    expect(out).toContain('data-code="flowchart LR');
+    expect(out).toContain('>mermaid<');
+  });
+
+  it('never asks Google for a font, whatever the platform', () => {
+    const out = transformCodeBlocks(DIAGRAM, base, 'en', palette);
+    expect(out).not.toContain('fonts.googleapis.com');
+    expect(out).not.toContain('@import');
+  });
+
+  it('leaves families the renderer does not draw as a code block', () => {
+    const gantt = '<pre><code class="language-mermaid">gantt\n  title T</code></pre>';
+    const out = transformCodeBlocks(gantt, base, 'en', palette);
+    expect(out).toContain('<pre');
+    expect(out).not.toContain('code-diagram');
+    expect(out).toContain('>mermaid<');
+  });
+});
+
 describe('buildDocument', () => {
   const detail = {
     id: 'a1',
@@ -76,6 +109,12 @@ describe('buildDocument', () => {
     const doc = buildDocument(detail, theme, base, 'en');
     expect(doc).toContain('.hljs-keyword');
     expect(doc).toContain('hljs-comment');
+  });
+
+  it('ships the diagram surface so a rendered fence stays inside the column', () => {
+    const doc = buildDocument(detail, theme, base, 'en');
+    expect(doc).toContain('.code-diagram {');
+    expect(doc).toContain('.code-diagram img');
   });
 
   it('adds a base element so relative URLs resolve against the article', () => {

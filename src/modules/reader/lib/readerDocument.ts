@@ -67,7 +67,13 @@ export function buildDocument(
   locale: Locale,
 ): string {
   const raw = detail.contentHtml ?? escapeHtml(detail.summary ?? '');
-  const body = transformCodeBlocks(raw, options, locale);
+  const bodyFg = theme.dark ? '#ececec' : '#1c1c1e';
+  const bodyMuted = theme.dark ? '#a1a1a6' : '#66615a';
+  const body = transformCodeBlocks(raw, options, locale, {
+    bg: theme.background,
+    fg: bodyFg,
+    muted: bodyMuted,
+  });
   const meta = [detail.author, detail.siteName ?? detail.feedTitle]
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(' · ');
@@ -101,13 +107,13 @@ ${base}
   body {
     margin: 0; padding: 28px 32px 96px;
     font: 16px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    color: ${theme.dark ? '#ececec' : '#1c1c1e'};
+    color: ${bodyFg};
     background: ${theme.background};
     overflow-wrap: break-word;
   }
   .column { max-width: 44rem; margin: 0 auto; }
   h1.title { margin: 0; font-size: 26px; line-height: 1.35; letter-spacing: -0.01em; }
-  p.meta { margin: 10px 0 30px; font-size: 12px; color: ${theme.dark ? '#a1a1a6' : '#66615a'}; }
+  p.meta { margin: 10px 0 30px; font-size: 12px; color: ${bodyMuted}; }
   .body > :first-child { margin-top: 0; }
   .body p { margin: 1.1em 0; }
   .body img, .body video, .body iframe { max-width: 100%; height: auto; border-radius: 6px; }
@@ -119,7 +125,7 @@ ${base}
   .code-meta {
     display: flex; align-items: center; gap: 8px;
     padding: 3px 6px 3px 12px; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: ${theme.dark ? '#a1a1a6' : '#66615a'};
+    color: ${bodyMuted};
     background: transparent;
     border-bottom: 1px solid rgba(127,127,127,.18);
     user-select: none;
@@ -138,6 +144,10 @@ ${base}
   .code-copy[data-copied='true'] { opacity: 1; color: ${theme.dark ? '#98c379' : '#3a7339'}; }
   .code-copy[data-copied='true'] .icon-copy { display: none; }
   .code-copy[data-copied='true'] .icon-done { display: block; }
+  /* A diagram fits the column like any body image; the overlay is where a wide
+     graph gets its own size. */
+  .code-diagram { padding: 12px; text-align: center; }
+  .code-diagram img { margin: 0 auto; }
   .body .code > pre { margin: 0; border-radius: 0; background: transparent; }
   /* Token colors are recomputed for AA contrast on the code surface. */
   .hljs-comment, .hljs-quote { color: ${theme.dark ? '#9aa0ab' : '#63636a'}; font-style: italic; }

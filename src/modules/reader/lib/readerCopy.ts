@@ -46,7 +46,10 @@ function onCodeClick(event: Event): void {
   if (!isElement(event.target)) return;
   const button = event.target.closest('.code-copy');
   if (!button) return;
-  const text = button.closest('.code')?.querySelector('pre')?.textContent ?? '';
+  const text =
+    button.getAttribute('data-code') ??
+    button.closest('.code')?.querySelector('pre')?.textContent ??
+    '';
   if (!text) return;
   void writeClipboard(text).then((copied) => {
     if (copied) flashCopied(button);

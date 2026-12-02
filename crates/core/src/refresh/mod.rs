@@ -98,14 +98,17 @@ impl Core {
         began: Instant,
         response: feedora_feed::FetchResponse,
     ) -> AppResult<RefreshResult> {
-        let parsed =
-            match feedora_feed::parse_feed(&response.body, response.content_type.as_deref()) {
-                Ok(parsed) => parsed,
-                Err(error) => {
-                    self.record_failure(feed, &error, log_id, began)?;
-                    return Ok(failure_result(feed_id, &error, began));
-                }
-            };
+        let parsed = match feedora_feed::parse_feed(
+            &response.body,
+            response.content_type.as_deref(),
+            Some(&response.final_url),
+        ) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                self.record_failure(feed, &error, log_id, began)?;
+                return Ok(failure_result(feed_id, &error, began));
+            }
+        };
 
         let total_entries = parsed.entries.len() as i32;
         let inserted = self.ingest(feed_id, &parsed)?;

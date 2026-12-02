@@ -96,6 +96,7 @@ export const enUi: Record<MessageKey, string> = {
   'reader.unknownFeed': 'Unknown source',
   'reader.codeCopy': 'Copy code',
   'reader.codeCopied': 'Copied',
+  'reader.diagram': 'Diagram',
   'reader.sections': 'Article sections',
   'reader.progress': 'Reading progress {percent}%',
 

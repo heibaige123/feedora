@@ -256,6 +256,31 @@ html.light {
   translate: none;
 }
 
+/* MingCute's refresh glyph repeats every 180°, so the stock 1s spin reads as a 2 Hz
+   flicker; one turn per 2s is trackable at 16px. */
+.refresh-busy {
+  animation: refresh-turn 2s linear infinite;
+}
+
+@keyframes refresh-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Turning is the motion these readers opted out of; fade still says "working". */
+@media (prefers-reduced-motion: reduce) {
+  .refresh-busy {
+    animation: refresh-fade 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes refresh-fade {
+  50% {
+    opacity: 0.4;
+  }
+}
+
 @media (max-width: 767px) {
   .touch-bar [data-slot='button'] {
     min-width: 2.25rem;

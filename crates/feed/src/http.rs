@@ -171,7 +171,13 @@ impl FeedClient {
                 .map_err(|source| network_error(url, &source))?;
             let status = response.status();
 
-            if status.is_redirection() {
+            // 304 sits in the 3xx range but is not a redirect: it carries no
+            // Location and must short-circuit before the redirect branch.
+            if status == reqwest::StatusCode::NOT_MODIFIED {
+                return Ok(None);
+            }
+
+            if is_followable_redirect(status) {
                 if redirects >= MAX_REDIRECTS {
                     return Err(AppError::network("Too many redirects"));
                 }
@@ -189,9 +195,6 @@ impl FeedClient {
                 continue;
             }
 
-            if status == reqwest::StatusCode::NOT_MODIFIED {
-                return Ok(None);
-            }
             if !status.is_success() {
                 return Err(status_error(current.as_ref(), status));
             }
@@ -228,6 +231,10 @@ impl ResponseMeta {
             last_modified: self.last_modified,
         }
     }
+}
+
+fn is_followable_redirect(status: reqwest::StatusCode) -> bool {
+    matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308)
 }
 
 fn append_capped(body: &mut Vec<u8>, chunk: &[u8], max_bytes: usize) -> bool {
@@ -286,6 +293,18 @@ fn status_error(url: &str, status: reqwest::StatusCode) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_real_redirects_only() {
+        for code in [301, 302, 303, 307, 308] {
+            let status = reqwest::StatusCode::from_u16(code).expect("valid status");
+            assert!(is_followable_redirect(status), "{code} should be followed");
+        }
+        for code in [300, 304, 305, 399] {
+            let status = reqwest::StatusCode::from_u16(code).expect("valid status");
+            assert!(!is_followable_redirect(status), "{code} is not a redirect");
+        }
+    }
 
     #[test]
     fn stops_a_body_that_crosses_the_cap() {

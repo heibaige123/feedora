@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 export interface ShortcutHandlers {
   onAdd?: () => void;
@@ -27,60 +27,53 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function useShortcuts(handlers: ShortcutHandlers): void {
-  const latest = useRef(handlers);
+  // The DOM listener is registered once, but it must see the handlers of the
+  // latest committed render; `useEffectEvent` is exactly that, without the ref.
+  const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.key === 'Escape') {
+      if (handlers.blocked || hasOpenPopup()) return;
+      handlers.onEscape?.();
+      return;
+    }
 
-  // Written after the commit, not during render: the listeners read a ref, so a
-  // concurrent render that never commits can never publish half-built handlers.
-  useEffect(() => {
-    latest.current = handlers;
-  });
+    if (handlers.blocked || hasOpenPopup()) return;
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.isComposing) return;
-      const current = latest.current;
-
-      if (event.key === 'Escape') {
-        if (current.blocked || hasOpenPopup()) return;
-        current.onEscape?.();
-        return;
-      }
-
-      if (current.blocked || hasOpenPopup()) return;
-
-      if (event.metaKey || event.ctrlKey) {
-        if (event.altKey || event.shiftKey) return;
-        const action =
-          event.code === 'KeyN'
-            ? current.onAdd
-            : event.code === 'Comma'
-              ? current.onSettings
-              : event.code === 'KeyR'
-                ? current.onRefresh
-                : undefined;
-        if (action === undefined) return;
-        event.preventDefault();
-        action();
-        return;
-      }
-
-      if (event.altKey) return;
-      if (isTyping(event.target)) return;
-
+    if (event.metaKey || event.ctrlKey) {
+      if (event.altKey || event.shiftKey) return;
       const action =
-        event.key === 'j'
-          ? () => current.onStep?.(1)
-          : event.key === 'k'
-            ? () => current.onStep?.(-1)
-            : event.key === '?'
-              ? current.onHelp
+        event.code === 'KeyN'
+          ? handlers.onAdd
+          : event.code === 'Comma'
+            ? handlers.onSettings
+            : event.code === 'KeyR'
+              ? handlers.onRefresh
               : undefined;
       if (action === undefined) return;
       event.preventDefault();
       action();
-    };
+      return;
+    }
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    if (event.altKey) return;
+    if (isTyping(event.target)) return;
+
+    const action =
+      event.key === 'j'
+        ? () => handlers.onStep?.(1)
+        : event.key === 'k'
+          ? () => handlers.onStep?.(-1)
+          : event.key === '?'
+            ? handlers.onHelp
+            : undefined;
+    if (action === undefined) return;
+    event.preventDefault();
+    action();
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent): void => onKeyDown(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
   }, []);
 }

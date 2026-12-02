@@ -32,7 +32,11 @@ impl Core {
         let normalized = normalize_input(input)?;
         let response = self.fetch_once(&normalized).await?;
 
-        if let Ok(parsed) = parse_feed(&response.body, response.content_type.as_deref()) {
+        if let Ok(parsed) = parse_feed(
+            &response.body,
+            response.content_type.as_deref(),
+            Some(&response.final_url),
+        ) {
             return Ok(DiscoverResult {
                 normalized_url: response.final_url.clone(),
                 candidates: vec![Candidate {
@@ -58,7 +62,11 @@ impl Core {
             let Ok(probed) = self.fetch_once(&candidate).await else {
                 continue;
             };
-            if let Ok(parsed) = parse_feed(&probed.body, probed.content_type.as_deref()) {
+            if let Ok(parsed) = parse_feed(
+                &probed.body,
+                probed.content_type.as_deref(),
+                Some(&probed.final_url),
+            ) {
                 return Ok(DiscoverResult {
                     normalized_url: probed.final_url.clone(),
                     candidates: vec![Candidate {
@@ -186,7 +194,11 @@ impl Core {
         normalized: &str,
     ) -> AppResult<(ParsedFeed, feedora_feed::FetchResponse)> {
         let response = self.fetch_once(normalized).await?;
-        if let Ok(parsed) = parse_feed(&response.body, response.content_type.as_deref()) {
+        if let Ok(parsed) = parse_feed(
+            &response.body,
+            response.content_type.as_deref(),
+            Some(&response.final_url),
+        ) {
             return Ok((parsed, response));
         }
 
@@ -196,7 +208,11 @@ impl Core {
             let Ok(probed) = self.fetch_once(&candidate.url).await else {
                 continue;
             };
-            if let Ok(parsed) = parse_feed(&probed.body, probed.content_type.as_deref()) {
+            if let Ok(parsed) = parse_feed(
+                &probed.body,
+                probed.content_type.as_deref(),
+                Some(&probed.final_url),
+            ) {
                 return Ok((parsed, probed));
             }
         }

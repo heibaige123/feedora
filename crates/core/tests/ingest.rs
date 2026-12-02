@@ -62,7 +62,7 @@ fn all(core: &Core) -> feedora_core::ArticleListResult {
 }
 
 fn parse() -> feedora_feed::ParsedFeed {
-    feedora_feed::parse_feed(RSS.as_bytes(), Some("application/rss+xml")).expect("parse")
+    feedora_feed::parse_feed(RSS.as_bytes(), Some("application/rss+xml"), None).expect("parse")
 }
 
 #[test]

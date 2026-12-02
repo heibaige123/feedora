@@ -91,6 +91,7 @@ export const zhUi = {
   'reader.unknownFeed': '未知来源',
   'reader.codeCopy': '复制代码',
   'reader.codeCopied': '已复制',
+  'reader.diagram': '图表',
   'reader.sections': '文章章节',
   'reader.progress': '阅读进度 {percent}%',
 

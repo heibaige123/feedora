@@ -124,12 +124,15 @@ function ArticleListView({
               size="icon-sm"
               aria-label={t('articles.refreshFeed')}
               title={t('articles.refreshFeed')}
+              aria-busy={refreshing || undefined}
               disabled={refreshing}
+              focusableWhenDisabled={refreshing}
+              className={cn(refreshing && 'cursor-progress')}
               onClick={onRefreshFeed}
             >
               <IconRefresh
                 aria-hidden
-                className={cn('size-[16px]', refreshing && 'animate-spin')}
+                className={cn('size-[16px]', refreshing && 'refresh-busy')}
               />
             </Button>
           ) : null}

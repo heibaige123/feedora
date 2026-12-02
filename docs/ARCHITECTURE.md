@@ -31,7 +31,7 @@ src/
 │   ├── library/    sidebar, article list, selection, fetching (components, hooks, model)
 │   ├── reader/     reading pane + body-document pipeline (components, lib: readerDocument,
 │   │               readerCopy, readerImages, readerKeys, readerLinkTip, codeBlocks, highlight,
-│   │               highlightRuntime, highlightLanguages, preview)
+│   │               highlightRuntime, highlightLanguages, diagrams, diagramRuntime, preview)
 │   ├── feeds/      subscribe and edit (components, lib/feedIcon, model/addFeed)
 │   ├── taxonomy/   groups and tags (components: pickers, hooks: useTaxonomy, useTaxonomyDraft,
 │   │               lib: normalisation, merge, toggle)

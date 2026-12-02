@@ -4,8 +4,9 @@ import { baseFixtures } from '../support/fixtures';
 import type { Fixtures } from '../support/fixtures';
 import { openApp } from '../support/harness';
 
+// Bigger than the viewport once zoomed: a picture that still fits cannot pan.
 const IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='100'%3E%3Crect width='160' height='100' fill='%23b08968'/%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000'%3E%3Crect width='1600' height='1000' fill='%23b08968'/%3E%3C/svg%3E";
 
 const fixtures: Fixtures = {
   ...baseFixtures,
@@ -13,7 +14,7 @@ const fixtures: Fixtures = {
     ...baseFixtures.details,
     a1: {
       ...baseFixtures.details.a1!,
-      contentHtml: `${baseFixtures.details.a1!.contentHtml}<p><img id="diagram" src="${IMAGE}" alt="Diagram" width="160" height="100"></p>`,
+      contentHtml: `${baseFixtures.details.a1!.contentHtml}<p><img id="diagram" src="${IMAGE}" alt="Diagram" width="1600" height="1000"></p>`,
     },
   },
 };
@@ -59,17 +60,21 @@ async function openZoom(page: import('@playwright/test').Page): Promise<{
   return { dialog, image: dialog.locator('img') };
 }
 
+// The library puts the zoom transform on the content box it wraps the picture
+// in, not on the picture itself.
 async function zoomOf(
-  image: import('@playwright/test').Locator,
+  dialog: import('@playwright/test').Locator,
 ): Promise<{ scale: number; x: number; y: number }> {
-  const value = await image.evaluate((node) => getComputedStyle(node).transform);
+  const value = await dialog
+    .locator('.lightbox-canvas')
+    .evaluate((node) => getComputedStyle(node).transform);
   const matrix = /matrix\(([^)]+)\)/.exec(value);
   const parts = matrix ? matrix[1]!.split(',').map(Number) : [1, 0, 0, 1, 0, 0];
   return { scale: parts[0]!, x: parts[4] ?? 0, y: parts[5] ?? 0 };
 }
 
-async function zoomPercent(image: import('@playwright/test').Locator): Promise<number> {
-  return Math.round((await zoomOf(image)).scale * 100);
+async function zoomPercent(dialog: import('@playwright/test').Locator): Promise<number> {
+  return Math.round((await zoomOf(dialog)).scale * 100);
 }
 
 test('the wheel zooms around the cursor and the reset chip restores the fit', async ({ page }) => {
@@ -79,13 +84,13 @@ test('the wheel zooms around the cursor and the reset chip restores the fit', as
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -240);
 
-  await expect.poll(() => zoomPercent(image)).toBeGreaterThan(100);
+  await expect.poll(() => zoomPercent(dialog)).toBeGreaterThan(100);
   const chip = dialog.getByRole('button', { name: 'Reset zoom' });
   await expect(chip).toBeVisible();
 
   await chip.click();
   await expect(chip).toHaveCount(0);
-  await expect.poll(() => zoomPercent(image)).toBe(100);
+  await expect.poll(() => zoomPercent(dialog)).toBe(100);
 });
 
 test('dragging pans a zoomed image without closing the overlay', async ({ page }) => {
@@ -95,17 +100,18 @@ test('dragging pans a zoomed image without closing the overlay', async ({ page }
 
   await page.mouse.move(center.x, center.y);
   await page.mouse.wheel(0, -480);
-  await expect.poll(() => zoomPercent(image)).toBeGreaterThan(150);
+  await expect.poll(() => zoomPercent(dialog)).toBeGreaterThan(150);
+
+  const before = await zoomOf(dialog);
 
   await page.mouse.down();
   await page.mouse.move(center.x - 30, center.y - 20, { steps: 5 });
   await page.mouse.up();
 
-  const panned = await zoomOf(image);
-  expect(panned.x).not.toBe(0);
-  expect(panned.y).not.toBe(0);
+  await expect.poll(async () => (await zoomOf(dialog)).x).not.toBe(before.x);
+  await expect.poll(async () => (await zoomOf(dialog)).y).not.toBe(before.y);
   await expect(dialog).toBeVisible();
 
   await page.mouse.dblclick(center.x, center.y);
-  await expect.poll(() => zoomPercent(image)).toBe(100);
+  await expect.poll(() => zoomPercent(dialog)).toBe(100);
 });

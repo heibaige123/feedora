@@ -115,6 +115,9 @@ on release.
 - **Top bars.** All three columns carry a 44px (`h-11`) header with a bottom hairline, **in every state** —
   they are the only drag surface on macOS. The list bar shows the feed's 20px avatar and name, then three
   28px ghost actions: refresh (feed view only), unread-only (`aria-pressed`), mark all read.
+  A refresh in flight keeps full contrast (`focusableWhenDisabled`, so shadcn's `disabled:opacity-50`
+  never lands), carries `aria-busy` and a progress cursor, and turns the glyph once every 2s: MingCute's
+  refresh repeats every 180°, so the stock 1s spin reads as a 2 Hz flicker. Reduced motion fades it instead.
 - **Traffic-light inset.** macOS gives the leftmost bar 88px of left padding (`.titlebar-inset`);
   other platforms 12px.
 - **Reading column.** 44rem max-width, centered, `28px 32px 96px` padding (~43 CJK / ~89 Latin chars per
@@ -278,6 +281,11 @@ A failed refresh rings whichever form is showing with `ring-destructive ring-off
 inner-rule header strip with an 11px uppercase language label and a copy button (transparent on the block's
 fill, so the top edge is not a lighter band). Tokens come from a hand-written six-role palette, not a
 highlight.js theme.
+
+**Mermaid diagram.** The same block, minus the `<pre>`: the label still reads MERMAID and the button still
+copies the fence, while the drawn graph fills the body (`max-width: 100%`) with 12px of padding and is
+themed from the body's own fg/muted/bg — never from the library's light default. It opens in the image
+overlay at 100%, because a 1000px graph fitted into 44rem is not readable.
 
 **Skeletons.** Bars mirror the content and keep its rhythm: 12px bars, 12px gap, 24px between paragraphs,
 one bar per text line, `--border/70`. They are **content-sized, never stretched** — a `flex-1` line turns

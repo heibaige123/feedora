@@ -1,5 +1,7 @@
 import type { Locale } from '@/shared/i18n/types';
 import { translate } from '@/shared/i18n/translate';
+import type { DiagramPalette } from './diagrams';
+import { renderDiagram } from './diagrams';
 import { highlightCode } from './highlight';
 
 export interface ReaderOptions {
@@ -47,10 +49,17 @@ export function containsCode(html: string | null): boolean {
   return html !== null && html.length <= MAX_CODE_HTML_CHECK && /<\s*pre[\s>]/i.test(html);
 }
 
+// Same gate for mermaid fences: the diagram runtime is only fetched for a body
+// that carries one.
+export function containsDiagram(html: string | null): boolean {
+  return html !== null && html.length <= MAX_CODE_HTML_CHECK && /language-mermaid/i.test(html);
+}
+
 export function transformCodeBlocks(
   html: string,
   options: ReaderOptions,
   locale: Locale = 'en',
+  palette: DiagramPalette | null = null,
 ): string {
   const doc = new DOMParser().parseFromString(`<div id="__body">${html}</div>`, 'text/html');
   const root = doc.getElementById('__body');
@@ -61,8 +70,12 @@ export function transformCodeBlocks(
 
     const code = pre.querySelector('code');
     const language = detectLanguage(code) ?? detectLanguage(pre);
+    const source = (code ?? pre).textContent;
+    // The diagram is drawn here, in the host realm: the body document runs no
+    // scripts, so the renderer can never live inside the iframe.
+    const diagram = language === 'mermaid' && palette ? renderDiagram(source, palette) : null;
 
-    if (options.highlight && code) {
+    if (!diagram && options.highlight && code) {
       const highlighted = highlightCode(code.textContent, language);
       if (highlighted) {
         code.innerHTML = highlighted;
@@ -81,11 +94,27 @@ export function transformCodeBlocks(
       lang.textContent = language;
       meta.appendChild(lang);
     }
-    meta.appendChild(createCopyButton(doc, locale));
+    const copyButton = createCopyButton(doc, locale);
+    // A rendered diagram keeps no <pre>, so the button carries what it copies.
+    if (diagram) copyButton.dataset['code'] = source;
+    meta.appendChild(copyButton);
 
     pre.replaceWith(container);
     container.appendChild(meta);
-    container.appendChild(pre);
+    if (diagram) {
+      const figure = doc.createElement('div');
+      figure.className = 'code-diagram';
+      const image = doc.createElement('img');
+      // A data URL keeps the diagram inside the body CSP (`img-src … data:`) and
+      // gives it the article's own zoom: a wide graph stays legible in the
+      // lightbox instead of being squeezed into the column.
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagram)}`;
+      image.alt = translate(locale, 'reader.diagram');
+      figure.appendChild(image);
+      container.appendChild(figure);
+    } else {
+      container.appendChild(pre);
+    }
   }
 
   return root.innerHTML;

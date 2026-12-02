@@ -98,6 +98,9 @@ export function Sidebar({
           isDrawer ? 'pr-12' : 'pr-2',
         )}
       >
+        {/* Busy is not unavailable: `focusableWhenDisabled` keeps Base UI from
+            setting the native attribute, so the button keeps full contrast and the
+            spinning glyph stays readable. */}
         <Button
           type="button"
           variant="ghost"
@@ -108,10 +111,13 @@ export function Sidebar({
               ? t('sidebar.refreshAllSynced', { when: formatRelative(lastSyncedAt, locale) })
               : t('sidebar.refreshAll')
           }
+          aria-busy={refreshing || undefined}
           disabled={refreshing || feeds.length === 0}
+          focusableWhenDisabled={refreshing}
+          className={cn(refreshing && 'cursor-progress')}
           onClick={onRefreshAll}
         >
-          <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'animate-spin')} />
+          <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'refresh-busy')} />
         </Button>
         <Button
           type="button"

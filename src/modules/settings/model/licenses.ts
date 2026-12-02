@@ -57,11 +57,21 @@ export const LICENSES: readonly LicenseGroup[] = [
         license: 'MIT',
         url: 'https://github.com/bvaughn/react-resizable-panels',
       },
+      {
+        name: 'react-zoom-pan-pinch',
+        license: 'MIT',
+        url: 'https://github.com/BetterTyped/react-zoom-pan-pinch',
+      },
       { name: 'zustand', license: 'MIT', url: 'https://github.com/pmndrs/zustand' },
       {
         name: 'highlight.js',
         license: 'BSD-3-Clause',
         url: 'https://github.com/highlightjs/highlight.js',
+      },
+      {
+        name: 'beautiful-mermaid',
+        license: 'MIT',
+        url: 'https://github.com/lukilabs/beautiful-mermaid',
       },
       { name: 'Lucide', license: 'ISC', url: 'https://github.com/lucide-icons/lucide' },
       {

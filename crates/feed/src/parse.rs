@@ -1,6 +1,8 @@
 use feed_rs::model::Entry;
 use feedora_shared::{AppError, AppResult, excerpt, iso_from_unix_millis};
+use url::Url;
 
+use crate::repair;
 use crate::shared_types::{ENTRY_KEY_PREFIX_GUID, ENTRY_KEY_PREFIX_TITLE, ENTRY_KEY_PREFIX_URL};
 
 const TITLE_CHARS: usize = 60;
@@ -74,25 +76,85 @@ pub struct ParsedFeed {
     pub entries: Vec<ParsedEntry>,
 }
 
-pub fn parse_feed(body: &[u8], content_type: Option<&str>) -> AppResult<ParsedFeed> {
-    let feed = feed_rs::parser::parse(body).map_err(|source| {
-        tracing::warn!(error = %source, "Feed parsing failed");
-        AppError::parse("This URL is not a valid RSS / Atom / JSON Feed")
-    })?;
+/// `base_url` is the address the document came from, used to turn the feed's
+/// relative links into absolute ones — otherwise a feed that writes
+/// `<link href="/atom.xml">` stores a site URL that nothing can fetch.
+pub fn parse_feed(
+    body: &[u8],
+    content_type: Option<&str>,
+    base_url: Option<&str>,
+) -> AppResult<ParsedFeed> {
+    let feed = parse_document(body)?;
 
     let kind = FeedKind::detect(body, content_type);
     let title = text_of(feed.title.as_ref())
         .filter(|title| !title.trim().is_empty())
         .unwrap_or_else(|| "Untitled feed".to_string());
+    let base = base_url.and_then(|url| Url::parse(url).ok());
 
     Ok(ParsedFeed {
         title,
-        site_url: feed.links.first().map(|link| link.href.clone()),
+        site_url: site_link(&feed, base.as_ref()).and_then(|href| resolve(base.as_ref(), href)),
         description: text_of(feed.description.as_ref()),
-        icon_url: feed.icon.as_ref().map(|icon| icon.uri.clone()),
+        icon_url: feed
+            .icon
+            .as_ref()
+            .and_then(|icon| resolve(base.as_ref(), &icon.uri)),
         kind,
         entries: feed.entries.iter().map(convert_entry).collect(),
     })
+}
+
+fn parse_document(body: &[u8]) -> AppResult<feed_rs::model::Feed> {
+    match feed_rs::parser::parse(body) {
+        Ok(feed) => Ok(feed),
+        Err(source) => {
+            let Some(repaired) = repair::strip_empty_text_elements(body) else {
+                tracing::warn!(error = %source, "Feed parsing failed");
+                return Err(invalid_feed());
+            };
+            feed_rs::parser::parse(repaired.as_slice()).map_err(|error| {
+                tracing::warn!(error = %error, "Feed parsing failed after dropping empty elements");
+                invalid_feed()
+            })
+        }
+    }
+}
+
+fn invalid_feed() -> AppError {
+    AppError::parse("This URL is not a valid RSS / Atom / JSON Feed")
+}
+
+/// The page a reader should open for this feed. Atom feeds list their own
+/// `self` link first often enough that "the first link" is the feed itself.
+fn site_link<'a>(feed: &'a feed_rs::model::Feed, base: Option<&Url>) -> Option<&'a str> {
+    let usable = |link: &&feed_rs::model::Link| {
+        link.rel.as_deref() != Some("self")
+            && !base.is_some_and(|base| points_at_document(base, &link.href))
+    };
+    feed.links
+        .iter()
+        .filter(usable)
+        .find(|link| link.rel.as_deref() == Some("alternate"))
+        .or_else(|| feed.links.iter().find(usable))
+        .or_else(|| feed.links.first())
+        .map(|link| link.href.as_str())
+}
+
+fn points_at_document(base: &Url, href: &str) -> bool {
+    base.join(href).is_ok_and(|url| url == *base)
+}
+
+fn resolve(base: Option<&Url>, href: &str) -> Option<String> {
+    let href = href.trim();
+    if href.is_empty() {
+        return None;
+    }
+    let url = match Url::parse(href) {
+        Ok(url) => url,
+        Err(_) => base?.join(href).ok()?,
+    };
+    matches!(url.scheme(), "http" | "https").then(|| url.to_string())
 }
 
 fn convert_entry(entry: &Entry) -> ParsedEntry {
@@ -217,21 +279,22 @@ mod tests {
 
     #[test]
     fn parses_rss_with_guid_and_missing_title() {
-        let feed =
-            parse_feed(RSS.as_bytes(), Some("application/rss+xml")).expect("RSS should parse");
+        let feed = parse_feed(RSS.as_bytes(), Some("application/rss+xml"), None)
+            .expect("RSS should parse");
         assert_eq!(feed.title, "Example feed");
         assert_eq!(feed.kind, FeedKind::Rss);
         assert_eq!(feed.entries.len(), 2);
         assert_eq!(feed.entries[0].entry_key, "g:post-1");
-        let again = parse_feed(RSS.as_bytes(), Some("application/rss+xml")).expect("parse twice");
+        let again =
+            parse_feed(RSS.as_bytes(), Some("application/rss+xml"), None).expect("parse twice");
         assert!(!feed.entries[1].entry_key.is_empty());
         assert_eq!(feed.entries[1].entry_key, again.entries[1].entry_key);
     }
 
     #[test]
     fn atom_content_is_kept_for_sanitizing() {
-        let feed =
-            parse_feed(ATOM.as_bytes(), Some("application/atom+xml")).expect("Atom should parse");
+        let feed = parse_feed(ATOM.as_bytes(), Some("application/atom+xml"), None)
+            .expect("Atom should parse");
         assert_eq!(feed.kind, FeedKind::Atom);
         assert_eq!(feed.entries.len(), 1);
         assert!(
@@ -245,7 +308,7 @@ mod tests {
 
     #[test]
     fn parses_json_feed() {
-        let feed = parse_feed(JSON_FEED.as_bytes(), Some("application/feed+json"))
+        let feed = parse_feed(JSON_FEED.as_bytes(), Some("application/feed+json"), None)
             .expect("JSON Feed should parse");
         assert_eq!(feed.kind, FeedKind::JsonFeed);
         assert_eq!(feed.entries[0].entry_key, "g:1");
@@ -253,9 +316,57 @@ mod tests {
 
     #[test]
     fn html_is_reported_as_not_a_feed() {
-        let error = parse_feed(b"<html><body>404</body></html>", Some("text/html"))
+        let error = parse_feed(b"<html><body>404</body></html>", Some("text/html"), None)
             .expect_err("HTML is not a feed");
         assert_eq!(error.code, feedora_shared::AppErrorCode::Parse);
+    }
+
+    #[test]
+    fn empty_text_elements_do_not_throw_the_feed_away() {
+        let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+          <entry><title>a</title><id>1</id>
+          <content type="html"></content><summary>kept</summary></entry></feed>"#;
+        let feed = parse_feed(atom.as_bytes(), Some("application/atom+xml"), None)
+            .expect("an empty element must not kill the feed");
+        assert_eq!(feed.entries.len(), 1);
+        assert_eq!(feed.entries[0].summary.as_deref(), Some("kept"));
+
+        let rss = r#"<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+          <channel><title>t</title><item><title>ep</title>
+          <itunes:summary><![CDATA[]]></itunes:summary>
+          <description>Summary</description></item></channel></rss>"#;
+        let feed = parse_feed(rss.as_bytes(), Some("application/rss+xml"), None)
+            .expect("empty itunes:summary must not kill the feed");
+        assert_eq!(feed.entries.len(), 1);
+        assert_eq!(feed.entries[0].summary.as_deref(), Some("Summary"));
+    }
+
+    #[test]
+    fn relative_links_are_resolved_against_the_document_url() {
+        let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+          <link href="/atom.xml"/><link rel="alternate" href="/"/>
+          <icon>/icon.png</icon><entry><title>a</title><id>1</id></entry></feed>"#;
+        let feed = parse_feed(
+            atom.as_bytes(),
+            Some("application/atom+xml"),
+            Some("https://blog.example.com/atom.xml"),
+        )
+        .expect("Atom should parse");
+        assert_eq!(feed.site_url.as_deref(), Some("https://blog.example.com/"));
+        assert_eq!(
+            feed.icon_url.as_deref(),
+            Some("https://blog.example.com/icon.png")
+        );
+    }
+
+    #[test]
+    fn alternate_link_wins_over_the_self_link() {
+        let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+          <link rel="self" href="https://blog.example.com/atom.xml"/>
+          <link rel="alternate" href="https://blog.example.com/"/></feed>"#;
+        let feed = parse_feed(atom.as_bytes(), Some("application/atom+xml"), None)
+            .expect("Atom should parse");
+        assert_eq!(feed.site_url.as_deref(), Some("https://blog.example.com/"));
     }
 
     #[test]

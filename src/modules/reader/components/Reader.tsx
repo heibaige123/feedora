@@ -14,7 +14,8 @@ import { ReaderEmpty } from './ReaderEmpty';
 import { ReaderHeader } from './ReaderHeader';
 import { ReaderSkeleton, ReaderSkeletonBar, ReaderSkeletonBody } from './ReaderSkeleton';
 import { attachCodeCopy } from '@/modules/reader/lib/readerCopy';
-import { containsCode } from '@/modules/reader/lib/codeBlocks';
+import { containsCode, containsDiagram } from '@/modules/reader/lib/codeBlocks';
+import { useDiagramReady } from '@/modules/reader/lib/diagrams';
 import { useHighlightReady } from '@/modules/reader/lib/highlight';
 import { attachLinkTip } from '@/modules/reader/lib/readerLinkTip';
 import { attachImageZoom, type ReaderImage } from '@/modules/reader/lib/readerImages';
@@ -78,8 +79,11 @@ export function Reader({
   // centered excerpt in the host instead of an iframe with a stub body.
   const summaryOnly = detail !== null && !detail.contentHtml?.trim();
   const highlightReady = useHighlightReady();
-  // Only a body that actually carries a code block needs the second build, and only
-  // when the highlighter arrived after it was first painted.
+  const needsDiagram = containsDiagram(detail?.contentHtml ?? null);
+  const diagramReady = useDiagramReady(needsDiagram);
+  // A lazy code module only forces the second build when this body actually has
+  // what it renders; the highlighter and the diagram renderer are separate deps
+  // because either one can land after the first paint.
   const highlightedBody =
     highlightReady && options.highlight && containsCode(detail?.contentHtml ?? null);
   // isRead/isStarred change the detail object but not the document; keeping them
@@ -89,6 +93,7 @@ export function Reader({
     [
       summaryOnly,
       highlightedBody,
+      diagramReady,
       detail?.contentHtml,
       detail?.summary,
       detail?.title,

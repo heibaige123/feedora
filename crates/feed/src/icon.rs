@@ -1,8 +1,9 @@
-use feedora_shared::AppResult;
 use scraper::{Html, Selector};
-use url::{Origin, Url};
+use url::Url;
 
-use crate::http::{FeedClient, FetchResponse, Fetched};
+mod fetch;
+
+pub use fetch::fetch_site_icon;
 
 const MAX_PAGE_BYTES: usize = 512 * 1024;
 const MAX_ICON_BYTES: usize = 256 * 1024;
@@ -12,6 +13,15 @@ const MAX_LINK_CANDIDATES: usize = 4;
 pub struct SiteIcon {
     pub bytes: Vec<u8>,
     pub mime: &'static str,
+}
+
+/// What an icon lookup learned. `Unavailable` means a request failed — the site
+/// may well have an icon, so the caller must retry instead of recording a miss.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IconLookup {
+    Found(SiteIcon),
+    Absent,
+    Unavailable,
 }
 
 pub fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
@@ -96,63 +106,6 @@ pub fn extract_icon_links(html: &str, base: &str) -> Vec<String> {
     regular.extend(touch);
     regular.truncate(MAX_LINK_CANDIDATES);
     regular
-}
-
-pub async fn fetch_site_icon(
-    client: &FeedClient,
-    declared: Option<&str>,
-    site_url: Option<&str>,
-    feed_url: &str,
-) -> Option<SiteIcon> {
-    let base = site_url.unwrap_or(feed_url);
-    let origin = Url::parse(base).ok()?.origin();
-    let Origin::Tuple(..) = origin else {
-        return None;
-    };
-
-    let favicon = format!("{}/favicon.ico", origin.ascii_serialization());
-    for candidate in [declared, Some(favicon.as_str())].into_iter().flatten() {
-        if let Some(icon) = try_fetch_icon(client, candidate).await {
-            return Some(icon);
-        }
-    }
-
-    let Ok(page) = client.fetch_prefix(base, MAX_PAGE_BYTES).await else {
-        return None;
-    };
-    if !looks_like_html(&page) {
-        return None;
-    }
-    for candidate in extract_icon_links(&page.text(), &page.final_url) {
-        if let Some(icon) = try_fetch_icon(client, &candidate).await {
-            return Some(icon);
-        }
-    }
-    None
-}
-
-async fn try_fetch_icon(client: &FeedClient, url: &str) -> Option<SiteIcon> {
-    let result: AppResult<Fetched> = client.fetch_with_limit(url, None, MAX_ICON_BYTES).await;
-    match result {
-        Ok(Fetched::Ok(response)) => sniff_image_mime(&response.body).map(|mime| SiteIcon {
-            bytes: response.body,
-            mime,
-        }),
-        Ok(Fetched::NotModified) => None,
-        Err(error) => {
-            tracing::debug!(%url, code = error.code.as_str(), "failed to fetch site icon");
-            None
-        }
-    }
-}
-
-fn looks_like_html(response: &FetchResponse) -> bool {
-    if let Some(content_type) = response.content_type.as_deref() {
-        return content_type.to_ascii_lowercase().contains("html");
-    }
-    let head = &response.body[..response.body.len().min(256)];
-    let text = String::from_utf8_lossy(head).to_ascii_lowercase();
-    text.contains("<!doctype html") || text.contains("<html")
 }
 
 #[cfg(test)]
@@ -249,30 +202,5 @@ mod tests {
             extract_icon_links(&html, "https://e.com").len(),
             MAX_LINK_CANDIDATES
         );
-    }
-
-    #[test]
-    fn detects_html_by_content_type_or_body() {
-        let response = |content_type: Option<&str>, body: &[u8]| FetchResponse {
-            final_url: "https://e.com".to_string(),
-            status: 200,
-            body: body.to_vec(),
-            content_type: content_type.map(str::to_owned),
-            etag: None,
-            last_modified: None,
-        };
-        assert!(looks_like_html(&response(
-            Some("text/html; charset=utf-8"),
-            b""
-        )));
-        assert!(looks_like_html(&response(None, b"<!DOCTYPE html><html>")));
-        assert!(!looks_like_html(&response(
-            None,
-            b"<?xml version=\"1.0\"?><feed>"
-        )));
-        assert!(!looks_like_html(&response(
-            Some("application/atom+xml"),
-            b"<feed>"
-        )));
     }
 }

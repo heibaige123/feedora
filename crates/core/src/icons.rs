@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use feedora_feed::{SiteIcon, sniff_image_mime};
+use feedora_feed::{IconLookup, SiteIcon, sniff_image_mime};
 use feedora_shared::{AppError, AppResult, encode_base64};
 
 use crate::Core;
@@ -132,16 +132,23 @@ impl Core {
         )
         .await;
 
-        let Some(icon) = icon else {
-            if let Some(cache) = &self.icons {
-                cache.store_miss(feed_id);
+        match icon {
+            IconLookup::Found(icon) => {
+                if let Some(cache) = &self.icons {
+                    cache.store(feed_id, &icon);
+                }
+                Ok(Some(data_url(&icon)))
             }
-            return Ok(None);
-        };
-        if let Some(cache) = &self.icons {
-            cache.store(feed_id, &icon);
+            IconLookup::Absent => {
+                if let Some(cache) = &self.icons {
+                    cache.store_miss(feed_id);
+                }
+                Ok(None)
+            }
+            // A dead network says nothing about the site: remembering a miss here
+            // would hide the icon for a day.
+            IconLookup::Unavailable => Ok(None),
         }
-        Ok(Some(data_url(&icon)))
     }
 }
 

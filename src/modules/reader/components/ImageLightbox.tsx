@@ -1,22 +1,14 @@
 import IconClose from '~icons/mingcute/close-line';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-  ReactElement,
-} from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-
 import {
-  clampPan,
-  MIN_ZOOM,
-  nextZoom,
-  ORIGIN,
-  toggleZoom,
-  zoomAround,
-  type Point,
-  type Size,
-} from '@/modules/reader/lib/imageZoom';
+  TransformComponent,
+  TransformWrapper,
+  type ReactZoomPanPinchContentRef,
+  type ReactZoomPanPinchRef,
+} from 'react-zoom-pan-pinch';
+
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 
@@ -26,60 +18,46 @@ interface ImageLightboxProps {
   onClose: () => void;
 }
 
-const DRAG_THRESHOLD = 3;
+// Zoom counts the fitting box as 1, so the chip percentage and the gesture
+// range mean the same thing at every picture size.
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 5;
+// Additive per wheel pixel; the library multiplies it by the delta itself.
+const WHEEL_STEP = 0.0015;
+const KEY_STEP = 0.5;
+const DOUBLE_CLICK_STEP = 1.5;
+const PADDING = '1rem';
 
-function boxOf(node: HTMLElement | null): Size {
-  return node ? { width: node.offsetWidth, height: node.offsetHeight } : { width: 0, height: 0 };
+const FILL: CSSProperties = { width: '100%', height: '100%' };
+
+// Sized by the browser from the picture's own ratio, so the content box is the
+// picture and the pan bounds stop at its edges instead of at the letterbox
+// around it. Viewport units match the padded overlay because it is fixed.
+const PICTURE: CSSProperties = {
+  maxWidth: `calc(100vw - 2 * ${PADDING})`,
+  maxHeight: `calc(100vh - 2 * ${PADDING})`,
+};
+
+function percentOf(scale: number): number {
+  return Math.round(scale * 100);
 }
 
-function centerOf(node: HTMLElement | null): Point {
-  if (!node) return ORIGIN;
-  const rect = node.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-}
-
-function transformOf(zoom: number, pan: Point): string {
-  return `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+// The zoom animations are the only motion here, so they are the only thing a
+// reduced-motion preference has to turn off.
+function easingTime(): number {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150;
 }
 
 export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactElement {
   const { t } = useI18n();
-  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const controls = useRef<ReactZoomPanPinchContentRef | null>(null);
   const previousFocus = useRef<Element | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const imageRef = useRef<HTMLImageElement | null>(null);
-  // Wheel / drag handlers are native and stable, so the live view lives in a
-  // ref and state only mirrors it for rendering.
-  const view = useRef<{ zoom: number; pan: Point }>({ zoom: MIN_ZOOM, pan: ORIGIN });
-  const drag = useRef<{ start: Point; pan: Point; pointerId: number; moved: boolean } | null>(null);
-  const [zoom, setZoom] = useState(MIN_ZOOM);
-  const [pan, setPan] = useState<Point>(ORIGIN);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const [scale, setScale] = useState(MIN_ZOOM);
   const [dragging, setDragging] = useState(false);
-
-  const apply = useCallback((next: number, nextPan: Point): void => {
-    view.current = { zoom: next, pan: nextPan };
-    setZoom(next);
-    setPan(nextPan);
-  }, []);
-
-  // The bounding rect is already translated by the current pan, so the
-  // untransformed centre is rect centre minus pan.
-  const anchorAt = useCallback((clientX: number, clientY: number): Point => {
-    const center = centerOf(imageRef.current);
-    const { pan: current } = view.current;
-    return { x: clientX - center.x + current.x, y: clientY - center.y + current.y };
-  }, []);
-
-  const zoomTo = useCallback(
-    (next: number, anchor: Point): void => {
-      const { zoom: current, pan: currentPan } = view.current;
-      apply(
-        next,
-        clampPan(zoomAround(currentPan, anchor, current, next), next, boxOf(imageRef.current)),
-      );
-    },
-    [apply],
-  );
+  const percent = percentOf(scale);
+  const shownPercent = useRef(percent);
+  const zoomed = percent > 100;
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
@@ -90,20 +68,6 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactE
   }, []);
 
   useEffect(() => {
-    const node = rootRef.current;
-    if (!node) return () => {};
-    const onWheel = (event: WheelEvent): void => {
-      event.preventDefault();
-      const next = nextZoom(view.current.zoom, event.deltaY);
-      if (next !== view.current.zoom) zoomTo(next, anchorAt(event.clientX, event.clientY));
-    };
-    // React's root wheel listener is passive, so preventDefault needs a native
-    // listener or the page behind the overlay scrolls.
-    node.addEventListener('wheel', onWheel, { passive: false });
-    return () => node.removeEventListener('wheel', onWheel);
-  }, [anchorAt, zoomTo]);
-
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -111,110 +75,70 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactE
         onClose();
         return;
       }
-      const current = view.current.zoom;
-      if (event.key === '+' || event.key === '=') zoomTo(nextZoom(current, -120), ORIGIN);
-      else if (event.key === '-') zoomTo(nextZoom(current, 120), ORIGIN);
-      else if (event.key === '0') apply(MIN_ZOOM, ORIGIN);
-      else return;
+      if (event.key === '0') {
+        event.preventDefault();
+        void controls.current?.resetTransform(easingTime());
+        return;
+      }
+      if (event.key !== '+' && event.key !== '=' && event.key !== '-') return;
       event.preventDefault();
+      void controls.current?.zoomIn(event.key === '-' ? -KEY_STEP : KEY_STEP, easingTime());
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [apply, onClose, zoomTo]);
+  }, [onClose]);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) return;
-    // Every press starts a fresh gesture: a cancelled drag must not keep its
-    // moved flag and swallow the next backdrop click.
-    drag.current = null;
-    const onCanvas = event.target === rootRef.current || event.target === imageRef.current;
-    if (view.current.zoom === MIN_ZOOM || !onCanvas) return;
-    drag.current = {
-      start: { x: event.clientX, y: event.clientY },
-      pan: view.current.pan,
-      pointerId: event.pointerId,
-      moved: false,
-    };
-  };
+  // A pan reports the same scale on every frame, so the percentage is what
+  // decides whether this re-renders at all.
+  const onTransform = useCallback((_ref: ReactZoomPanPinchRef, state: { scale: number }): void => {
+    if (percentOf(state.scale) === shownPercent.current) return;
+    shownPercent.current = percentOf(state.scale);
+    setScale(state.scale);
+  }, []);
 
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const state = drag.current;
-    if (!state || state.pointerId !== event.pointerId) return;
-    const dx = event.clientX - state.start.x;
-    const dy = event.clientY - state.start.y;
-    if (!state.moved) {
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      state.moved = true;
-      // Capture only once the drag is real: capturing on pointerdown retargets
-      // the follow-up click to the backdrop, which would close the overlay.
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDragging(true);
-    }
-    const current = view.current.zoom;
-    const nextPan = clampPan(
-      { x: state.pan.x + dx, y: state.pan.y + dy },
-      current,
-      boxOf(imageRef.current),
-    );
-    // Written straight to the node: a pan is one state update per pointer event
-    // otherwise, and pointer events arrive faster than a render can finish.
-    view.current = { zoom: current, pan: nextPan };
-    if (imageRef.current) imageRef.current.style.transform = transformOf(current, nextPan);
-  };
-
-  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    // One commit for the whole gesture: the transform already sits on the node.
-    setZoom(view.current.zoom);
-    setPan(view.current.pan);
-    setDragging(false);
-  };
+  const reset = useCallback((): void => {
+    void controls.current?.resetTransform(easingTime());
+  }, []);
 
   const onClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    const moved = drag.current?.moved ?? false;
-    drag.current = null;
-    if (!moved && event.target === rootRef.current) onClose();
+    const target = event.target;
+    // Anything outside the picture is backdrop; a pan that ends there is
+    // swallowed by the library's post-pan click suppression.
+    if (target instanceof Element && target.closest('.lightbox-canvas')) return;
+    onClose();
   };
-
-  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    if (event.target !== imageRef.current) return;
-    zoomTo(toggleZoom(view.current.zoom), anchorAt(event.clientX, event.clientY));
-  };
-
-  const reset = useCallback(() => apply(MIN_ZOOM, ORIGIN), [apply]);
 
   return createPortal(
     <div
-      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('reader.imagePreview')}
       className={cn(
-        'fixed inset-0 z-50 flex touch-none items-center justify-center overflow-hidden bg-black/80 p-4 backdrop-blur-sm',
-        zoom > MIN_ZOOM ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in',
+        'fixed inset-0 z-50 flex touch-none items-center justify-center overflow-hidden bg-black/80 backdrop-blur-sm',
+        zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in',
       )}
+      style={{ padding: PADDING }}
       onClick={onClick}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onDoubleClick={onDoubleClick}
     >
-      <img
-        ref={imageRef}
-        src={src}
-        alt={alt}
-        draggable={false}
-        className={cn(
-          'max-h-full max-w-full rounded-sm object-contain will-change-transform select-none',
-          !dragging &&
-            'motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out',
-        )}
-        style={{ transform: transformOf(zoom, pan) }}
-      />
-      {zoom > MIN_ZOOM ? (
+      <TransformWrapper
+        ref={controls}
+        minScale={MIN_ZOOM}
+        maxScale={MAX_ZOOM}
+        limitToBounds
+        centerOnInit
+        centerZoomedOut
+        wheel={{ step: WHEEL_STEP }}
+        doubleClick={{ mode: 'toggle', step: DOUBLE_CLICK_STEP, animationTime: easingTime() }}
+        panning={{ allowMiddleClickPan: false, allowRightClickPan: false }}
+        onTransform={onTransform}
+        onPanningStart={() => setDragging(true)}
+        onPanningStop={() => setDragging(false)}
+      >
+        <TransformComponent wrapperStyle={FILL} contentClass="lightbox-canvas">
+          <img src={src} alt={alt} draggable={false} style={PICTURE} className="select-none" />
+        </TransformComponent>
+      </TransformWrapper>
+      {zoomed ? (
         <button
           type="button"
           aria-label={t('reader.imageZoomReset')}
@@ -225,7 +149,7 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactE
             reset();
           }}
         >
-          {Math.round(zoom * 100)}%
+          {percent}%
         </button>
       ) : null}
       <button
