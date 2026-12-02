@@ -1,31 +1,76 @@
-# Feedora
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/heibaige123/feedora/main/brand/svg/lockup-horizontal-reversed.svg">
+    <img src="https://raw.githubusercontent.com/heibaige123/feedora/main/brand/svg/lockup-horizontal.svg" alt="Feedora" width="260">
+  </picture>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  A quiet, local-first RSS reader. <strong>No account, no cloud sync, no telemetry.</strong>
+</p>
 
-A quiet, local-first RSS reader. No account, no cloud sync, no telemetry: subscriptions and reading state
-live in a SQLite file on your machine. **Tauri 2** shell + **React 19** UI + **Rust** core, one codebase
-for macOS, Windows, Linux, iOS and Android.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4a4a4a.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20iOS%20%7C%20Android-4a4a4a" alt="macOS, Windows, Linux, iOS and Android">
+  <img src="https://img.shields.io/badge/Tauri%202%20%C2%B7%20React%2019%20%C2%B7%20Rust-a55c2b" alt="Tauri 2, React 19, Rust">
+</p>
 
-> Status: Phase 1 wrap-up. The core reading loop works end to end; packaging, scheduling and mobile polish
-> are in progress. CI workflows are parked as `.yml.disabled` until the project stabilizes.
+<p align="center">
+  <img src="docs/screenshots/desktop.png" alt="Feedora's three-pane reader: groups and feeds on the left, a dense article list in the middle, and a sanitized article with syntax highlighting on the right" width="100%">
+</p>
+
+Your subscriptions and reading state live in **one SQLite file on your machine**. No sign-up, no sync server,
+no recommendation feed: a reader that shows what you asked for and then gets out of the way.
+
+Built as **Tauri 2** shell + **React 19** UI + **Rust** core, so the same codebase runs as a native desktop app
+on macOS, Windows and Linux, and as a mobile app on iOS and Android.
+
+> Status: Phase 1 wrap-up. The core reading loop works end to end; packaging, scheduling and mobile polish are
+> in progress. CI workflows are parked as `.yml.disabled` until the project stabilizes.
 
 ## Features
 
 - **Subscribe from a site URL** — RSS / Atom / JSON Feed discovery, with a common-path probe.
-- **Safe fetching** — ETag / Last-Modified, timeouts, size caps, and SSRF protection at DNS resolution and
-  on every redirect hop.
-- **Three-pane reading** — groups and tags in the sidebar, a dense list, a 44rem reading column.
+- **Safe fetching** — ETag / Last-Modified, timeouts, size caps, and SSRF protection at DNS resolution and on
+  every redirect hop.
+- **Three-pane reading** — groups and tags in the sidebar, a dense list, a 44rem reading column. A keyboard-first
+  flow with `j` / `k`, `?` for shortcuts, and a progress rail you can jump from.
 - **Reader** — sanitized bodies in a sandboxed iframe, syntax highlighting, an optional in-app web preview.
-- **Organize and keep state** — one group and many tags per feed, drag ordering, read/unread/starred,
-  per-view filters, OPML import/export, `VACUUM INTO` backups.
-- **Make it yours** — light/dark/system, list density, code wrapping, interval auto refresh, English and
-  Chinese UI.
+- **Organize and keep state** — one group and many tags per feed, drag ordering, read/unread/starred, per-view
+  filters, OPML import/export, `VACUUM INTO` backups.
+- **Make it yours** — light/dark/system, list density, code wrapping, interval auto refresh, English and Chinese
+  UI.
+- **Agent-friendly by design** — reads and writes go through a token-guarded loopback API, never raw SQL.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/desktop-dark.png" alt="Dark mode reader with the outline rail and syntax-highlighted code" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings dialog: theme, list density and language, all stored on the device" width="100%">
+</p>
+
+<table align="center">
+  <tr>
+    <td><img src="docs/screenshots/mobile-list.png" alt="Phone layout: the article list" width="330"></td>
+    <td><img src="docs/screenshots/mobile.png" alt="Phone layout: the reader" width="330"></td>
+  </tr>
+  <tr>
+    <td align="center">iOS / Android list</td>
+    <td align="center">iOS / Android reader</td>
+  </tr>
+</table>
+
+The screenshots come from the real UI running against an in-memory demo backend, so they never expose a real
+library. Regenerate them with `pnpm screenshots`.
 
 ## Requirements
 
 - Node.js **24+** and pnpm **12+**; Rust **1.90+** (edition 2024) with the platform Tauri prerequisites
-  (Xcode CLI tools on macOS, WebKitGTK on Linux, MSVC + WebView2 on Windows). iOS needs Xcode; Android needs
-  the Android SDK/NDK.
+  (Xcode CLI tools on macOS, WebKitGTK on Linux, MSVC + WebView2 on Windows). iOS needs Xcode; Android needs the
+  Android SDK/NDK.
 
 ## Getting started
 

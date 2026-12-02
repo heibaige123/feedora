@@ -91,8 +91,20 @@ async function captureDark(browser: Browser): Promise<void> {
   await page.close();
 }
 
+async function captureSettings(browser: Browser): Promise<void> {
+  const page = await openPage(browser, { width: 1600, height: 1000, scale: 1.5 });
+  await openHeroArticle(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog').getByText('List density').waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/settings.png` });
+  await page.close();
+}
+
 async function captureMobile(browser: Browser): Promise<void> {
   const page = await openPage(browser, { width: 414, height: 896, scale: 2 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/mobile-list.png` });
   // The narrow layout opens the reader full width once an article is picked.
   await page.getByRole('button', { name: /Async Rust in 2026/ }).click();
   await page.waitForTimeout(900);
@@ -107,6 +119,7 @@ async function main(): Promise<void> {
   try {
     await captureDesktop(browser);
     await captureDark(browser);
+    await captureSettings(browser);
     await captureMobile(browser);
   } finally {
     await browser.close();
