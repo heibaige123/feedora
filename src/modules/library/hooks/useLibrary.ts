@@ -2,15 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
-import type {
-  AppError,
-  ArticleDetail,
-  ArticleRow,
-  Counts,
-  FeedSummary,
-} from '@/shared/api/bindings';
+import type { AppError, ArticleRow, Counts, FeedSummary } from '@/shared/api/bindings';
 import type { UseLibrary } from '@/modules/library/model/libraryTypes';
 import { markAllScope, sameSelection, type Selection } from '@/shared/lib/selection';
+import { useArticleDetail } from './useArticleDetail';
 import { useReading } from './useReading';
 import { useRefresh } from './useRefresh';
 import { useTaxonomy } from '@/modules/taxonomy';
@@ -24,8 +19,6 @@ export function useLibrary(): UseLibrary {
   const [articles, setArticles] = useState<ArticleRow[]>([]);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [selection, setSelection] = useState<Selection>(DEFAULT_SELECTION);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<ArticleDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [unreadOnly, setUnreadOnlyState] = useState(false);
   const unreadOnlyRef = useRef(false);
@@ -33,6 +26,7 @@ export function useLibrary(): UseLibrary {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  const articleDetail = useArticleDetail({ setError });
 
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
@@ -108,7 +102,7 @@ export function useLibrary(): UseLibrary {
     articles,
     setArticles,
     setCounts,
-    setDetail,
+    setDetail: articleDetail.setDetail,
     setFeeds,
     setError,
     reload,
@@ -118,9 +112,8 @@ export function useLibrary(): UseLibrary {
     (next: Selection) => {
       if (sameSelection(selectionRef.current, next)) return;
 
+      articleDetail.close();
       setSelection(next);
-      setSelectedId(null);
-      setDetail(null);
       setLoading(true);
       void loadArticles(next)
         .then((applied) => {
@@ -184,25 +177,15 @@ export function useLibrary(): UseLibrary {
 
   const openArticle = useCallback(
     async (id: string) => {
-      setSelectedId(id);
-      try {
-        const loaded = await api.getArticle(id);
-        setDetail(loaded);
-        if (!loaded.isRead) {
-          await api.setArticleRead(id, true);
-          reading.patchRead(id, true);
-        }
-      } catch (cause) {
-        setError(toAppError(cause));
-      }
+      const loaded = await articleDetail.load(id);
+      if (!loaded || loaded.isRead) return;
+      await api.setArticleRead(id, true);
+      reading.patchRead(id, true);
     },
-    [reading, setError],
+    [articleDetail.load, reading],
   );
 
-  const closeArticle = useCallback(() => {
-    setSelectedId(null);
-    setDetail(null);
-  }, []);
+  const closeArticle = articleDetail.close;
 
   const afterFeedAdded: UseLibrary['afterFeedAdded'] = async (result, placement) => {
     await api.placeFeed(result.feed.id, placement).catch((cause: unknown) => {
@@ -216,9 +199,8 @@ export function useLibrary(): UseLibrary {
     async (feedId: string) => {
       try {
         await api.removeFeed(feedId);
+        articleDetail.close();
         setSelection({ kind: 'view', view: 'all' });
-        setSelectedId(null);
-        setDetail(null);
         await reload();
       } catch (cause) {
         setError(toAppError(cause));
@@ -246,9 +228,10 @@ export function useLibrary(): UseLibrary {
     articles,
     counts,
     selection,
-    detail,
-    selectedId,
+    detail: articleDetail.detail,
+    selectedId: articleDetail.selectedId,
     loading,
+    detailLoading: articleDetail.detailLoading,
     unreadOnly,
     hasMore,
     loadingMore,

@@ -24,7 +24,8 @@ export function ReaderPane({ library, options, openMode, covered }: ReaderPanePr
       selected={library.selectedId !== null}
       detail={library.detail}
       options={options}
-      loading={library.selectedId !== null && library.detail === null}
+      loading={library.loading}
+      detailLoading={library.detailLoading}
       openMode={openMode}
       covered={covered}
       hasFeeds={library.feeds.length > 0}

@@ -277,6 +277,8 @@ export function installFakeBackend(state: Fixtures): void {
       calls.push({ cmd, args });
       const handler = handlers[cmd];
       if (!handler) throw `Command ${cmd} not found`;
+      const delay = window.__E2E__?.delays?.[cmd];
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       return handler(args);
     },
   };

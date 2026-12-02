@@ -21,6 +21,7 @@ export interface UseLibrary {
   detail: ArticleDetail | null;
   selectedId: string | null;
   loading: boolean;
+  detailLoading: boolean;
   unreadOnly: boolean;
   refreshing: boolean;
   error: AppError | null;

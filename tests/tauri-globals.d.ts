@@ -8,5 +8,6 @@ interface Window {
   __E2E__?: {
     calls: { cmd: string; args: Record<string, unknown> }[];
     opened: string[];
+    delays?: Record<string, number>;
   };
 }

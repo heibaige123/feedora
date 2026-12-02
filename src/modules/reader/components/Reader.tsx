@@ -18,6 +18,7 @@ import {
 import { ImageLightbox } from './ImageLightbox';
 import { MissingBody } from './ReaderMissingBody';
 import { ReaderEmpty } from './ReaderEmpty';
+import { ReaderSkeleton, ReaderSkeletonBody } from './ReaderSkeleton';
 import { ReaderMeta } from './ReaderMeta';
 import { attachCodeCopy } from '@/modules/reader/lib/readerCopy';
 import { attachLinkTip } from '@/modules/reader/lib/readerLinkTip';
@@ -43,6 +44,7 @@ export interface ReaderProps {
   options: ReaderOptions;
   openMode: OpenMode;
   loading: boolean;
+  detailLoading: boolean;
   covered: boolean;
   hasFeeds: boolean;
   listEmpty: boolean;
@@ -56,6 +58,7 @@ export function Reader({
   options,
   openMode,
   loading,
+  detailLoading,
   covered,
   hasFeeds,
   listEmpty,
@@ -66,6 +69,7 @@ export function Reader({
   const { t, locale } = useI18n();
   const theme = useReaderTheme();
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [readySrc, setReadySrc] = useState<string | null>(null);
   const [previewOn, setPreviewOn] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<ReaderImage | null>(null);
   const closeZoom = useCallback(() => setZoomedImage(null), []);
@@ -248,17 +252,29 @@ export function Reader({
                 </p>
               </div>
             ) : src ? (
-              <iframe
-                ref={frameRef}
-                title={t('reader.iframeTitle', { title: detail.title })}
-                src={src}
-                sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                className="min-h-0 w-full flex-1 border-0"
-              />
+              <div className="relative min-h-0 flex-1">
+                <iframe
+                  ref={frameRef}
+                  title={t('reader.iframeTitle', { title: detail.title })}
+                  src={src}
+                  sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                  onLoad={() => setReadySrc(src)}
+                  className="h-full w-full border-0"
+                />
+                {readySrc === src ? null : (
+                  <div aria-hidden className="pointer-events-none absolute inset-0">
+                    <ReaderSkeletonBody />
+                  </div>
+                )}
+              </div>
+            ) : detailLoading ? (
+              <ReaderSkeletonBody />
             ) : (
               <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
             )}
           </>
+        ) : detailLoading ? (
+          <ReaderSkeleton />
         ) : (
           <ReaderEmpty hasFeeds={hasFeeds} listEmpty={listEmpty} loading={loading} />
         )}

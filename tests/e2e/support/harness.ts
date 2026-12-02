@@ -7,9 +7,7 @@ import { installFakeBackend } from './fake-backend';
 export type Call = { cmd: string; args: Record<string, unknown> };
 
 declare global {
-  interface Window {
-    __E2E__?: { calls: Call[]; opened: string[] };
-  }
+  interface Window {}
 }
 
 export async function openApp(page: Page, fixtures: Fixtures): Promise<void> {

@@ -42,6 +42,7 @@ Social, comments, recommendation algorithms, cloud sync, podcast/video playback,
 | Add feed entry | **Modal dialog** with auto-discovery and candidate selection | Needs a dialog state machine (input → discover → candidates → confirm → result) |
 | Narrow-window fallback (<1080px) | **Collapse the reader; clicking an article opens full-width reading**, with back to the list | Desktop and mobile share one breakpoint model; the list must carry the "selected" state |
 | Article list header | **Feed avatar + name on the left; refresh feed, unread only, and mark all read on the right** | Mark all read is scoped to the current feed/group/tag/view and never spills into the rest of the library; refresh only appears for a single feed |
+| Opening an article | **The body area switches to a skeleton immediately**; the previous article's body never stays on screen while `article_get` runs | Clicks feel instant even on large bodies; stale out-of-order responses are ignored |
 | Article rows | **Three-line title; when it fills all three lines the summary is replaced by the author** | Long titles stay scannable without pushing the row taller or truncating at two lines |
 
 ## What is missing right now (honest list)

@@ -16,6 +16,36 @@ test('opening an article shows the toolbar and marks it read', async ({ page }) 
   expect(calls.some((call) => call.cmd === 'article_set_read')).toBe(true);
 });
 
+test('switching articles swaps the body immediately and shows a skeleton', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: /First post/ }).click();
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await expect(reader.frameLocator('iframe').getByText('Body')).toBeVisible();
+
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { article_get: 500 };
+  });
+  await page.getByRole('button', { name: /Second post/ }).click();
+
+  await expect(reader.getByRole('status')).toBeVisible();
+  await expect(reader.locator('iframe')).toHaveCount(0);
+  await expect(reader.frameLocator('iframe').getByText('Body')).toBeVisible();
+});
+
+test('rapid switches only keep the last requested article', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { article_get: 200 };
+  });
+
+  await page.getByRole('button', { name: /First post/ }).click();
+  await page.getByRole('button', { name: /Third post/ }).click();
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await expect(reader.locator('iframe')).toHaveAttribute('title', /Third post/);
+});
+
 test('the read button toggles both ways', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: /First post/ }).click();
