@@ -1,0 +1,167 @@
+use feedora_shared::AppResult;
+use rusqlite::Connection;
+
+use super::db_error;
+
+/// Live pages are what the reader actually holds; freed pages stay in the file
+/// until a `VACUUM` hands them back, so the cap has to be measured on the former.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Usage {
+    pub live_bytes: i64,
+    pub free_bytes: i64,
+}
+
+pub fn usage(conn: &Connection) -> AppResult<Usage> {
+    let page_size: i64 = pragma(conn, "PRAGMA page_size")?;
+    let page_count: i64 = pragma(conn, "PRAGMA page_count")?;
+    let free_pages: i64 = pragma(conn, "PRAGMA freelist_count")?;
+    let live_pages = (page_count - free_pages).max(0);
+    Ok(Usage {
+        live_bytes: live_pages * page_size,
+        free_bytes: free_pages * page_size,
+    })
+}
+
+/// Oldest first, by the same key the article list sorts on, and never a starred
+/// article: the cap may stay above the limit rather than delete a user's pick.
+pub fn oldest_unstarred(conn: &Connection, limit: i64) -> AppResult<Vec<String>> {
+    let mut statement = conn
+        .prepare(
+            "SELECT a.id FROM articles a
+              WHERE NOT EXISTS (SELECT 1 FROM reading_states r
+                                 WHERE r.article_id = a.id AND r.is_starred = 1)
+              ORDER BY COALESCE(a.published_at, a.first_seen_at) ASC, a.id ASC
+              LIMIT ?1",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([limit], |row| row.get::<_, String>(0))
+        .map_err(db_error)?;
+    rows.collect::<Result<Vec<String>, _>>().map_err(db_error)
+}
+
+/// One transaction for the batch: the related rows go with the article through
+/// the schema's cascades, and a half-evicted batch is never observable.
+pub fn delete_articles(conn: &Connection, ids: &[String]) -> AppResult<usize> {
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let tx = conn.unchecked_transaction().map_err(db_error)?;
+    let mut removed = 0;
+    {
+        let mut statement = tx
+            .prepare("DELETE FROM articles WHERE id = ?1")
+            .map_err(db_error)?;
+        for id in ids {
+            removed += statement.execute([id]).map_err(db_error)?;
+        }
+    }
+    tx.commit().map_err(db_error)?;
+    Ok(removed)
+}
+
+pub fn vacuum(conn: &Connection) -> AppResult<()> {
+    conn.execute_batch("VACUUM").map_err(db_error)
+}
+
+/// `VACUUM` writes through the WAL, so without a truncating checkpoint the freed
+/// pages would still occupy the side file on disk.
+pub fn checkpoint(conn: &Connection) -> AppResult<()> {
+    let mode: String = conn
+        .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+        .map_err(db_error)?;
+    if mode.eq_ignore_ascii_case("wal") {
+        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            .map_err(db_error)?;
+    }
+    Ok(())
+}
+
+fn pragma(conn: &Connection, sql: &'static str) -> AppResult<i64> {
+    conn.query_row(sql, [], |row| row.get(0)).map_err(db_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::repo::{self, NewArticle, test_db};
+
+    fn article(id: &str, seen: &str) -> NewArticle {
+        NewArticle {
+            id: id.to_string(),
+            url: Some(format!("https://example.com/{id}")),
+            canonical_url_hash: Some(id.to_string()),
+            title: id.to_string(),
+            author: None,
+            summary: None,
+            image_url: None,
+            site_name: None,
+            published_at: Some(seen.to_string()),
+            first_seen_at: seen.to_string(),
+        }
+    }
+
+    #[test]
+    fn evicts_the_oldest_unstarred_first() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            repo::articles::insert_or_get(conn, &article("new", "2026-03-01T00:00:00Z"))?;
+            repo::articles::insert_or_get(conn, &article("old", "2026-01-01T00:00:00Z"))?;
+            repo::articles::insert_or_get(conn, &article("star", "2025-12-01T00:00:00Z"))?;
+            repo::reading::set_starred(conn, "star", true, "2026-01-02T00:00:00Z")?;
+
+            let ids = oldest_unstarred(conn, 10)?;
+            assert_eq!(ids, vec!["old".to_string(), "new".to_string()]);
+            Ok(())
+        })
+        .expect("oldest first");
+    }
+
+    #[test]
+    fn deleting_one_article_takes_its_rows_with_it() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            repo::articles::insert_or_get(conn, &article("a", "2026-01-01T00:00:00Z"))?;
+            repo::articles::save_content(conn, "a", "<p>x</p>", "feed", 1, "2026-01-01T00:00:00Z")?;
+            repo::reading::set_read(conn, "a", true, "2026-01-01T00:00:00Z")?;
+
+            assert_eq!(delete_articles(conn, &["a".to_string()])?, 1);
+            assert!(!repo::articles::exists(conn, "a")?);
+            Ok(())
+        })
+        .expect("cascade delete");
+    }
+
+    #[test]
+    fn usage_reports_live_pages_and_a_vacuum_frees_them() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            for index in 0..20 {
+                let id = format!("bulk-{index}");
+                repo::articles::insert_or_get(conn, &article(&id, "2026-01-01T00:00:00Z"))?;
+                repo::articles::save_content(
+                    conn,
+                    &id,
+                    &"<p>filler</p>".repeat(400),
+                    "feed",
+                    10,
+                    "2026-01-01T00:00:00Z",
+                )?;
+            }
+            let before = usage(conn)?;
+            let ids: Vec<String> = oldest_unstarred(conn, 100)?;
+            delete_articles(conn, &ids)?;
+            let after = usage(conn)?;
+            assert!(after.live_bytes < before.live_bytes, "{before:?} {after:?}");
+
+            vacuum(conn)?;
+            let vacuumed = usage(conn)?;
+            assert!(
+                vacuumed.free_bytes < after.free_bytes,
+                "{after:?} {vacuumed:?}"
+            );
+            Ok(())
+        })
+        .expect("usage and vacuum");
+    }
+}

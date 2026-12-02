@@ -16,6 +16,31 @@ const withLinks = {
   },
 };
 
+const withLinkedImage = {
+  ...baseFixtures,
+  details: {
+    a1: {
+      ...baseFixtures.details.a1!,
+      contentHtml:
+        '<p><a href="https://logo.example.com/">' +
+        '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo">' +
+        '</a></p>',
+    },
+  },
+};
+
+test('a picture wrapped in a link keeps no anchor and shows no tooltip', async ({ page }) => {
+  await openApp(page, withLinkedImage);
+  await page.getByRole('button', { name: /First post/ }).click();
+
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('img')).toHaveCount(1);
+  await expect(frame.locator('a')).toHaveCount(0);
+
+  await frame.locator('img').hover();
+  await expect(page.locator('.link-tip')).toBeHidden();
+});
+
 test('hovering an external link shows the full address and hides it on leave', async ({ page }) => {
   await openApp(page, withLinks);
   await page.getByRole('button', { name: /First post/ }).click();

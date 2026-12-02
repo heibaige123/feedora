@@ -10,6 +10,11 @@ const USER_AGENT: &str = concat!("Feedora/", env!("CARGO_PKG_VERSION"));
 const MAX_REDIRECTS: usize = 5;
 
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+// Icons are optional and tiny: a stalled host must not hold one of the four
+// concurrent lookups for the whole request budget.
+pub(crate) const ICON_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Default)]
 pub struct Conditional {
@@ -65,8 +70,12 @@ impl FeedClient {
             // Attaches the ACL to the DNS resolver and redirects.
             .configure(reqwest::Client::builder())
             .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(20))
-            .connect_timeout(Duration::from_secs(8))
+            // A legitimate feed can be megabytes on a host that serves it at 100 KB/s:
+            // 4.6 MB took 42–67 s here, so a 20 s budget failed feeds that do work.
+            // `connect_timeout` is what keeps a dead host cheap — the long total only
+            // applies once a server has accepted the connection.
+            .timeout(REQUEST_TIMEOUT)
+            .connect_timeout(CONNECT_TIMEOUT)
             // Follow redirects manually so every hop is re-validated as public.
             .redirect(reqwest::redirect::Policy::none())
             // A proxy resolves the hostname itself, silently bypassing the ACL.
@@ -79,7 +88,7 @@ impl FeedClient {
     }
 
     pub async fn fetch(&self, url: &str, conditional: Option<&Conditional>) -> AppResult<Fetched> {
-        self.fetch_with_limit(url, conditional, MAX_BODY_BYTES)
+        self.fetch_with_limit(url, conditional, MAX_BODY_BYTES, None)
             .await
     }
 
@@ -88,8 +97,9 @@ impl FeedClient {
         url: &str,
         conditional: Option<&Conditional>,
         max_bytes: usize,
+        timeout: Option<Duration>,
     ) -> AppResult<Fetched> {
-        let Some(mut response) = self.send(url, conditional).await? else {
+        let Some(mut response) = self.send(url, conditional, timeout).await? else {
             return Ok(Fetched::NotModified);
         };
         let status = response.status();
@@ -123,7 +133,7 @@ impl FeedClient {
         url: &str,
         max_bytes: usize,
     ) -> AppResult<FetchResponse> {
-        let Some(mut response) = self.send(url, None).await? else {
+        let Some(mut response) = self.send(url, None, Some(ICON_TIMEOUT)).await? else {
             return Err(AppError::network("Unexpected 304 response"));
         };
         let status = response.status();
@@ -149,12 +159,16 @@ impl FeedClient {
         &self,
         url: &str,
         conditional: Option<&Conditional>,
+        timeout: Option<Duration>,
     ) -> AppResult<Option<reqwest::Response>> {
         let mut current = super::ssrf::ensure_public_url(url)?;
         let mut redirects = 0usize;
 
         loop {
             let mut request = self.client.get(current.clone());
+            if let Some(timeout) = timeout {
+                request = request.timeout(timeout);
+            }
 
             if let Some(conditional) = conditional {
                 if let Some(etag) = conditional.etag.as_deref() {

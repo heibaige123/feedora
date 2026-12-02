@@ -207,24 +207,36 @@ html.light {
   }
 }
 
-.link-tip {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 40;
+/* One bubble for every hint in the shell: the reader's link tip and the toolbar
+   icon hints (src/shared/components/Hint.tsx). Only the placement differs. */
+.link-tip,
+.hint-tip {
   max-width: min(75ch, 60vw);
-  padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--popover);
   color: var(--popover-foreground);
   font-size: 12px;
   line-height: 1.45;
-  word-break: break-all;
   box-shadow:
     0 4px 16px rgb(0 0 0 / 0.1),
     0 1px 4px rgb(0 0 0 / 0.08);
   pointer-events: none;
+}
+
+.link-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  padding: 4px 8px;
+  word-break: break-all;
+}
+
+.hint-tip {
+  padding: 4px 8px;
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* MingCute line glyphs are a filled outline of the stroke, so they cannot be

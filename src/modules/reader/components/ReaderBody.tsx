@@ -22,11 +22,8 @@ const SKELETON_DELAY_MS = 120;
 export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyProps): ReactElement {
   const { t } = useI18n();
   const [loadId, setLoadId] = useState(0);
-  const { sections, activeIndex, progress, scrollToSection, scrollBy } = useReaderOutline(
-    frameRef,
-    ready,
-    loadId,
-  );
+  const { sections, activeIndex, progress, scrollToSection, scrollBy, scrollToTop } =
+    useReaderOutline(frameRef, ready, loadId);
   const [showSkeleton, setShowSkeleton] = useState(false);
 
   const documentPainted = (): boolean => {
@@ -101,6 +98,7 @@ export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyPr
           progress={progress}
           onSelect={scrollToSection}
           onWheelDelta={scrollBy}
+          onToTop={scrollToTop}
         />
       ) : showSkeleton ? (
         <div aria-hidden className="pointer-events-none absolute inset-0">

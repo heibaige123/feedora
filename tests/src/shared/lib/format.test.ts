@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCount, formatRelative, readingMinutes } from '@/shared/lib/format';
+import { formatBytes, formatCount, formatRelative, readingMinutes } from '@/shared/lib/format';
 
 describe('formatCount', () => {
   it('caps large numbers so the sidebar never grows', () => {
     expect(formatCount(7)).toBe('7');
     expect(formatCount(999)).toBe('999');
     expect(formatCount(1000)).toBe('999+');
+  });
+});
+
+describe('formatBytes', () => {
+  it('keeps one decimal under ten and none above', () => {
+    expect(formatBytes(0, 'en')).toBe('0 B');
+    expect(formatBytes(1536 * 1024, 'en')).toBe('1.5 MB');
+    expect(formatBytes(13 * 1024 * 1024, 'en')).toBe('13 MB');
+    expect(formatBytes(200 * 1024 * 1024, 'en')).toBe('200 MB');
+    expect(formatBytes(2 * 1024 ** 3, 'en')).toBe('2 GB');
+  });
+
+  it('formats the number for the locale, not the unit', () => {
+    expect(formatBytes(1536 * 1024, 'zh')).toBe('1.5 MB');
   });
 });
 

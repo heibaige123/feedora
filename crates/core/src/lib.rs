@@ -3,18 +3,20 @@
 pub mod icons;
 pub mod opml;
 pub mod refresh;
+pub mod storage;
 pub mod subscribe;
 pub mod taxonomy;
 pub mod types;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use feedora_db::Database;
 use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
+pub use storage::{DEFAULT_STORAGE_LIMIT_BYTES, PurgeOutcome, StorageUsage};
 pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};
 pub use types::{
     AddResult, ArticleListResult, ArticleQuery, ArticleView, Candidate, CategorySummary,
@@ -25,6 +27,8 @@ pub struct Core {
     db: Arc<Database>,
     pub(crate) http: FeedClient,
     icons: Option<icons::IconCache>,
+    /// One eviction pass at a time: the refresh pool deletes in parallel otherwise.
+    storage_lock: Mutex<()>,
 }
 
 impl Core {
@@ -33,6 +37,7 @@ impl Core {
             db,
             http: FeedClient::new()?,
             icons: None,
+            storage_lock: Mutex::new(()),
         })
     }
 

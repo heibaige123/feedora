@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+
+import { baseFixtures } from '../support/fixtures';
+import { callsOf, chooseOption, openApp } from '../support/harness';
+
+test('the data section shows storage use and remembers a new cap', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  await expect(dialog.getByText('13 MB / 200 MB')).toBeVisible();
+
+  await chooseOption(page, 'Storage limit', '500 MB');
+  await expect(dialog.getByText('13 MB / 500 MB')).toBeVisible();
+
+  const calls = await callsOf(page);
+  expect(
+    calls.some(
+      (call) => call.cmd === 'storage_set_limit' && call.args['limitBytes'] === 500 * 1024 * 1024,
+    ),
+  ).toBe(true);
+});
+
+test('the limit offers the presets and a way out', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  await chooseOption(page, 'Storage limit', 'No limit');
+  await expect(dialog.getByText('13 MB / No limit')).toBeVisible();
+});
+
+test('clearing the library asks first and reports what went', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  await dialog.getByRole('button', { name: 'Clear now' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByRole('heading', { name: 'Empty the library?' })).toBeVisible();
+  await expect(confirm.getByText(/starred stay/)).toBeVisible();
+
+  await confirm.getByRole('button', { name: 'Clear' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(dialog.getByText(/Cleared \d+ articles/)).toBeVisible();
+
+  const calls = await callsOf(page);
+  expect(calls.some((call) => call.cmd === 'storage_purge')).toBe(true);
+});

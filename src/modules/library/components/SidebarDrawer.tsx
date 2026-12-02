@@ -2,6 +2,7 @@ import IconClose from '~icons/mingcute/close-line';
 import { useEffect, useRef } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { Hint } from '@/shared/components/Hint';
 import { Button } from '@/shared/ui/button';
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -78,8 +79,11 @@ export function SidebarDrawer({
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    // Capture, not bubble: an open Base UI tooltip on the focused trigger eats
+    // Escape (it stops propagation so a nested popover stays open), and the
+    // drawer would ignore the key that was meant for it.
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [active, onClose]);
 
   return (
@@ -102,17 +106,18 @@ export function SidebarDrawer({
           open ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('sidebar.closeDrawer')}
-          title={t('sidebar.closeDrawer')}
-          onClick={onClose}
-          className="absolute top-2 right-2 z-10 after:absolute after:-inset-2"
-        >
-          <IconClose aria-hidden className="size-[16px]" />
-        </Button>
+        <Hint label={t('sidebar.closeDrawer')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('sidebar.closeDrawer')}
+            onClick={onClose}
+            className="absolute top-2 right-2 z-10 after:absolute after:-inset-2"
+          >
+            <IconClose aria-hidden className="size-[16px]" />
+          </Button>
+        </Hint>
         {children}
       </div>
     </>

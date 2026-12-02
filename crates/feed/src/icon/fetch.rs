@@ -2,7 +2,7 @@ use feedora_shared::{AppErrorCode, AppResult};
 use url::{Origin, Url};
 
 use super::{IconLookup, MAX_ICON_BYTES, MAX_PAGE_BYTES, SiteIcon, extract_icon_links};
-use crate::http::{FeedClient, FetchResponse, Fetched};
+use crate::http::{FeedClient, FetchResponse, Fetched, ICON_TIMEOUT};
 
 pub async fn fetch_site_icon(
     client: &FeedClient,
@@ -156,7 +156,9 @@ enum Attempt {
 }
 
 async fn try_fetch_icon(client: &FeedClient, url: &str) -> Attempt {
-    let result: AppResult<Fetched> = client.fetch_with_limit(url, None, MAX_ICON_BYTES).await;
+    let result: AppResult<Fetched> = client
+        .fetch_with_limit(url, None, MAX_ICON_BYTES, Some(ICON_TIMEOUT))
+        .await;
     match result {
         Ok(Fetched::Ok(response)) => match super::sniff_image_mime(&response.body) {
             Some(mime) => Attempt::Found(SiteIcon {

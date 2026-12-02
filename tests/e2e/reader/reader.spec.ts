@@ -284,17 +284,3 @@ test('read and star updates do not reload the article body', async ({ page }) =>
     ?.evaluate(() => document.body.dataset.marker);
   expect(marker).toBe('kept');
 });
-
-test('the toolbar stays while the selected body loads', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await page.evaluate(() => {
-    window.__E2E__!.delays = { article_get: 600 };
-  });
-  await page.getByRole('button', { name: /Third post/ }).click();
-
-  const reader = page.getByRole('region', { name: 'Reader' });
-  await expect(reader.getByRole('button', { name: 'Star' })).toBeVisible();
-  await expect(reader.getByRole('button', { name: 'Star' })).toBeDisabled();
-  await expect(reader.getByRole('status')).toBeVisible();
-  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
-});

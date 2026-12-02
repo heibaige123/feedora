@@ -1,5 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Serving the production build costs a ~1.3s `vite build` but halves the run:
+// the dev server answers ~250 module requests (15MB with inline source maps)
+// per page load, and every test boots the app. `FEEDORA_E2E_DEV=1 pnpm test:e2e`
+// switches back to the dev server.
+const devServer = process.env.FEEDORA_E2E_DEV === '1';
+
+// The preview gets its own port so a running `pnpm dev` (port 1420) does not
+// block the suite, and a stale preview can never be reused by accident.
+const port = devServer ? 1420 : 1421;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -7,8 +17,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:1420',
-    trace: 'retain-on-failure',
+    baseURL: `http://localhost:${port}`,
+    // Tracing every test costs ~30% of the run and is only read after a
+    // failure; CI records it on the retry. Locally: `pnpm test:e2e --trace on`.
+    trace: 'on-first-retry',
     // Pin the UI language so assertions do not depend on the host locale.
     locale: 'en-US',
   },
@@ -20,9 +32,12 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm dev:vite',
-    url: 'http://localhost:1420',
-    reuseExistingServer: !process.env.CI,
+    command: devServer
+      ? 'pnpm dev:vite'
+      : `npx vite build && npx vite preview --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
+    // A reused preview server would silently serve the previous build.
+    reuseExistingServer: devServer && !process.env.CI,
     timeout: 120_000,
   },
 });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import IconToTop from '~icons/mingcute/arrow-to-up-line';
+
 import { cn } from '@/shared/lib/utils';
 import { useI18n } from '@/shared/i18n';
 import type { ReaderSection } from '../lib/outline';
@@ -9,6 +11,7 @@ const RADIUS = 6;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const ROW_HEIGHT = 28;
 const PANEL_PADDING = 12;
+const TO_TOP_HEIGHT = 32; // the 24px row plus its 8px gap
 const CLOSE_DELAY_MS = 220;
 
 function ProgressRing({ value }: { value: number }): ReactElement {
@@ -42,6 +45,7 @@ interface ReaderOutlineProps {
   progress: number;
   onSelect: (index: number) => void;
   onWheelDelta: (delta: number) => void;
+  onToTop: () => void;
 }
 
 export function ReaderOutline({
@@ -50,6 +54,7 @@ export function ReaderOutline({
   progress,
   onSelect,
   onWheelDelta,
+  onToTop,
 }: ReaderOutlineProps): ReactElement {
   const { t } = useI18n();
   const percent = Math.round(progress * 100);
@@ -76,7 +81,8 @@ export function ReaderOutline({
   useEffect(() => {
     const measure = (): void => {
       const height = rootRef.current?.clientHeight ?? 0;
-      if (height > 0) setMaxRows(Math.max(3, Math.floor((height - PANEL_PADDING) / ROW_HEIGHT)));
+      if (height > 0)
+        setMaxRows(Math.max(3, Math.floor((height - PANEL_PADDING - TO_TOP_HEIGHT) / ROW_HEIGHT)));
     };
     measure();
     window.addEventListener('resize', measure);
@@ -178,6 +184,14 @@ export function ReaderOutline({
             );
           })}
         </div>
+        <button
+          type="button"
+          onClick={onToTop}
+          aria-label={t('reader.backToTop')}
+          className="pointer-events-auto mt-2 flex h-6 w-full shrink-0 items-center justify-end rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <IconToTop aria-hidden className="size-[15px]" />
+        </button>
         {total > 0 ? (
           <div
             data-reader-outline-panel=""

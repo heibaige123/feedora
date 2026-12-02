@@ -71,6 +71,7 @@ interface SettingsDialogProps {
   counts: Counts | null;
   feedCount: number;
   transfer: Transfer;
+  onStorageChanged: () => void;
 }
 
 export function SettingsDialog({
@@ -90,6 +91,7 @@ export function SettingsDialog({
   counts,
   feedCount,
   transfer,
+  onStorageChanged,
 }: SettingsDialogProps): ReactElement {
   const { t } = useI18n();
   const [section, setSection] = useState<SettingsSection>(SECTIONS[0].id);
@@ -175,6 +177,7 @@ export function SettingsDialog({
                 counts={counts}
                 feedCount={feedCount}
                 transfer={transfer}
+                onStorageChanged={onStorageChanged}
               />
             ) : null}
             {section === 'about' ? <AboutPanel appInfo={appInfo} /> : null}

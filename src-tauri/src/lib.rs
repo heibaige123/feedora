@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod logging;
 pub mod platform;
 pub mod state;
 
@@ -17,6 +18,9 @@ pub fn builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::app::app_info,
+            commands::app::storage_usage,
+            commands::app::storage_set_limit,
+            commands::app::storage_purge,
             commands::feeds::feeds_list,
             commands::feeds::feeds_discover,
             commands::feeds::feeds_add,
@@ -88,6 +92,16 @@ pub fn run() {
     shell
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
+            if let Some(guard) = logging::install(app.handle()) {
+                // Managed state lives as long as the app, so the writer thread is flushed
+                // and joined on the way out instead of being killed mid-batch.
+                app.manage(guard);
+            }
+            tracing::info!(
+                version = env!("CARGO_PKG_VERSION"),
+                os = std::env::consts::OS,
+                "starting Feedora"
+            );
             builder.mount_events(app);
             platform::window::create(app.handle())?;
             let state = state::init(app.handle())?;

@@ -135,6 +135,11 @@ export const LICENSES: readonly LicenseGroup[] = [
         url: 'https://github.com/dtolnay/thiserror',
       },
       { name: 'tracing', license: 'MIT', url: 'https://github.com/tokio-rs/tracing' },
+      {
+        name: 'tracing-appender',
+        license: 'MIT',
+        url: 'https://github.com/tokio-rs/tracing',
+      },
       { name: 'specta', license: 'MIT', url: 'https://github.com/specta-rs/specta' },
       { name: 'tauri-specta', license: 'MIT', url: 'https://github.com/specta-rs/tauri-specta' },
     ],

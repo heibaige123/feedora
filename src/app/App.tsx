@@ -166,6 +166,7 @@ export function App(): ReactElement {
           counts={library.counts}
           feedCount={library.feeds.length}
           transfer={transfer}
+          onStorageChanged={() => void library.reload()}
         />
 
         <ShortcutSheet open={keyboard.helpOpen} onOpenChange={keyboard.setHelpOpen} />

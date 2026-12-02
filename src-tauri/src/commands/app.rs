@@ -1,3 +1,4 @@
+use feedora_core::{PurgeOutcome, StorageUsage};
 use feedora_shared::AppResult;
 use serde::Serialize;
 use tauri::State;
@@ -30,4 +31,29 @@ pub fn app_info(app: tauri::AppHandle, state: State<'_, AppState>) -> AppResult<
         db_path: state.db_path.display().to_string(),
         schema_version: state.db.schema_version()?,
     })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn storage_usage(state: State<'_, AppState>) -> AppResult<StorageUsage> {
+    state.core.storage_usage()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn storage_set_limit(
+    state: State<'_, AppState>,
+    limit_bytes: Option<f64>,
+) -> AppResult<StorageUsage> {
+    // The range matches the presets the panel offers, and the core checks it too:
+    // an agent or a stray IPC call must not be able to set a 1 KB cap.
+    state
+        .core
+        .set_storage_limit(limit_bytes.map(|bytes| bytes.round() as i64))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn storage_purge(state: State<'_, AppState>) -> AppResult<PurgeOutcome> {
+    state.core.purge_unstarred_articles()
 }

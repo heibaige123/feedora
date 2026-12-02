@@ -22,10 +22,14 @@ fn builder(tags: &'static [&'static str]) -> Builder<'static> {
         .add_tags(tags.iter().copied())
         .url_schemes(HashSet::from(["http", "https", "mailto"]))
         .link_rel(Some("noopener noreferrer"))
+        // A fence often carries its language on a wrapper (`<div class="language-x">`
+        // around a themed `<pre>`), and the filter below trims it to language tokens,
+        // so a layout class such as `column` still never reaches the reader.
         .add_tag_attributes("code", ["class"])
         .add_tag_attributes("pre", ["class"])
+        .add_tag_attributes("div", ["class"])
         .attribute_filter(|element, attribute, value| {
-            if attribute == "class" && matches!(element, "code" | "pre") {
+            if attribute == "class" && matches!(element, "code" | "pre" | "div") {
                 return language_tokens(value).map(Cow::Owned);
             }
             Some(Cow::Borrowed(value))
@@ -194,6 +198,16 @@ mod tests {
         assert!(clean.contains("language-rust"), "{clean}");
         assert!(clean.contains("hljs"), "{clean}");
         assert!(!clean.contains("evil-layout"), "{clean}");
+    }
+
+    #[test]
+    fn keeps_the_fence_language_on_a_wrapper() {
+        let clean = sanitize_body(
+            r#"<div class="language-mermaid vp-adaptive-theme"><pre class="shiki"><code>x</code></pre></div>"#,
+        );
+        assert!(clean.contains("class=\"language-mermaid\""), "{clean}");
+        assert!(!clean.contains("vp-adaptive-theme"), "{clean}");
+        assert!(!clean.contains("shiki"), "{clean}");
     }
 
     #[test]

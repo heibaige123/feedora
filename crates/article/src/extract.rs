@@ -2,7 +2,15 @@ use dom_smoothie::{Config, Readability};
 use feedora_shared::{AppError, AppResult};
 
 pub fn extract_readable(html: &str, url: &str) -> AppResult<String> {
-    let mut readability = Readability::new(html, Some(url), Some(Config::default()))
+    // Readability strips every `class` by default, which also erases the fence
+    // language (`<code class="language-mermaid">`): the reader then cannot tell a
+    // diagram from prose. Classes survive here and are narrowed by `sanitize_body`,
+    // which is the actual allowlist.
+    let config = Config {
+        keep_classes: true,
+        ..Config::default()
+    };
+    let mut readability = Readability::new(html, Some(url), Some(config))
         .map_err(|source| AppError::parse("Could not parse this page").with_source(source))?;
 
     let article = readability.parse().map_err(|source| {
@@ -36,6 +44,19 @@ mod tests {
             extract_readable(html, "https://example.com/post").expect("should extract the body");
         assert!(extracted.contains("First paragraph"), "{extracted}");
         assert!(!extracted.contains("Footer"), "{extracted}");
+    }
+
+    #[test]
+    fn keeps_code_fence_language() {
+        let filler = "A paragraph long enough for readability to keep it. ".repeat(8);
+        let html = format!(
+            r#"<html><body><article><p>{filler}</p>
+            <pre><code class="language-mermaid">flowchart LR
+  A --> B
+</code></pre><p>{filler}</p></article></body></html>"#
+        );
+        let extracted = extract_readable(&html, "https://example.com/post").expect("extract");
+        assert!(extracted.contains("language-mermaid"), "{extracted}");
     }
 
     #[test]

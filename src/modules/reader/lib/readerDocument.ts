@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { transformCodeBlocks } from './codeBlocks';
 import type { ReaderOptions } from './codeBlocks';
+import { stripImageLinks } from './imageLinks';
 import { formatDateTime } from '@/shared/lib/format';
 import type { Locale } from '@/shared/i18n/types';
 import type { ArticleDetail } from '@/shared/api/bindings';
@@ -66,7 +67,7 @@ export function buildDocument(
   options: ReaderOptions,
   locale: Locale,
 ): string {
-  const raw = detail.contentHtml ?? escapeHtml(detail.summary ?? '');
+  const raw = stripImageLinks(detail.contentHtml ?? escapeHtml(detail.summary ?? ''));
   const bodyFg = theme.dark ? '#ececec' : '#1c1c1e';
   const bodyMuted = theme.dark ? '#a1a1a6' : '#66615a';
   const body = transformCodeBlocks(raw, options, locale, {

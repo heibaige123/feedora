@@ -27,6 +27,8 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["fmt"] }
+# Release builds have no console, so a rotating file is the only place a warning survives.
+tracing-appender = "0.2"
 
 feed-rs = "3.1"
 reqwest = { version = "0.13", default-features = false, features = [

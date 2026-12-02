@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 
 import { SidebarFeeds } from './SidebarFeeds';
 import { SidebarTags } from './SidebarTags';
+import { Hint } from '@/shared/components/Hint';
 import { Button } from '@/shared/ui/button';
 import { useIsDrawer } from '@/shared/hooks/useIsDrawer';
 import { Separator } from '@/shared/ui/separator';
@@ -101,44 +102,49 @@ export function Sidebar({
         {/* Busy is not unavailable: `focusableWhenDisabled` keeps Base UI from
             setting the native attribute, so the button keeps full contrast and the
             spinning glyph stays readable. */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('sidebar.refreshAllLabel')}
-          title={
+        <Hint
+          label={
             lastSyncedAt
               ? t('sidebar.refreshAllSynced', { when: formatRelative(lastSyncedAt, locale) })
               : t('sidebar.refreshAll')
           }
-          aria-busy={refreshing || undefined}
-          disabled={refreshing || feeds.length === 0}
-          focusableWhenDisabled={refreshing}
-          className={cn(refreshing && 'cursor-progress')}
-          onClick={onRefreshAll}
         >
-          <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'refresh-busy')} />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('sidebar.addFeed')}
-          title={t('sidebar.addFeed')}
-          onClick={onAdd}
-        >
-          <IconAdd aria-hidden className="size-[16px]" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('sidebar.settings')}
-          title={t('sidebar.settings')}
-          onClick={onOpenSettings}
-        >
-          <IconSettings aria-hidden className="size-[16px]" />
-        </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('sidebar.refreshAllLabel')}
+            aria-busy={refreshing || undefined}
+            disabled={refreshing || feeds.length === 0}
+            focusableWhenDisabled={refreshing}
+            className={cn(refreshing && 'cursor-progress')}
+            onClick={onRefreshAll}
+          >
+            <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'refresh-busy')} />
+          </Button>
+        </Hint>
+        <Hint label={t('sidebar.addFeed')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('sidebar.addFeed')}
+            onClick={onAdd}
+          >
+            <IconAdd aria-hidden className="size-[16px]" />
+          </Button>
+        </Hint>
+        <Hint label={t('sidebar.settings')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('sidebar.settings')}
+            onClick={onOpenSettings}
+          >
+            <IconSettings aria-hidden className="size-[16px]" />
+          </Button>
+        </Hint>
       </header>
 
       <nav aria-label={t('sidebar.viewsLabel')} className="flex flex-col gap-0.5 px-2 pt-2">

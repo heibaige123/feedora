@@ -1,6 +1,6 @@
 /* eslint-disable unicorn/consistent-function-scoping -- functions injected into the page must be self-contained */
 
-import type { CategorySummary, FeedSummary, Fixtures, TagSummary } from './fixtures';
+import type { CategorySummary, Fixtures, TagSummary } from './fixtures';
 
 type Params = Record<string, unknown>;
 
@@ -26,6 +26,12 @@ export function installFakeBackend(state: Fixtures): void {
   const calls: { cmd: string; args: Params }[] = [];
   let nextHandler = 1;
   let nextId = 100;
+  let storageLimit: number | null = 200 * 1024 * 1024;
+  const storageUsage = () => ({
+    usedBytes: 13 * 1024 * 1024,
+    limitBytes: storageLimit,
+    articleCount: state.articles.length,
+  });
 
   const perFeedUnread = () => {
     const unread = new Map<string, number>();
@@ -102,19 +108,9 @@ export function installFakeBackend(state: Fixtures): void {
     return { items: items.slice(offset, offset + limit), counts: counts() };
   };
 
-  const patchFeed = (args: Params, apply: (feed: FeedSummary) => void) => {
-    const feed = state.feeds.find((row) => row.id === str(args['feedId']));
-    if (feed) apply(feed);
-    return null;
-  };
-  const patchGroup = (args: Params, apply: (group: CategorySummary) => void) => {
-    const group = state.groups.find((row) => row.id === str(args['groupId']));
-    if (group) apply(group);
-    return null;
-  };
-  const patchTag = (args: Params, apply: (tag: TagSummary) => void) => {
-    const tag = state.tags.find((row) => row.id === str(args['tagId']));
-    if (tag) apply(tag);
+  const patch = <T extends { id: string }>(rows: T[], id: string, apply: (row: T) => void) => {
+    const row = rows.find((item) => item.id === id);
+    if (row) apply(row);
     return null;
   };
 
@@ -146,7 +142,12 @@ export function installFakeBackend(state: Fixtures): void {
       dbPath: '/tmp/feedora-e2e/feedora.db',
       schemaVersion: 3,
     }),
-
+    storage_usage: () => storageUsage(),
+    storage_set_limit: (args) => {
+      storageLimit = num(only(args, ['limitBytes'])['limitBytes']);
+      return storageUsage();
+    },
+    storage_purge: () => ({ removed: state.articles.length, usage: storageUsage() }),
     feeds_list: () => {
       syncUnread();
       return state.feeds;
@@ -178,7 +179,11 @@ export function installFakeBackend(state: Fixtures): void {
     },
     feeds_icon: (args) => state.icons?.[str(args['feedId'])] ?? null,
     feeds_set_group: (args) =>
-      patchFeed(args, (feed) => (feed.categoryId = str(args['groupId']) || null)),
+      patch(
+        state.feeds,
+        str(args['feedId']),
+        (feed) => (feed.categoryId = str(args['groupId']) || null),
+      ),
     feeds_reorder: () => null,
 
     groups_list: () => {
@@ -196,7 +201,8 @@ export function installFakeBackend(state: Fixtures): void {
       state.groups.push(group);
       return group;
     },
-    groups_rename: (args) => patchGroup(args, (group) => (group.name = str(args['name']))),
+    groups_rename: (args) =>
+      patch(state.groups, str(args['groupId']), (group) => (group.name = str(args['name']))),
     groups_remove: (args) => {
       const groupId = str(args['groupId']);
       state.groups = state.groups.filter((group) => group.id !== groupId);
@@ -210,13 +216,14 @@ export function installFakeBackend(state: Fixtures): void {
       return state.tags;
     },
     feeds_set_tags: (args) =>
-      patchFeed(args, (feed) => {
+      patch(state.feeds, str(args['feedId']), (feed) => {
         feed.tags = syncFeedTags(strList(args['tags'])).map((tag) => ({
           id: tag.id,
           name: tag.name,
         }));
       }),
-    tags_rename: (args) => patchTag(args, (tag) => (tag.name = str(args['name']))),
+    tags_rename: (args) =>
+      patch(state.tags, str(args['tagId']), (tag) => (tag.name = str(args['name']))),
     tags_remove: (args) => {
       state.tags = state.tags.filter((tag) => tag.id !== str(args['tagId']));
       return null;
@@ -243,9 +250,7 @@ export function installFakeBackend(state: Fixtures): void {
     },
     articles_mark_all_read: (args) => {
       const { feedId, categoryId, tagIds } = only(args, ['feedId', 'categoryId', 'tagIds']);
-      const feed = str(feedId);
-      const category = str(categoryId);
-      const tags = strList(tagIds);
+      const [feed, category, tags] = [str(feedId), str(categoryId), strList(tagIds)];
       const inScope = (id: string): boolean => {
         const row = state.feeds.find((item) => item.id === id);
         if (feed) return id === feed;

@@ -23,6 +23,17 @@ function detectLanguage(element: Element | null): string | null {
   return null;
 }
 
+// Shiki/VitePress put the language on a wrapper and leave the theme classes on the
+// `<pre>`, so the fence language is one or two levels up rather than in the block.
+function wrapperLanguage(pre: Element): string | null {
+  let node = pre.parentElement;
+  for (let depth = 0; node && depth < 2; depth += 1, node = node.parentElement) {
+    const language = detectLanguage(node);
+    if (language) return language;
+  }
+  return null;
+}
+
 const COPY_ICON =
   '<svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
 const DONE_ICON =
@@ -69,7 +80,7 @@ export function transformCodeBlocks(
     if (pre.parentElement?.classList.contains('code')) continue;
 
     const code = pre.querySelector('code');
-    const language = detectLanguage(code) ?? detectLanguage(pre);
+    const language = detectLanguage(code) ?? detectLanguage(pre) ?? wrapperLanguage(pre);
     const source = (code ?? pre).textContent;
     // The diagram is drawn here, in the host realm: the body document runs no
     // scripts, so the renderer can never live inside the iframe.

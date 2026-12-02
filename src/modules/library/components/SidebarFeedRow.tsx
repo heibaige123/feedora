@@ -1,4 +1,5 @@
 import IconEdit from '~icons/mingcute/edit-2-line';
+import IconExternal from '~icons/mingcute/external-link-line';
 import IconDelete from '~icons/mingcute/delete-2-line';
 import { memo } from 'react';
 import type { DragEventHandler, ReactElement } from 'react';
@@ -14,6 +15,7 @@ import {
 } from '@/shared/ui/context-menu';
 import { cn } from '@/shared/lib/utils';
 import { openContextMenuOnKey } from '@/shared/lib/contextMenuKeyboard';
+import { openExternal } from '@/shared/lib/open';
 import { formatCount } from '@/shared/lib/format';
 import { useI18n } from '@/shared/i18n';
 import type { FeedSummary } from '@/shared/api/bindings';
@@ -103,6 +105,10 @@ function SidebarFeedRowView({
       </ContextMenuTrigger>
 
       <ContextMenuContent className="w-44">
+        <ContextMenuItem onClick={() => void openExternal(feed.siteUrl ?? feed.url)}>
+          <IconExternal aria-hidden className="size-[15px]" />
+          {t('sidebar.feedMenu.visit')}
+        </ContextMenuItem>
         <ContextMenuItem onClick={() => onEdit(feed)}>
           <IconEdit aria-hidden className="size-[15px]" />
           {t('sidebar.feedMenu.group')}

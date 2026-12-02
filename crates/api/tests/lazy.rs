@@ -15,19 +15,31 @@ fn temp_dir() -> std::path::PathBuf {
     ))
 }
 
-#[tokio::test]
-async fn the_listener_opens_on_wake_and_closes_when_idle() {
-    let dir = temp_dir();
+fn core() -> Arc<Core> {
     let db = Database::open_in_memory().expect("in-memory db");
     db.migrate().expect("migrate");
-    let core = Arc::new(Core::new(Arc::new(db)).expect("core"));
+    Arc::new(Core::new(Arc::new(db)).expect("core"))
+}
 
-    let mut config = ApiConfig::new(&dir);
+fn config(dir: &std::path::Path) -> ApiConfig {
+    let mut config = ApiConfig::new(dir);
     config.port = 0;
     config.idle = Duration::from_millis(300);
     config.poll = Duration::from_millis(20);
+    config
+}
 
-    let server = ApiServer::start(config, core, "Feedora", "0.1.0").expect("server");
+fn published_port(path: &std::path::Path) -> u16 {
+    let endpoint: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("endpoint"))
+            .expect("endpoint json");
+    u16::try_from(endpoint["port"].as_u64().expect("port")).expect("u16 port")
+}
+
+#[tokio::test]
+async fn the_listener_opens_on_wake_and_closes_when_idle() {
+    let dir = temp_dir();
+    let server = ApiServer::start(config(&dir), core(), "Feedora", "0.1.0").expect("server");
     let endpoint_path = server.endpoint_path();
     let files = RuntimeFiles::new(&dir);
     let task = tokio::spawn(server.run());
@@ -41,10 +53,7 @@ async fn the_listener_opens_on_wake_and_closes_when_idle() {
 
     files.touch_wake().expect("wake");
     wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
-    let endpoint: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&endpoint_path).expect("endpoint"))
-            .expect("endpoint json");
-    let port = u16::try_from(endpoint["port"].as_u64().expect("port")).expect("u16 port");
+    let port = published_port(&endpoint_path);
     let token = files.token().expect("token");
     assert_eq!(token.len(), 64);
 
@@ -55,6 +64,57 @@ async fn the_listener_opens_on_wake_and_closes_when_idle() {
 
     wait_until(Duration::from_secs(5), || !endpoint_path.exists()).await;
     task.abort();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_stale_endpoint_is_cleared_on_start() {
+    let dir = temp_dir();
+    let files = RuntimeFiles::new(&dir);
+    files.ensure_dir().expect("dir");
+    files
+        .publish(&feedora_api::Endpoint {
+            port: 4710,
+            version: "0.0.1".to_string(),
+        })
+        .expect("stale endpoint");
+
+    let server = ApiServer::start(config(&dir), core(), "Feedora", "0.1.0").expect("server");
+
+    assert!(
+        !server.endpoint_path().exists(),
+        "a crash leaves an endpoint that points at a dead port"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_taken_port_falls_back_to_a_free_one() {
+    let dir = temp_dir();
+    let blocker = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("blocker");
+    let taken = blocker.local_addr().expect("blocker addr").port();
+
+    let mut config = config(&dir);
+    config.port = taken;
+    let server = ApiServer::start(config, core(), "Feedora", "0.1.0").expect("server");
+    let endpoint_path = server.endpoint_path();
+    let files = RuntimeFiles::new(&dir);
+    let task = tokio::spawn(server.run());
+
+    // `run` seeds its comparison from the marker it finds on the first tick.
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    files.touch_wake().expect("wake");
+    wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
+    let port = published_port(&endpoint_path);
+    assert_ne!(port, taken, "the published endpoint must be the real port");
+
+    let response = http_get(port, "/api/version", &files.token().expect("token")).await;
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+
+    task.abort();
+    drop(blocker);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

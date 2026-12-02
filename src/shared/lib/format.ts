@@ -66,6 +66,25 @@ export function formatCount(value: number): string {
   return value > 999 ? '999+' : String(value);
 }
 
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'] as const;
+
+// A decimal only when the value has one (12.4 MB, 1.5 MB): a preset must read as
+// the number the panel offered, not as 200.0 MB.
+export function formatBytes(bytes: number, locale: Locale): string {
+  let value = Math.max(bytes, 0);
+  let unit = 0;
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = unit > 0 && !Number.isInteger(value) ? 1 : 0;
+  const amount = new Intl.NumberFormat(tag(locale), {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(value);
+  return `${amount} ${BYTE_UNITS[unit]}`;
+}
+
 export function readingMinutes(wordCount: number | null): number | null {
   if (!wordCount || wordCount <= 0) return null;
   return Math.max(1, Math.round(wordCount / 350));

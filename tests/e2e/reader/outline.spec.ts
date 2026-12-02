@@ -166,11 +166,11 @@ test('the outline rail is vertically centered in the pane', async ({ page }) => 
   const reader = page.getByRole('region', { name: 'Reader' });
   const nav = reader.getByRole('navigation', { name: 'Article sections' });
   const ring = reader.getByRole('group', { name: /Reading progress/ });
-  const last = nav.getByRole('button', { name: 'Section 20', exact: true });
+  const toTop = nav.getByRole('button', { name: 'Back to top' });
   const [navBox, ringBox, lastBox] = await Promise.all([
     nav.boundingBox(),
     ring.boundingBox(),
-    last.boundingBox(),
+    toTop.boundingBox(),
   ]);
   if (!navBox || !ringBox || !lastBox) throw new Error('outline rail did not render');
 

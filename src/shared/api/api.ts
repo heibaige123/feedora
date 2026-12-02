@@ -6,7 +6,9 @@ import type {
   CategorySummary,
   DiscoverResult,
   FeedSummary,
+  PurgeOutcome,
   RefreshResult,
+  StorageUsage,
   TagRef,
   TagSummary,
 } from './bindings';
@@ -40,6 +42,18 @@ export async function removeFeed(feedId: string): Promise<void> {
 
 export function feedIcon(feedId: string): Promise<string | null> {
   return commands.feedsIcon(feedId);
+}
+
+export function storageUsage(): Promise<StorageUsage> {
+  return commands.storageUsage();
+}
+
+export function setStorageLimit(limitBytes: number | null): Promise<StorageUsage> {
+  return commands.storageSetLimit(limitBytes);
+}
+
+export function purgeStorage(): Promise<PurgeOutcome> {
+  return commands.storagePurge();
 }
 
 export function listGroups(): Promise<CategorySummary[]> {

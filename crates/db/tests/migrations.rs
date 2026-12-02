@@ -3,7 +3,7 @@
 use feedora_db::{Database, LATEST_VERSION, migrate_conn};
 use feedora_shared::{AppError, AppErrorCode};
 
-const BUSINESS_TABLES: [&str; 7] = [
+const BUSINESS_TABLES: [&str; 8] = [
     "categories",
     "feeds",
     "articles",
@@ -11,6 +11,7 @@ const BUSINESS_TABLES: [&str; 7] = [
     "reading_states",
     "article_contents",
     "feed_fetch_logs",
+    "app_settings",
 ];
 
 fn db_error(source: rusqlite::Error) -> AppError {
@@ -55,7 +56,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 6);
+    assert_eq!(LATEST_VERSION, 7);
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {

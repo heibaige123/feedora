@@ -60,6 +60,9 @@ impl ApiServer {
     ) -> AppResult<Self> {
         let files = RuntimeFiles::new(config.dir.clone());
         files.ensure_dir()?;
+        // A crash or a hard kill skips the idle shutdown, leaving an endpoint that points at a
+        // port nobody listens on any more; agents read this file before probing.
+        files.unpublish();
         let token = files.token()?;
         let state = ApiState::new(core, name, version, token);
         Ok(Self {
@@ -145,15 +148,23 @@ impl ApiServer {
     /// window (or MrRSS on 1234) never blocks the skill.
     async fn bind(&self) -> AppResult<TcpListener> {
         let preferred = SocketAddr::from((Ipv4Addr::LOCALHOST, self.config.port));
-        match TcpListener::bind(preferred).await {
-            Ok(listener) => Ok(listener),
-            Err(_) => TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-                .await
-                .map_err(|source| {
-                    feedora_shared::AppError::io("Could not bind the agent API port")
-                        .with_source(source)
-                }),
-        }
+        let taken = match TcpListener::bind(preferred).await {
+            Ok(listener) => return Ok(listener),
+            Err(error) => error,
+        };
+        // The published endpoint carries the real port, so a silent move is harmless for agents;
+        // the warning exists for whoever set `FEEDORA_API_PORT` and expects it to be honoured.
+        tracing::warn!(
+            port = self.config.port,
+            error = %taken,
+            "agent API port is unavailable; asking the OS for a free one"
+        );
+        TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+            .await
+            .map_err(|source| {
+                feedora_shared::AppError::io("Could not bind the agent API port")
+                    .with_source(source)
+            })
     }
 }
 

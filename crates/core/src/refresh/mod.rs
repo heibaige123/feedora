@@ -118,6 +118,11 @@ impl Core {
             inserted,
         };
         self.record_fetch(feed_id, feed, &response, &parsed, log)?;
+        // A full library only grows here, and a failed trim must not fail a refresh
+        // that already stored its articles.
+        if let Err(error) = self.enforce_storage_limit() {
+            tracing::warn!(error = %error.message, "could not enforce the storage limit");
+        }
 
         Ok(RefreshResult {
             feed_id: feed_id.to_string(),

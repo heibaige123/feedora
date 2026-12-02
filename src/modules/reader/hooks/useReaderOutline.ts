@@ -20,6 +20,7 @@ interface ReaderOutlineState {
   progress: number;
   scrollToSection: (index: number) => void;
   scrollBy: (delta: number) => void;
+  scrollToTop: () => void;
 }
 
 interface OutlineContext {
@@ -211,5 +212,13 @@ export function useReaderOutline(
     scrollBoxOf(context.doc).element.scrollBy({ top: delta, behavior: 'auto' });
   }, []);
 
-  return { sections, activeIndex, progress, scrollToSection, scrollBy };
+  const scrollToTop = useCallback(() => {
+    const context = contextRef.current;
+    if (!context) return;
+    // A pin would outlive the jump and keep its row marked at the top.
+    pinnedRef.current = null;
+    scrollBoxOf(context.doc).element.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }, []);
+
+  return { sections, activeIndex, progress, scrollToSection, scrollBy, scrollToTop };
 }

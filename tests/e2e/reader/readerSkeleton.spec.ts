@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import type { Fixtures } from '../support/fixtures';
 import { baseFixtures } from '../support/fixtures';
-import { openApp } from '../support/harness';
+import { callsOf, openApp } from '../support/harness';
 
 // Frames, not instants: the flicker under test lives between two paints.
 async function recordFrames(page: Page): Promise<void> {
@@ -87,4 +87,34 @@ test('a slow image never brings the skeleton back over a painted body', async ({
   expect(imageServed).toBe(true);
   expect(await framesOf(page)).not.toContain('skeleton/body');
   await expect(reader.frameLocator('iframe').getByText('Second body')).toBeVisible();
+});
+
+test('the toolbar shows the row state while the selected body loads', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { article_get: 600 };
+  });
+  await page.getByRole('button', { name: /Third post/ }).click();
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await expect(reader.getByRole('status')).toBeVisible();
+
+  // The row already carries everything the toolbar renders, so nothing has to go
+  // grey or disappear while `article_get` is in flight.
+  const star = reader.getByRole('button', { name: 'Star' });
+  await expect(star).toBeEnabled();
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await expect(reader.getByRole('button', { name: 'Mark as unread' })).toBeEnabled();
+  await expect(reader.getByRole('button', { name: 'Preview page in app' })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Open original in browser' })).toBeVisible();
+
+  // A toggle before the detail lands hits the row; the arrival must not undo it.
+  await star.click();
+  const unstar = reader.getByRole('button', { name: 'Unstar' });
+  await expect(unstar).toHaveAttribute('aria-pressed', 'true');
+  await expect(reader.frameLocator('iframe').getByText('Body')).toBeVisible();
+  await expect(unstar).toHaveAttribute('aria-pressed', 'true');
+
+  const calls = await callsOf(page);
+  expect(calls.findLast((call) => call.cmd === 'article_set_starred')?.args['starred']).toBe(true);
 });

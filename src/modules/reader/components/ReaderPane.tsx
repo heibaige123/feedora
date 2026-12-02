@@ -22,7 +22,9 @@ export const ReaderPane = memo(function ReaderPane({
     () => library.articles.find((article) => article.id === library.selectedId) ?? null,
     [library.articles, library.selectedId],
   );
-  const starTarget = library.detail ?? selectedArticle;
+  // Both toggles act on the row while the detail is still loading: the toolbar
+  // never has to sit greyed out waiting for `article_get`.
+  const target = library.detail ?? selectedArticle;
 
   return (
     <ReaderColumn
@@ -37,10 +39,10 @@ export const ReaderPane = memo(function ReaderPane({
       listEmpty={!library.loading && library.articles.length === 0}
       onClose={library.closeArticle}
       onToggleStar={() => {
-        if (starTarget) void library.toggleStar(starTarget);
+        if (target) void library.toggleStar(target);
       }}
       onToggleRead={() => {
-        if (library.detail) void library.toggleRead(library.detail);
+        if (target) void library.toggleRead(target);
       }}
     />
   );

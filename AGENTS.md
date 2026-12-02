@@ -42,7 +42,7 @@ pnpm format:check
 pnpm test             # cargo test --workspace + vitest
 pnpm test:coverage    # cargo llvm-cov → target/llvm-cov (separate from target/)
 pnpm lint:supply      # cargo deny (needs network for the advisory DB; not part of check)
-pnpm test:e2e         # playwright on the Vite dev server with a fake Tauri core
+pnpm test:e2e         # playwright on a production build with a fake Tauri core
 pnpm check            # typecheck + lint + format:check + test
 ```
 
@@ -174,10 +174,13 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
 - **a11y** (`tests/e2e/shell/a11y.spec.ts`): axe WCAG 2 A/AA over the default three-pane, the settings
   dialog and dark mode. `iframe` is always excluded (site HTML); every case asserts `checkedNodes > 50`,
   because an empty page passes with zero violations.
-- **E2E runs on the Vite dev server**, not in the Tauri shell: `tests/e2e/support/fake-backend.ts` injects
+- **E2E runs against a production build** (`npx vite build` + `vite preview` on port 1421, ~1.3s per run), not
+  in the Tauri shell: the dev server answers ~250 module requests per page load and every test boots the app,
+  so preview halves the run. `FEEDORA_E2E_DEV=1 pnpm test:e2e` uses the dev server instead (port 1420, reuses
+  a running one). `tests/e2e/support/fake-backend.ts` injects
   `__TAURI_INTERNALS__` as an in-memory backend whose command names match `collect_commands![]`, so
   multi-step flows work. Network, SQLite and webview preview belong to `cargo test`. E2E is not part of
-  `pnpm check`.
+  `pnpm check`. Tracing defaults to `on-first-retry`; add `--trace on` to debug a run.
 - No real-app (WebDriver) layer: `tauri-driver` is Linux/Windows only. Re-adding one means deciding the
   driver story again.
 - Coverage: `crates/shared` ≥90%, other core crates ≥80% statements / 75% branches (`pnpm test:coverage`).

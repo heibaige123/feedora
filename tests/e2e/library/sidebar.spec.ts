@@ -75,7 +75,11 @@ test('right-clicking a feed row opens the menu; hover no longer shows icon butto
   await row.hover();
   await row.click({ button: 'right' });
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Group & tags', 'Remove feed']);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Visit site',
+    'Group & tags',
+    'Remove feed',
+  ]);
   await expect(menu.getByRole('menuitem', { name: 'Move up' })).toHaveCount(0);
 });
 
@@ -87,6 +91,29 @@ test('Shift+F10 opens the feed row context menu', async ({ page }) => {
   await page.keyboard.press('Shift+F10');
 
   await expect(page.getByRole('menuitem', { name: 'Group & tags' })).toBeVisible();
+});
+
+test('the feed row menu opens the site in the system browser', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  const row = page.getByRole('complementary').getByRole('button', { name: /^Source One/ });
+
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Visit site' }).click();
+
+  const opened = await page.evaluate(() => window.__E2E__?.opened ?? []);
+  expect(opened).toEqual(['https://f1.example.com']);
+});
+
+test('the feed row menu falls back to the feed url when the site is unknown', async ({ page }) => {
+  const feed = baseFixtures.feeds[0]!;
+  await openApp(page, { ...baseFixtures, feeds: [{ ...feed, siteUrl: null }] });
+  const row = page.getByRole('complementary').getByRole('button', { name: /^Source One/ });
+
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Visit site' }).click();
+
+  const opened = await page.evaluate(() => window.__E2E__?.opened ?? []);
+  expect(opened).toEqual(['https://f1.example.com/rss']);
 });
 
 test('pressing a feed row does not shift its text', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 
 import { BlockRow, Dropdown, Row, Section, Toggle } from './primitives';
+import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
 import { useI18n } from '@/shared/i18n';
 import type { Transfer } from '@/modules/transfer';
@@ -145,11 +146,13 @@ export function DataPanel({
   counts,
   feedCount,
   transfer,
+  onStorageChanged,
 }: {
   appInfo: AppInfo | null;
   counts: Counts | null;
   feedCount: number;
   transfer: Transfer;
+  onStorageChanged: () => void;
 }): ReactElement {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -178,6 +181,8 @@ export function DataPanel({
           value={`schema v${appInfo?.schemaVersion ?? '—'}`}
         />
       </Section>
+
+      <StorageSection starredCount={counts?.starred ?? 0} onChanged={onStorageChanged} />
 
       <Section title={t('settings.data.export.title')}>
         <Row label={t('settings.data.opml')} description={t('settings.data.opml.hint')}>

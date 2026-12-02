@@ -113,8 +113,12 @@ export function Reader({
   );
   const src = useBlobUrl(doc);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const slotRef = useRef<HTMLDivElement | null>(null);
-  const previewUrl = detail?.url ?? null;
+  // The preview slot is state, not a ref: the effect below has to re-run once the
+  // native preview has somewhere to land, including when the user opened it while
+  // the detail was still loading.
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const previewUrl = detail?.url ?? row?.url ?? null;
+  const articleId = row?.id ?? detail?.id ?? null;
   const minutes = readingMinutes(detail?.wordCount ?? null);
   const togglePreview = useCallback(() => {
     setPreviewError(null);
@@ -132,10 +136,7 @@ export function Reader({
   }, [covered, previewOn]);
 
   useEffect(() => {
-    if (!previewOn || !previewUrl) return () => {};
-
-    const slot = slotRef.current;
-    if (!slot) return () => {};
+    if (!previewOn || !previewUrl || !slot) return () => {};
 
     let opened = false;
     let disposed = false;
@@ -176,7 +177,7 @@ export function Reader({
       window.removeEventListener('resize', sync);
       void closePreview().catch(() => undefined);
     };
-  }, [previewOn, previewUrl]);
+  }, [previewOn, previewUrl, slot]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -193,11 +194,22 @@ export function Reader({
     };
   }, [src, openZoom]);
 
+  // Keyed on the article, not on `detail`: a detail that lands after a preview
+  // was opened must not close it again.
   useEffect(() => {
     setPreviewError(null);
     setZoomedImage(null);
-    setPreviewOn(openMode === 'browser' && Boolean(detail?.url));
-  }, [detail?.id, detail?.url, openMode]);
+    setPreviewOn(openMode === 'browser' && previewUrl !== null);
+  }, [articleId, openMode, previewUrl]);
+
+  const previewPane = (
+    <div className="relative min-h-0 flex-1">
+      <div ref={setSlot} className="absolute inset-0" />
+      <p className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-muted-foreground">
+        {t('reader.loadingPreview')}
+      </p>
+    </div>
+  );
 
   return (
     <>
@@ -220,13 +232,8 @@ export function Reader({
               onOpenExternal={openOriginal}
             />
 
-            {previewOn && detail.url ? (
-              <div className="relative min-h-0 flex-1">
-                <div ref={slotRef} className="absolute inset-0" />
-                <p className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-muted-foreground">
-                  {t('reader.loadingPreview')}
-                </p>
-              </div>
+            {previewOn && previewUrl ? (
+              previewPane
             ) : summaryOnly ? (
               <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
             ) : src ? (
@@ -249,15 +256,17 @@ export function Reader({
               detail={null}
               row={row}
               minutes={null}
-              previewOn={false}
-              previewError={null}
+              previewOn={previewOn}
+              previewError={previewError}
               onClose={onClose}
               onToggleStar={onToggleStar}
               onToggleRead={onToggleRead}
               onTogglePreview={togglePreview}
               onOpenExternal={openOriginal}
             />
-            {showDetailSkeleton ? (
+            {previewOn && previewUrl ? (
+              previewPane
+            ) : showDetailSkeleton ? (
               <ReaderSkeletonBody />
             ) : (
               <div aria-hidden className="min-h-0 flex-1" />

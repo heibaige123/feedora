@@ -7,6 +7,9 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	storageUsage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUsage>("storage_usage", undefined, options),
+	storageSetLimit: (limitBytes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<StorageUsage>("storage_set_limit", { limitBytes }, options),
+	storagePurge: (options?: InvokeOptions) => __TAURI_INVOKE<PurgeOutcome>("storage_purge", undefined, options),
 	feedsList: (options?: InvokeOptions) => __TAURI_INVOKE<FeedSummary[]>("feeds_list", undefined, options),
 	feedsDiscover: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<DiscoverResult>("feeds_discover", { url }, options),
 	feedsAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<AddResult>("feeds_add", { url }, options),
@@ -174,6 +177,12 @@ export type PreviewBounds = {
 	viewportHeight: number,
 };
 
+/**  What a manual purge did, so the panel can say it out loud. */
+export type PurgeOutcome = {
+	removed: number,
+	usage: StorageUsage,
+};
+
 export type RefreshResult = {
 	feedId: string,
 	status: RefreshStatus,
@@ -184,6 +193,13 @@ export type RefreshResult = {
 };
 
 export type RefreshStatus = "ok" | "not_modified" | "error";
+
+export type StorageUsage = {
+	usedBytes: number,
+	/**  `None` means the cap is off and nothing is ever evicted. */
+	limitBytes: number | null,
+	articleCount: number,
+};
 
 export type TagRef = {
 	id: string,

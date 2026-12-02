@@ -8,7 +8,7 @@ mod routes;
 mod runtime;
 
 pub use error::ApiError;
-pub use files::RuntimeFiles;
+pub use files::{Endpoint, RuntimeFiles};
 pub use routes::router;
 pub use runtime::{ApiConfig, ApiServer};
 

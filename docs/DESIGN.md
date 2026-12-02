@@ -135,7 +135,10 @@ on release.
   scroll bounds. Hover/focus expands a panel to the left listing nearby headings (indented by level, H2/H3
   badge, active in clay), sized to content up to `100vw - 7rem`, rendering only what fits and marking
   clipped ends with `…` — never scrolling internally, never persistent, 160ms delayed close. Clicking
-  scrolls the section 12px below the top. Desktop only (`max-md:hidden`): a full-width phone has no gutter.
+  scrolls the section 12px below the top. Under the rows sits a 15px to-top glyph in a 24px row, aligned to
+  the bars' right edge and always present, so appearing on scroll never shifts the rail: it scrolls the
+  body to its first line, keeps its place while the rows scroll internally in a short pane, and stays
+  muted until hovered. Desktop only (`max-md:hidden`): a full-width phone has no gutter.
 - **Summary-only articles.** No body document: the excerpt is a 34rem column (title, meta, summary, the
   "no full body" note, two open actions) centered both ways, `min-height: 100%` growing with the content so
   a long excerpt still starts at the top. No progress bar, no rail — nothing scrolls or jumps.
@@ -169,7 +172,9 @@ on release.
 
 Flat, always: **there is no `box-shadow` token**. Depth is surface brightness plus a 1px ring. A dialog is
 `bg-popover` over `bg-black/10` + `backdrop-blur-xs`, edged by `ring-1 ring-foreground/10` (a hairline of
-ink, not a cast shadow). Tooltips invert instead of lifting. Columns sit directly on the page separated by
+ink, not a cast shadow). The one exception is the hover hint (link tip, icon buttons): it is the only
+layer allowed a cast shadow, because it floats over content it must stay legible on. Columns sit directly
+on the page separated by
 one hairline each, one owner per edge, so two columns never sum to 2px; in the two-column state the reader
 is an overlay and draws no divider.
 
@@ -266,8 +271,12 @@ and a 28px X close it, Tab cycles
 inside, and the closed state is `inert`; separation is the scrim `bg-foreground/20` plus a 1px rule, which
 is why the No-Shadow Rule has zero exceptions.
 
-**Tooltip.** Inverted solid ink, 8px radius, 12px padding, 11px paper text, 4px offset, rotated 2.5px arrow.
-Tooltips are the only place text sits on ink, and they carry what a status bar used to (last-synced time).
+**Tooltip.** One bubble, two owners: the reader's link tip and the top-bar icon hints (`Hint.tsx`) both
+float `bg-popover` with a 1px `--border`, 8px radius, 12px/1.45 text, 4–8px padding, 6px offset, no
+arrow. They are the **only** elements allowed a shadow (4/16 plus 1/4, 10%/8% ink): they hang over the
+page instead of sitting in it, and the hairline ring alone left them unreadable over a body of text.
+Labels come from `t()` and wrap rather than truncate; the refresh button's hint carries what a status
+bar used to (last-synced time). The native `title` bubble is never used on an icon button.
 
 **Splitter.** A 2px invisible hit area to the *right* of the column line (clear of the 6px scrollbar), full
 height, keyboard-operable. Its 1px indicator is transparent at rest and clay on hover/drag — the only

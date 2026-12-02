@@ -74,6 +74,14 @@ describe('mermaid fences', () => {
     expect(out).not.toContain('@import');
   });
 
+  it('finds the fence language on a wrapper element', () => {
+    const wrapped =
+      '<div class="language-mermaid vp-adaptive-theme"><pre class="shiki"><code>flowchart LR\n  A["One"] --> B["Two"]</code></pre></div>';
+    const out = transformCodeBlocks(wrapped, base, 'en', palette);
+    expect(out).toContain('class="code-diagram"');
+    expect(out).not.toContain('<pre');
+  });
+
   it('leaves families the renderer does not draw as a code block', () => {
     const gantt = '<pre><code class="language-mermaid">gantt\n  title T</code></pre>';
     const out = transformCodeBlocks(gantt, base, 'en', palette);
@@ -115,6 +123,20 @@ describe('buildDocument', () => {
     const doc = buildDocument(detail, theme, base, 'en');
     expect(doc).toContain('.code-diagram {');
     expect(doc).toContain('.code-diagram img');
+  });
+
+  it("drops a picture's own link before the body reaches the iframe", () => {
+    const doc = buildDocument(
+      {
+        ...detail,
+        contentHtml: '<p><a href="https://e.co"><img src="logo.png" alt="Logo"></a></p>',
+      },
+      theme,
+      base,
+      'en',
+    );
+    expect(doc).not.toContain('<a href="https://e.co">');
+    expect(doc).toContain('<img src="logo.png"');
   });
 
   it('adds a base element so relative URLs resolve against the article', () => {

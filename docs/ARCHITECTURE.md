@@ -88,11 +88,12 @@ crates/
 │   └── src/repo/    one module per aggregate; articles/ splits read/write
 ├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
-├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, types
+├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage, types
 └── api/       loopback HTTP surface for local agents (axum), no Tauri, no SQL
 src-tauri/
 ├── src/lib.rs       builder, binding export, event loop
 ├── src/state.rs     managed app state
+├── src/logging.rs   release log file in the app data directory
 ├── src/commands/    IPC surface, one file per domain
 ├── src/platform/    window, menu, events, agent API startup — OS glue only
 ├── capabilities/    minimal allowlist
@@ -101,6 +102,10 @@ src-tauri/
 
 SQL only in `crates/db`, business policy only in `crates/core`, `crates/*` never depend on `tauri`, IPC
 arguments validated on the Rust side (`AGENTS.md` §4).
+
+A release build has no console, so `src/logging.rs` writes `feedora.<date>.log` to `<app data>/logs`
+(daily rotation, five files kept) and a debug build logs to the terminal instead. The file stays on the
+device: it is the only diagnostic trail for a fetch that failed on someone else's machine.
 
 ### Agent access (`crates/api`)
 
@@ -116,8 +121,9 @@ policy is duplicated and no SQL appears outside `crates/db`.
 ```
 
 - **Lazy lifecycle.** `ApiServer::run` polls the wake marker; a new value binds `127.0.0.1:4710`
-  (or an ephemeral port when taken), publishes `endpoint.json`, and closes both again after 15
-  minutes without an authenticated request. An app nobody talks to exposes no port.
+  (or an ephemeral port when taken, logged as a warning), publishes `endpoint.json`, and closes both
+  again after 15 minutes without an authenticated request. `start` clears a stale `endpoint.json`
+  left by a crash, so the file never advertises a dead port. An app nobody talks to exposes no port.
 - **Authorization.** Every request needs a loopback `Host`, no `Origin`/`Sec-Fetch-Site: cross-site`,
   and `Authorization: Bearer <token>`; there is no CORS and no anonymous endpoint.
 - **Request bodies** use `#[serde(deny_unknown_fields)]` like IPC, and ids/URLs go through the same
@@ -135,7 +141,7 @@ Tests: `crates/api/tests/http.rs` drives the router with `tower::oneshot` (no so
 ```
 tests/src/         vitest, mirrors src/
 tests/src-tauri/   shell integration (bindings drift, IPC validation)
-tests/e2e/         playwright on the Vite dev server with a fake Tauri core
+tests/e2e/         playwright on a production build with a fake Tauri core
   support/         harness, fixtures, in-memory fake backend
   shell/ library/ reader/ feeds/ settings/
 crates/*/tests/    Rust integration tests

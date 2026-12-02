@@ -1,8 +1,8 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type { ReactElement } from 'react';
 
 import type { Heading } from './useHeading';
-import { ArticleList, type UseLibrary } from '@/modules/library';
+import { ArticleList, type ArticleRowActions, type UseLibrary } from '@/modules/library';
 
 interface AppArticleListProps {
   library: UseLibrary;
@@ -28,6 +28,7 @@ export const AppArticleList = memo(function AppArticleList({
   const { selection, feeds, feedErrors, unreadOnly, articles, loading, selectedId, hasMore } =
     library;
   const { refreshFeed, setUnreadOnly, markAllRead, loadMore } = library;
+  const { toggleStar, toggleRead } = library;
   const selectedFeed =
     selection.kind === 'feed' ? (feeds.find((feed) => feed.id === selection.feedId) ?? null) : null;
 
@@ -40,6 +41,11 @@ export const AppArticleList = memo(function AppArticleList({
   );
   const onMarkAllRead = useCallback(() => void markAllRead(), [markAllRead]);
   const onLoadMore = useCallback(() => void loadMore(), [loadMore]);
+  // Rows are memoised: a fresh object here would re-render all hundred of them.
+  const rowActions = useMemo<ArticleRowActions>(
+    () => ({ onToggleStar: toggleStar, onToggleRead: toggleRead }),
+    [toggleStar, toggleRead],
+  );
 
   return (
     <ArticleList
@@ -59,6 +65,7 @@ export const AppArticleList = memo(function AppArticleList({
       selectedId={selectedId}
       hasFeeds={feeds.length > 0}
       showFeedName={selection.kind !== 'feed'}
+      rowActions={rowActions}
       onOpen={onOpen}
       onAddFeed={onAddFeed}
       hasMore={hasMore}
