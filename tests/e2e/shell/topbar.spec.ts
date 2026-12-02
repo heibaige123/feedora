@@ -36,22 +36,21 @@ test('all top bars share one height and sit flush; the list header names the fee
   await expect(listHeader.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
 });
 
-test('the sidebar header is three right-aligned buttons, with no logo or wordmark', async ({
+test('the sidebar header is two right-aligned buttons, with no logo or wordmark', async ({
   page,
 }) => {
   await openApp(page, baseFixtures);
   const header = page.locator('aside > header');
   const buttons = header.getByRole('button');
 
-  await expect(buttons).toHaveCount(3);
-  await expect(buttons.nth(0)).toHaveAccessibleName('Refresh all feeds');
-  await expect(buttons.nth(1)).toHaveAccessibleName('Add feed');
-  await expect(buttons.nth(2)).toHaveAccessibleName('Settings');
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.nth(0)).toHaveAccessibleName('Add feed');
+  await expect(buttons.nth(1)).toHaveAccessibleName('Settings');
   await expect(header).toHaveText('');
 
   const headerBox = await header.boundingBox();
   const first = await buttons.nth(0).boundingBox();
-  const last = await buttons.nth(2).boundingBox();
+  const last = await buttons.nth(1).boundingBox();
 
   expect(headerBox!.x + headerBox!.width - (last!.x + last!.width)).toBeCloseTo(8, 0);
   expect(first!.x).toBeGreaterThan(headerBox!.x + headerBox!.width / 2);

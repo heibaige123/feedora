@@ -9,9 +9,6 @@ export const enUi: Record<MessageKey, string> = {
   'common.delete': 'Delete',
   'common.loading': 'Loading…',
 
-  'sidebar.refreshAll': 'Refresh all',
-  'sidebar.refreshAllLabel': 'Refresh all feeds',
-  'sidebar.refreshAllSynced': 'Refresh all feeds (last synced {when})',
   'sidebar.addFeed': 'Add feed',
   'sidebar.viewsLabel': 'Views',
   'sidebar.view.unread': 'Unread',
@@ -111,7 +108,6 @@ export const enUi: Record<MessageKey, string> = {
     'Every reading action has a key. Text fields only take the ⌘ / Ctrl combinations.',
   'shortcuts.add': 'Add a feed',
   'shortcuts.settings': 'Open settings',
-  'shortcuts.refresh': 'Refresh all feeds',
   'shortcuts.step': 'Next / previous article',
   'shortcuts.help': 'Show / hide this sheet',
   'shortcuts.close': 'Close the reader or a dialog',
@@ -210,7 +206,8 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.opml.hint': 'Exports OPML 2.0 that any reader can import (groups included)',
   'settings.data.opmlExport': 'Export OPML',
   'settings.data.opmlImport': 'Import from OPML',
-  'settings.data.opmlImport.hint': 'Creates feeds without fetching; click “Refresh all” afterwards',
+  'settings.data.opmlImport.hint':
+    'Creates feeds without fetching; the automatic refresh fetches them, or refresh a feed on its own',
   'settings.data.chooseFile': 'Choose file',
   'settings.data.backup': 'Database backup',
   'settings.data.backup.hint': 'Full copy including read state and cached text (VACUUM INTO)',
@@ -232,9 +229,9 @@ export const enUi: Record<MessageKey, string> = {
   'settings.transfer.exported': 'OPML exported: {path}',
   'settings.transfer.backedUp': 'Database backed up: {path}',
   'settings.transfer.imported':
-    'Imported {imported} feeds ({groups} new groups). Click “Refresh all” to fetch content.',
+    'Imported {imported} feeds ({groups} new groups). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
   'settings.transfer.importedSkipped':
-    'Imported {imported} feeds ({groups} new groups, {skipped} skipped). Click “Refresh all” to fetch content.',
+    'Imported {imported} feeds ({groups} new groups, {skipped} skipped). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
 
   'addFeed.title': 'Add feed',
   'addFeed.description': 'Paste a blog or site address — we’ll find its RSS / Atom / JSON Feed.',

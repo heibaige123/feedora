@@ -1,7 +1,6 @@
 import IconAdd from '~icons/mingcute/add-line';
 import IconDotCircle from '~icons/mingcute/dot-circle-line';
 import IconInbox from '~icons/mingcute/inbox-line';
-import IconRefresh from '~icons/mingcute/refresh-1-line';
 import IconSettings from '~icons/mingcute/settings-3-line';
 import IconStar from '~icons/mingcute/star-line';
 import type { ReactElement } from 'react';
@@ -13,7 +12,7 @@ import { Button } from '@/shared/ui/button';
 import { useIsDrawer } from '@/shared/hooks/useIsDrawer';
 import { Separator } from '@/shared/ui/separator';
 import { cn } from '@/shared/lib/utils';
-import { formatCount, formatRelative } from '@/shared/lib/format';
+import { formatCount } from '@/shared/lib/format';
 import { useI18n } from '@/shared/i18n';
 import type { CategorySummary, Counts, FeedSummary, TagSummary } from '@/shared/api/bindings';
 import type { Selection } from '@/shared/lib/selection';
@@ -35,13 +34,10 @@ interface SidebarProps {
   tags: TagSummary[];
   counts: Counts | null;
   selection: Selection;
-  refreshing: boolean;
   feedErrors: Record<string, string>;
-  lastSyncedAt: string | null;
   onSelect: (selection: Selection) => void;
   onAdd: () => void;
   onOpenSettings: () => void;
-  onRefreshAll: () => void;
   onEditFeed: (feed: FeedSummary) => void;
   onRemove: (feed: FeedSummary) => void;
   onRenameGroup: (group: CategorySummary) => void;
@@ -57,13 +53,10 @@ export function Sidebar({
   tags,
   counts,
   selection,
-  refreshing,
   feedErrors,
-  lastSyncedAt,
   onSelect,
   onAdd,
   onOpenSettings,
-  onRefreshAll,
   onEditFeed,
   onRemove,
   onRenameGroup,
@@ -72,7 +65,7 @@ export function Sidebar({
   onReorderFeeds,
   onReorderGroups,
 }: SidebarProps): ReactElement {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const isDrawer = useIsDrawer();
   const isViewActive = (view: ViewId): boolean =>
     selection.kind === 'view' && selection.view === view;
@@ -99,30 +92,6 @@ export function Sidebar({
           isDrawer ? 'pr-12' : 'pr-2',
         )}
       >
-        {/* Busy is not unavailable: `focusableWhenDisabled` keeps Base UI from
-            setting the native attribute, so the button keeps full contrast and the
-            spinning glyph stays readable. */}
-        <Hint
-          label={
-            lastSyncedAt
-              ? t('sidebar.refreshAllSynced', { when: formatRelative(lastSyncedAt, locale) })
-              : t('sidebar.refreshAll')
-          }
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('sidebar.refreshAllLabel')}
-            aria-busy={refreshing || undefined}
-            disabled={refreshing || feeds.length === 0}
-            focusableWhenDisabled={refreshing}
-            className={cn(refreshing && 'cursor-progress')}
-            onClick={onRefreshAll}
-          >
-            <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'refresh-busy')} />
-          </Button>
-        </Hint>
         <Hint label={t('sidebar.addFeed')}>
           <Button
             type="button"

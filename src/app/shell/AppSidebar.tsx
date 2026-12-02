@@ -31,8 +31,7 @@ export const AppSidebar = memo(function AppSidebar({
   onDeleteGroup,
   onRenameTag,
 }: AppSidebarProps): ReactElement {
-  const { refreshAll, reorderFeeds, reorderGroups } = library;
-  const onRefreshAll = useCallback(() => void refreshAll(), [refreshAll]);
+  const { reorderFeeds, reorderGroups } = library;
   const onReorderFeeds = useCallback((ids: string[]) => void reorderFeeds(ids), [reorderFeeds]);
   const onReorderGroups = useCallback((ids: string[]) => void reorderGroups(ids), [reorderGroups]);
 
@@ -43,13 +42,10 @@ export const AppSidebar = memo(function AppSidebar({
       tags={library.tags}
       counts={library.counts}
       selection={library.selection}
-      refreshing={library.refreshing}
       feedErrors={library.feedErrors}
-      lastSyncedAt={library.lastSyncedAt}
       onSelect={onSelect}
       onAdd={onAdd}
       onOpenSettings={onOpenSettings}
-      onRefreshAll={onRefreshAll}
       onEditFeed={onEditFeed}
       onRemove={onRemove}
       onRenameGroup={onRenameGroup}

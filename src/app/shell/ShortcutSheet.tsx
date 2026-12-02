@@ -15,7 +15,6 @@ const MOD = /mac/i.test(navigator.userAgent) ? '⌘' : 'Ctrl';
 const ROWS = [
   [`${MOD} N`, 'shortcuts.add'],
   [`${MOD} ,`, 'shortcuts.settings'],
-  [`${MOD} R`, 'shortcuts.refresh'],
   ['J / K', 'shortcuts.step'],
   ['?', 'shortcuts.help'],
   ['Esc', 'shortcuts.close'],

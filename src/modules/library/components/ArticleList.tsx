@@ -79,7 +79,11 @@ function ArticleListView({
   const observeFill = useMemo(() => createTitleFillObserver(), []);
   // A scope switch resolves locally in a few milliseconds; the rows stay until the
   // new list lands, so the skeleton only shows up when the query is actually slow.
-  const showSkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
+  const showQuerySkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
+  // A feed being filled right now has nothing to read yet: the empty state would
+  // claim the feed is empty while the fetch is still running.
+  const showRefreshSkeleton = refreshing && articles.length === 0;
+  const showSkeleton = showQuerySkeleton || showRefreshSkeleton;
 
   return (
     <section

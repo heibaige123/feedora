@@ -4,10 +4,7 @@ import { useShortcuts } from './useShortcuts';
 import { stepArticleId } from '@/shared/lib/selection';
 import type { UseLibrary } from '@/modules/library';
 
-type LibrarySlice = Pick<
-  UseLibrary,
-  'articles' | 'selectedId' | 'openArticle' | 'closeArticle' | 'refreshAll'
->;
+type LibrarySlice = Pick<UseLibrary, 'articles' | 'selectedId' | 'openArticle' | 'closeArticle'>;
 
 interface AppShortcutsDeps {
   library: LibrarySlice;
@@ -22,7 +19,7 @@ export function useAppShortcuts(deps: AppShortcutsDeps): {
 } {
   const { library, onAdd, onSettings, blocked } = deps;
   const [helpOpen, setHelpOpen] = useState(false);
-  const { articles, selectedId, openArticle, closeArticle, refreshAll } = library;
+  const { articles, selectedId, openArticle, closeArticle } = library;
 
   const onStep = useCallback(
     (delta: 1 | -1) => {
@@ -35,7 +32,6 @@ export function useAppShortcuts(deps: AppShortcutsDeps): {
   useShortcuts({
     onAdd,
     onSettings,
-    onRefresh: () => void refreshAll(),
     onStep,
     onEscape: closeArticle,
     onHelp: () => setHelpOpen(true),

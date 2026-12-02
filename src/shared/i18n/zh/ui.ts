@@ -5,9 +5,6 @@ export const zhUi = {
   'common.delete': '删除',
   'common.loading': '正在加载…',
 
-  'sidebar.refreshAll': '刷新全部',
-  'sidebar.refreshAllLabel': '刷新全部订阅',
-  'sidebar.refreshAllSynced': '刷新全部订阅（上次同步 {when}）',
   'sidebar.addFeed': '添加订阅',
   'sidebar.viewsLabel': '视图',
   'sidebar.view.unread': '未读',
@@ -105,7 +102,6 @@ export const zhUi = {
   'shortcuts.description': '桌面端的常用动作都不用碰鼠标。输入框里只认 ⌘ / Ctrl 组合键。',
   'shortcuts.add': '添加订阅',
   'shortcuts.settings': '打开设置',
-  'shortcuts.refresh': '刷新全部订阅',
   'shortcuts.step': '下一篇 / 上一篇',
   'shortcuts.help': '显示 / 收起这张卡片',
   'shortcuts.close': '关闭阅读区、关闭弹窗',
@@ -203,7 +199,7 @@ export const zhUi = {
   'settings.data.opml.hint': '导出为 OPML 2.0，可导入任何阅读器（含分组）',
   'settings.data.opmlExport': '导出 OPML',
   'settings.data.opmlImport': '从 OPML 导入',
-  'settings.data.opmlImport.hint': '只建订阅、不立刻抓取，导入后点「刷新全部」',
+  'settings.data.opmlImport.hint': '只建订阅、不立刻抓取；到点自动刷新时抓取，也可在订阅上单独刷新',
   'settings.data.chooseFile': '选择文件',
   'settings.data.backup': '数据库备份',
   'settings.data.backup.hint': '完整副本，含已读状态与缓存正文（VACUUM INTO）',
@@ -225,9 +221,9 @@ export const zhUi = {
   'settings.transfer.exported': '已导出 OPML：{path}',
   'settings.transfer.backedUp': '已备份数据库：{path}',
   'settings.transfer.imported':
-    '已导入 {imported} 个订阅（新建 {groups} 个分组）。点「刷新全部」抓取内容。',
+    '已导入 {imported} 个订阅（新建 {groups} 个分组）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
   'settings.transfer.importedSkipped':
-    '已导入 {imported} 个订阅（新建 {groups} 个分组，跳过 {skipped} 个）。点「刷新全部」抓取内容。',
+    '已导入 {imported} 个订阅（新建 {groups} 个分组，跳过 {skipped} 个）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
 
   'addFeed.title': '添加订阅',
   'addFeed.description': '粘贴博客或站点的网址，我们会自动找到它的 RSS / Atom / JSON Feed。',

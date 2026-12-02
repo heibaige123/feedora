@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent } from 'react';
 export interface ShortcutHandlers {
   onAdd?: () => void;
   onSettings?: () => void;
-  onRefresh?: () => void;
   onStep?: (delta: 1 | -1) => void;
   onEscape?: () => void;
   onHelp?: () => void;
@@ -46,9 +45,7 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
           ? handlers.onAdd
           : event.code === 'Comma'
             ? handlers.onSettings
-            : event.code === 'KeyR'
-              ? handlers.onRefresh
-              : undefined;
+            : undefined;
       if (action === undefined) return;
       event.preventDefault();
       action();

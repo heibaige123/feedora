@@ -8,7 +8,7 @@ const selectedRow = (page: Parameters<typeof callsOf>[0]) => page.locator('[aria
 const refreshCalls = async (page: Parameters<typeof callsOf>[0]): Promise<number> =>
   (await callsOf(page)).filter((call) => call.cmd === 'feeds_refresh_all').length;
 
-test('⌘N adds, ⌘, opens settings, ⌘R refreshes', async ({ page }) => {
+test('⌘N adds and ⌘, opens settings; ⌘R is not a shortcut any more', async ({ page }) => {
   await openApp(page, baseFixtures);
 
   await page.keyboard.press('Meta+n');
@@ -20,8 +20,11 @@ test('⌘N adds, ⌘, opens settings, ⌘R refreshes', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Settings' })).toBeVisible();
   await page.keyboard.press('Escape');
 
+  // Refreshing every feed is the scheduler's job; the timer is off here, so any
+  // call would have to come from the key.
   await page.keyboard.press('Meta+r');
-  await expect.poll(() => refreshCalls(page)).toBeGreaterThan(0);
+  await page.waitForTimeout(200);
+  expect(await refreshCalls(page)).toBe(0);
 });
 
 test('j / k open the next / previous article and stop at the ends', async ({ page }) => {
@@ -66,7 +69,8 @@ test('? opens the shortcut sheet and Esc closes it', async ({ page }) => {
   await page.keyboard.press('?');
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText('Keyboard shortcuts')).toBeVisible();
-  await expect(sheet.getByText('Refresh all feeds')).toBeVisible();
+  await expect(sheet.getByText('Add a feed')).toBeVisible();
+  await expect(sheet.getByText('Refresh all feeds')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
