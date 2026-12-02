@@ -52,6 +52,7 @@ fn all(core: &Core) -> feedora_core::ArticleListResult {
         feed_id: None,
         category_id: None,
         tag_id: None,
+        ungrouped: false,
         limit: None,
         offset: None,
     })
@@ -80,6 +81,7 @@ fn ingest_is_idempotent_and_counts_unread() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })
@@ -101,6 +103,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })
@@ -116,6 +119,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })
@@ -130,6 +134,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })
@@ -143,6 +148,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })
@@ -182,6 +188,7 @@ fn cross_feed_duplicates_share_one_article() {
             feed_id: None,
             category_id: None,
             tag_id: None,
+            ungrouped: false,
             limit: None,
             offset: None,
         })

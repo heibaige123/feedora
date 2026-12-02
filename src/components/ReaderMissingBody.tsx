@@ -1,5 +1,5 @@
-import IconEye from '~icons/mingcute/eye-line';
-import IconGlobe from '~icons/mingcute/globe-line';
+import IconPreview from '~icons/mingcute/app-window-line';
+import IconExternal from '~icons/mingcute/external-link-line';
 import type { ReactElement } from 'react';
 
 import { OverlayScroll } from '@/components/OverlayScroll';
@@ -41,7 +41,7 @@ export function MissingBody({
             className="mt-5 mr-2 gap-1.5"
             onClick={onPreview}
           >
-            <IconEye aria-hidden className="size-[13px]" />
+            <IconPreview aria-hidden className="size-[15px]" />
             {t('reader.missingPreview')}
           </Button>
         ) : null}
@@ -55,7 +55,7 @@ export function MissingBody({
               if (detail.url) void openExternal(detail.url);
             }}
           >
-            <IconGlobe aria-hidden className="size-[13px]" />
+            <IconExternal aria-hidden className="size-[15px]" />
             {t('reader.openExternal')}
           </Button>
         ) : null}

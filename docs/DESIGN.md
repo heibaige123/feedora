@@ -152,7 +152,7 @@ The density comes from typography and hairlines, not decoration. Structure is dr
 very low contrast against the paper; the only filled surfaces are the selected row (a pale clay wash) and
 the one primary button on screen. Chrome stays small and grey: 11px meta text, 13px titles, 6px
 scrollbars, 44px top bars. Nothing floats — dialogs sit on a dimmed, blurred sheet rather than a shadow,
-and there is no gradient, no glass, no icon larger than 19px anywhere in the shell.
+and there is no gradient, no glass, no icon larger than 20px anywhere in the shell.
 
 This is a low-contrast system on purpose, bounded by an accessibility floor: body text keeps ≥7:1
 against its surface and secondary text ≥4.5:1, so "quiet" never means "faint". The reading document
@@ -260,7 +260,9 @@ the same rhythm without a fallback jump.
   clamped by the 44rem column rather than by any max-width of its own.
 - **Reading Body** (400, 16px, 1.8): the article itself. Paragraph spacing is `1.1em`, blockquote gets a
   3px left rule and soft-ink color, images and video are capped at 100% with a 6px radius, tables scroll
-  horizontally instead of compressing.
+  horizontally instead of compressing. Body images use a `zoom-in` cursor and open a full-window
+  lightbox (click, backdrop, or Escape closes it), forwarded by the host because the iframe runs no
+  scripts.
 - **Code** (400, 13px, 1.6): code blocks and the 11px language/copy strip above them. Wrapping is a user
   preference (`pre-wrap` vs horizontal scroll), never a layout decision made for the reader.
 - **Inline Code** (400, 0.9em ≈ 14.4px on the 16px body): package names, flags, `json/v2` inside a
@@ -309,6 +311,9 @@ to percentages once at mount and back on release.
 - **Top bars.** All three columns carry a 44px (`h-11`) header with a bottom hairline, and every column
   must have one in every state — including the empty reader. They are the window's only drag surface on
   macOS (no system title bar), so an empty state without a bar makes that whole region undraggable.
+  The list bar shows the selected feed's 20px avatar and name, then three 28px ghost actions:
+  refresh this feed, unread only (`aria-pressed`), and mark all read. The actions are scoped to the
+  current selection; the refresh action only exists in the feed view.
 - **Traffic-light inset.** On macOS the leftmost bar takes 88px of left padding (`.titlebar-inset`) to
   clear the 18–78pt traffic lights; other platforms take 12px. Bars that are not against the window's
   left edge reset to 12px at their breakpoint.
@@ -397,10 +402,10 @@ point at a component and describe its *style* — only its job.
 
 - **Shape:** 10px radius, no border in the default variant, 1px `{colors.rule}` in outline.
 - **Primary:** Roasted Clay fill, On Clay text, 32px tall (`h-8`), 10px horizontal padding, 14px/500
-  label, 1.5-unit gap to a 14–15px icon. One per view, and it only appears where the view has a single
+  label, 1.5-unit gap to a 16px icon. One per view, and it only appears where the view has a single
   obvious next step (empty state's "Add feed", settings footer's "Done").
 - **Sizes:** 24 (`xs`) / 28 (`sm`) / 32 (`default`) / 36 (`lg`) px; icon-only variants take square sizes
-  (24/28/32/36). Top-bar icon buttons are 28px (`icon-sm`) with 13–15px glyphs.
+  (24/28/32/36). Top-bar icon buttons are 28px (`icon-sm`) with 16px glyphs.
 - **Hover / Focus:** hover shifts the fill one tonal step (primary → 80% clay; ghost → Parchment; outline →
   Parchment). Focus is `focus-visible` only: a 2px solid 1px-offset ring in `--ring` (the button
   primitive adds a soft 3px `ring-3 ring-ring/50` halo around its own border). Pressed buttons translate
@@ -415,10 +420,16 @@ The system's real primitive is not a card — it is a row, in two variants that 
   title, and right-aligned 11px tabular unread count. Selected = `{colors.clay-soft}` wash, `aria-current`.
   Paused feeds drop to 60% opacity. Failed feeds get a red ring on the icon plus a 10px Ember reason line
   under the row. Hover reveals nothing — management actions live in the right-click context menu.
+- **Group row:** Same ghost-button metrics as a sidebar row, with a folder icon (open when expanded, closed
+  when folded), a truncated group name, and a right-aligned unread count. Clicking selects the group and
+  toggles its feeds. `Uncategorized` uses the same row with an inbox icon, is not draggable, and has no
+  rename/delete in its menu.
 - **Article row:** Full-width button inside a `<li>` separated by `border-b border-border/70`, `px-4
-  pt-2.5 pb-3`. Meta line (11px soft ink: feed · relative time · author) → 2-line-clamped 13px title →
-  1-line-clamped 12px summary. Hover and focus wash to `--accent` at 70%; the open article holds the
-  full wash. Unread is weight 500 + ink; read is weight 400 + soft ink.
+  pt-2.5 pb-3`. Meta line (11px soft ink: feed · relative time, extended with the author when needed) →
+  3-line-clamped 13px title → 1-line-clamped 12px summary. When the title fills all three lines the
+  summary is dropped and the author joins the meta line, so long titles never push the row taller.
+  Hover and focus wash to `--accent` at 70%; the open article holds the full wash. Unread is weight 500
+  + ink; read is weight 400 + soft ink.
 - **Shared rules:** no borders on the row itself, no cards, no hover lift, no trailing arrow. The selected
   state is the same wash in both variants so "where am I" looks identical in all three columns.
 
@@ -451,7 +462,7 @@ The system's real primitive is not a card — it is a row, in two variants that 
   "Done" button. Fixing the height is deliberate: letting content size the dialog makes it jump between
   sections.
 - **Narrow form (<640px):** one column. The rail becomes a five-cell horizontal strip directly under the
-  header (15px icon above an 11px label, ~49px tall, active cell keeps the clay wash), the card grows to
+  header (16px icon above an 11px label, ~49px tall, active cell keeps the clay wash), the card grows to
   `100dvh − 24px`, the panel fills the width, and the footer stacks — note first, then a full-width 40px
   `Done`. A 152px rail inside a 390px viewport leaves ~180px of content, which wraps labels one word per
   line; that is a different form, not a smaller one.
@@ -460,10 +471,10 @@ The system's real primitive is not a card — it is a row, in two variants that 
 
 ### Navigation
 
-- **Sidebar views:** three rows (Unread / All / Starred) as ghost buttons with 15px icons, right-aligned tabular
+- **Sidebar views:** three rows (Unread / All / Starred) as ghost buttons with 16px icons, right-aligned tabular
   counts, greyed when zero. Active row is the clay wash with `aria-current="page"`.
 - **Tags:** 24px full-round chips, 11px text, 1px rule, Soft Ink; active chip gets a 40%-opacity clay
-  border, clay wash and clay text. The rename affordance is a 10px pencil that fades in at 0 → 100% opacity
+  border, clay wash and clay text. The rename affordance is a 12px pencil that fades in at 0 → 100% opacity
   on hover/focus within the chip group; tags are wrapped in a `div` with two sibling buttons because
   nested buttons are invalid.
 - **Groups:** a 24px chevron button (rotates 90°, 150ms) plus a 500-weight row; the chevron is a separate
@@ -514,8 +525,13 @@ Concrete guardrails taken from the incumbent implementation.
 - **Do** keep one accent fill per viewport, and let it be the clay wash or a single primary button.
 - **Do** express selection as `{colors.clay-soft}`, with `aria-current` for the semantics.
 - **Do** draw every border at 1px in `{colors.rule}`, and give each edge exactly one owner.
-- **Do** set icons with a size class (`className="size-[15px]"`), 13–19px, MingCute line icons in the
-  application shell; shadcn primitives keep lucide.
+- **Do** set icons with a size class (`className="size-[16px]"`), 12–20px, MingCute line icons in the
+  application shell; shadcn primitives keep lucide. 16px is the default for toolbar, sidebar-row, menu and
+  dialog glyphs; 12–15px only inside dense status lines, 20px only in empty-state discs.
+- **Do** remember that MingCute's "line" icons are filled outline shapes, not strokes: they cannot be
+  thickened with `stroke-width`, so weight comes from size (13px → 16px) plus one hairline stroke
+  (`[data-icon='mingcute'] path`, 0.5–1 unit on the 24px grid) applied by `iconCustomizer` in
+  `vite.config.ts`. Do not add the fill variants just to look heavier.
 - **Do** use `tabular-nums` on any number that updates, and `truncate` + `title` on any row label.
 - **Do** give every column a 44px bar in every state, and `data-tauri-drag-region="deep"` on it.
 - **Do** keep 11px for meta and 13px for content; reach for weight and ink/soft-ink before adding a size.

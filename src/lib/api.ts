@@ -107,8 +107,9 @@ export function listArticles(
   selection: Selection,
   offset = 0,
   limit = PAGE_SIZE,
+  unreadOnly = false,
 ): Promise<ArticleListResult> {
-  return commands.articlesList({ ...selectionQuery(selection), limit, offset });
+  return commands.articlesList({ ...selectionQuery(selection, unreadOnly), limit, offset });
 }
 
 export function getArticle(articleId: string): Promise<ArticleDetail> {
@@ -121,4 +122,12 @@ export async function setArticleRead(articleId: string, read: boolean): Promise<
 
 export async function setArticleStarred(articleId: string, starred: boolean): Promise<void> {
   await commands.articleSetStarred(articleId, starred);
+}
+
+export function markAllRead(
+  feedId: string | null,
+  categoryId: string | null,
+  tagId: string | null,
+): Promise<number> {
+  return commands.articlesMarkAllRead(feedId, categoryId, tagId);
 }

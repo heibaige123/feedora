@@ -62,7 +62,7 @@ export function AddFeedUrlField({
           }}
           className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
         >
-          <IconClose aria-hidden className="size-[14px]" />
+          <IconClose aria-hidden className="size-[16px]" />
         </button>
       ) : null}
     </div>

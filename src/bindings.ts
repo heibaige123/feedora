@@ -86,6 +86,7 @@ export type ArticleQuery = {
 	feedId: string | null,
 	categoryId: string | null,
 	tagId: string | null,
+	ungrouped?: boolean,
 	limit: number | null,
 	offset: number | null,
 };

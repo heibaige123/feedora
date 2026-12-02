@@ -36,7 +36,7 @@ export const enUi: Record<MessageKey, string> = {
   'sidebar.group.collapseShort': 'Collapse',
   'sidebar.group.rename': 'Rename',
   'sidebar.group.remove': 'Delete group',
-  'sidebar.ungrouped': 'Ungrouped',
+  'sidebar.ungrouped': 'Uncategorized',
   'sidebar.paused': 'Refresh paused',
 
   'articles.sectionLabel': 'Article list',
@@ -44,6 +44,9 @@ export const enUi: Record<MessageKey, string> = {
   'articles.listLabel': 'Articles',
   'articles.openSidebar': 'Open sidebar',
   'articles.sidebar': 'Sidebar',
+  'articles.refreshFeed': 'Refresh feed',
+  'articles.unreadOnly': 'Unread only',
+  'articles.markAllRead': 'Mark all as read',
   'articles.dismissError': 'Dismiss error',
   'articles.loadMore': 'Load more',
   'articles.loading': 'Loading…',
@@ -67,6 +70,7 @@ export const enUi: Record<MessageKey, string> = {
   'articles.subtitle.feeds_one': '{count} feed',
 
   'reader.sectionLabel': 'Reader',
+  'reader.imagePreview': 'Image preview',
   'reader.back': 'Back to list',
   'reader.star': 'Star',
   'reader.unstar': 'Unstar',
@@ -256,7 +260,7 @@ export const enUi: Record<MessageKey, string> = {
   'removeFeed.body': 'Read state and cached text are deleted too. This cannot be undone.',
   'removeGroup.title': 'Delete group “{name}”?',
   'removeGroup.body':
-    'Its {count} feeds move back to “Ungrouped”. The feeds themselves are not deleted.',
+    'Its {count} feeds move back to “Uncategorized”. The feeds themselves are not deleted.',
   'removeGroup.body_one':
     'Its {count} feed moves back to “Ungrouped”. The feed itself is not deleted.',
 };

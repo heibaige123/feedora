@@ -73,7 +73,7 @@ function PickerShell({
         <span id={valueId} className={cn('truncate', muted && 'text-muted-foreground')}>
           {summary}
         </span>
-        <IconChevron aria-hidden className="size-[14px] shrink-0 text-muted-foreground" />
+        <IconChevron aria-hidden className="size-[16px] shrink-0 text-muted-foreground" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side={side} sideOffset={4} align="start" className="isolate z-50">
@@ -106,7 +106,7 @@ function PickerShell({
                 disabled={disabled || draft.trim() === ''}
                 onClick={submit}
               >
-                <IconPlus aria-hidden className="size-[14px]" />
+                <IconPlus aria-hidden className="size-[16px]" />
               </Button>
             </div>
           </Popover.Popup>
@@ -137,7 +137,7 @@ function OptionRow({
       )}
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {selected ? <IconCheck aria-hidden className="size-[14px] shrink-0" /> : null}
+      {selected ? <IconCheck aria-hidden className="size-[16px] shrink-0" /> : null}
     </button>
   );
 }

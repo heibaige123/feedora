@@ -107,7 +107,7 @@ export function Sidebar({
           disabled={refreshing || feeds.length === 0}
           onClick={onRefreshAll}
         >
-          <IconRefresh aria-hidden className={cn('size-[14px]', refreshing && 'animate-spin')} />
+          <IconRefresh aria-hidden className={cn('size-[16px]', refreshing && 'animate-spin')} />
         </Button>
         <Button
           type="button"
@@ -117,7 +117,7 @@ export function Sidebar({
           title={t('sidebar.addFeed')}
           onClick={onAdd}
         >
-          <IconAdd aria-hidden className="size-[15px]" />
+          <IconAdd aria-hidden className="size-[16px]" />
         </Button>
         <Button
           type="button"
@@ -127,7 +127,7 @@ export function Sidebar({
           title={t('sidebar.settings')}
           onClick={onOpenSettings}
         >
-          <IconSettings aria-hidden className="size-[15px]" />
+          <IconSettings aria-hidden className="size-[16px]" />
         </Button>
       </header>
 
@@ -145,7 +145,7 @@ export function Sidebar({
               onClick={() => onSelect({ kind: 'view', view })}
               className={cn(ITEM, active && ITEM_ACTIVE)}
             >
-              <Icon aria-hidden className="size-[15px] shrink-0" />
+              <Icon aria-hidden className="size-[16px] shrink-0" />
               <span className="flex-1 truncate text-left">{t(`sidebar.view.${view}`)}</span>
               {count ? (
                 <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
@@ -193,7 +193,7 @@ export function Sidebar({
                       onClick={() => onRenameTag(tag)}
                       className="relative mr-1 grid size-4 shrink-0 place-items-center rounded-full opacity-0 transition-opacity after:absolute after:-inset-1 after:content-[''] group-hover/tag:opacity-100 focus-visible:opacity-100"
                     >
-                      <IconEdit aria-hidden className="size-[10px]" />
+                      <IconEdit aria-hidden className="size-[12px]" />
                     </button>
                   </div>
                 );
@@ -218,7 +218,7 @@ export function Sidebar({
               title={t('sidebar.newGroup')}
               onClick={onCreateGroup}
             >
-              <IconFolder aria-hidden className="size-[13px]" />
+              <IconFolder aria-hidden className="size-[15px]" />
             </Button>
           </div>
         </div>

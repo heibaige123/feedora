@@ -1,7 +1,8 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useI18n } from '@/i18n';
 import type { ArticleRow } from '@/bindings';
 
@@ -20,6 +21,26 @@ export function ArticleItem({
 }: ArticleItemProps): ReactElement {
   const { t, locale } = useI18n();
   const timestamp = article.publishedAt ?? article.firstSeenAt;
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const [titleFillsThreeLines, setTitleFillsThreeLines] = useState(false);
+
+  useLayoutEffect(() => {
+    const node = titleRef.current;
+    if (!node) return undefined;
+
+    const measure = (): void => {
+      const style = getComputedStyle(node);
+      const lineHeight = Number.parseFloat(style.lineHeight);
+      const fontSize = Number.parseFloat(style.fontSize);
+      const unit = lineHeight > 0 ? lineHeight : fontSize * 1.25;
+      setTitleFillsThreeLines(Math.round(node.clientHeight / unit) >= 3);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [article.title]);
 
   return (
     <li className="border-b border-border/70 last:border-b-0">
@@ -34,12 +55,18 @@ export function ArticleItem({
           active && 'bg-accent',
         )}
       >
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
           {showFeedName ? (
             <>
               <span className="truncate">
                 {article.feedTitle ?? article.siteName ?? t('articles.unknownSource')}
               </span>
+              <span aria-hidden>·</span>
+            </>
+          ) : null}
+          {titleFillsThreeLines && article.author ? (
+            <>
+              <span className="truncate">{article.author}</span>
               <span aria-hidden>·</span>
             </>
           ) : null}
@@ -49,15 +76,16 @@ export function ArticleItem({
         </div>
 
         <h2
+          ref={titleRef}
           className={cn(
-            'mt-1 line-clamp-2 text-[13px] leading-snug',
+            'mt-1 line-clamp-3 text-[13px] leading-snug',
             article.isRead ? 'font-normal text-muted-foreground' : 'font-medium text-foreground',
           )}
         >
           {article.title}
         </h2>
 
-        {article.summary ? (
+        {!titleFillsThreeLines && article.summary ? (
           <p className="mt-1 line-clamp-1 text-xs leading-relaxed text-muted-foreground">
             {article.summary}
           </p>

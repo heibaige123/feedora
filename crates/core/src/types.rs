@@ -69,6 +69,8 @@ pub struct ArticleQuery {
     pub feed_id: Option<String>,
     pub category_id: Option<String>,
     pub tag_id: Option<String>,
+    #[serde(default)]
+    pub ungrouped: bool,
     pub limit: Option<i32>,
     pub offset: Option<i32>,
 }

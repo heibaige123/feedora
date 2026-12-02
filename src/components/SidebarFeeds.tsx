@@ -26,6 +26,15 @@ type DragItem =
   | { kind: 'feed'; id: string; groupId: string | null }
   | { kind: 'group'; id: string };
 
+const UNGROUPED_ID = '__ungrouped__';
+
+const NO_DRAG = {
+  onDragStart: () => undefined,
+  onDragEnd: () => undefined,
+  onDragOver: () => undefined,
+  onDrop: () => undefined,
+};
+
 export function SidebarFeeds({
   feeds,
   groups,
@@ -45,6 +54,13 @@ export function SidebarFeeds({
   const [overId, setOverId] = useState<string | null>(null);
 
   const ungrouped = feeds.filter((feed) => feed.categoryId === null);
+  const ungroupedGroup: CategorySummary = {
+    id: UNGROUPED_ID,
+    name: t('sidebar.ungrouped'),
+    unread: ungrouped.reduce((sum, feed) => sum + feed.unread, 0),
+    feedCount: ungrouped.length,
+  };
+  const ungroupedFolded = collapsed[UNGROUPED_ID] === true;
 
   const displayOrder = (): FeedSummary[] => [
     ...groups.flatMap((group) => feeds.filter((feed) => feed.categoryId === group.id)),
@@ -170,12 +186,25 @@ export function SidebarFeeds({
         );
       })}
 
-      {groups.length > 0 && ungrouped.length > 0 ? (
-        <p className="px-2 pb-0.5 pt-2 text-[11px] font-medium text-muted-foreground">
-          {t('sidebar.ungrouped')}
-        </p>
+      {ungrouped.length > 0 ? (
+        <section className="group/group">
+          <SidebarGroupRow
+            group={ungroupedGroup}
+            ungrouped
+            draggable={false}
+            folded={ungroupedFolded}
+            active={selection.kind === 'ungrouped'}
+            dragging={false}
+            dropTarget={false}
+            dragProps={NO_DRAG}
+            onSelect={() => onSelect({ kind: 'ungrouped' })}
+            onToggleFold={() =>
+              setCollapsed((current) => ({ ...current, [UNGROUPED_ID]: !ungroupedFolded }))
+            }
+          />
+          {ungroupedFolded ? null : <ul className="mt-0.5 pl-3">{ungrouped.map(renderFeed)}</ul>}
+        </section>
       ) : null}
-      <ul>{ungrouped.map(renderFeed)}</ul>
     </OverlayScroll>
   );
 }

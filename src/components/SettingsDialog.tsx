@@ -122,7 +122,7 @@ export function SettingsDialog({
                   section === id && 'bg-accent hover:bg-accent',
                 )}
               >
-                <Icon aria-hidden className="size-[15px] shrink-0 sm:size-[14px]" />
+                <Icon aria-hidden className="size-[16px] shrink-0 sm:size-[15px]" />
                 <span className="max-w-full truncate tracking-tight sm:tracking-normal">
                   {t(SECTION_LABEL[id])}
                 </span>

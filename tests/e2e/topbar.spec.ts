@@ -13,7 +13,7 @@ const HEADERS = [
 const paddingLeft = (locator: Locator): Promise<string> =>
   locator.evaluate((el) => getComputedStyle(el).paddingLeft);
 
-test('all top bars share one height and sit flush; list title and subtitle share a row', async ({
+test('all top bars share one height and sit flush; the list header names the feed', async ({
   page,
 }) => {
   await openApp(page, baseFixtures);
@@ -30,12 +30,10 @@ test('all top bars share one height and sit flush; list title and subtitle share
   expect(boxes.map((box) => box?.height)).toEqual([44, 44, 44]);
 
   const listHeader = page.locator(HEADERS[1]);
-  const title = await listHeader.getByRole('heading', { level: 1 }).boundingBox();
-  const subtitle = await listHeader.locator('p').boundingBox();
-
-  expect(title).not.toBeNull();
-  expect(subtitle).not.toBeNull();
-  expect(subtitle!.y).toBeLessThan(title!.y + title!.height);
+  await expect(listHeader.getByRole('heading', { level: 1 })).toHaveText('Source One');
+  await expect(listHeader.getByRole('button', { name: 'Refresh feed' })).toBeVisible();
+  await expect(listHeader.getByRole('button', { name: 'Unread only' })).toBeVisible();
+  await expect(listHeader.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
 });
 
 test('the sidebar header is three right-aligned buttons, with no logo or wordmark', async ({

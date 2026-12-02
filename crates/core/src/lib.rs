@@ -115,6 +115,7 @@ impl Core {
             feed_id: query.feed_id.clone(),
             category_id: query.category_id.clone(),
             tag_id: query.tag_id.clone(),
+            ungrouped_only: query.ungrouped,
             limit: i64::from(query.limit.unwrap_or(100).clamp(1, 200)),
             offset: i64::from(query.offset.unwrap_or(0).max(0)),
         };

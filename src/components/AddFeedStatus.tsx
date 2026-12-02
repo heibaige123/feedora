@@ -32,7 +32,7 @@ export function AddFeedStatus({
     case 'working':
       return (
         <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
-          <IconLoader aria-hidden className="size-[13px] animate-spin" />
+          <IconLoader aria-hidden className="size-[15px] animate-spin" />
           {state.label}
         </p>
       );
@@ -68,7 +68,7 @@ export function AddFeedStatus({
                 <IconCheck
                   aria-hidden
                   className={cn(
-                    'size-[12px] shrink-0',
+                    'size-[14px] shrink-0',
                     index === state.index ? 'opacity-100' : 'opacity-0',
                   )}
                 />
@@ -93,7 +93,7 @@ export function AddFeedStatus({
           className="flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-xs"
           aria-live="polite"
         >
-          <IconRss aria-hidden className="mt-0.5 size-[13px] shrink-0 text-primary" />
+          <IconRss aria-hidden className="mt-0.5 size-[15px] shrink-0 text-primary" />
           <span>{t('addFeed.exists', { title: state.title })}</span>
         </p>
       );
@@ -106,7 +106,7 @@ export function AddFeedStatus({
             role="status"
             className="flex items-start gap-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
           >
-            <IconAlert aria-hidden className="mt-0.5 size-[13px] shrink-0" />
+            <IconAlert aria-hidden className="mt-0.5 size-[15px] shrink-0" />
             <span>
               {t('addFeed.addedWarning', { title: feed.title })}
               <span className="mt-1 block text-[11px] break-words opacity-80">{warning}</span>
@@ -121,7 +121,7 @@ export function AddFeedStatus({
           role="status"
           className="flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-xs"
         >
-          <IconCheck aria-hidden className="mt-0.5 size-[13px] shrink-0 text-primary" />
+          <IconCheck aria-hidden className="mt-0.5 size-[15px] shrink-0 text-primary" />
           <span>
             {t('addFeed.added', { title: feed.title })}
             <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
@@ -141,7 +141,7 @@ export function AddFeedStatus({
           role="alert"
           className="flex select-text items-start gap-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
         >
-          <IconAlert aria-hidden className="mt-0.5 size-[13px] shrink-0" />
+          <IconAlert aria-hidden className="mt-0.5 size-[15px] shrink-0" />
           <span>
             {state.message}
             {state.code === 'parse' ? (
@@ -149,7 +149,7 @@ export function AddFeedStatus({
             ) : null}
             {state.code === 'network' ? (
               <span className="mt-1 block text-[11px] opacity-80">
-                <IconLink aria-hidden className="mr-1 inline size-[11px]" />
+                <IconLink aria-hidden className="mr-1 inline size-[13px]" />
                 {t('addFeed.hintNetwork')}
               </span>
             ) : null}

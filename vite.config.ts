@@ -5,7 +5,19 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   clearScreen: false,
-  plugins: [react(), tailwindcss(), Icons({ compiler: 'jsx', jsx: 'react', autoInstall: false })],
+  plugins: [
+    react(),
+    tailwindcss(),
+    Icons({
+      compiler: 'jsx',
+      jsx: 'react',
+      autoInstall: false,
+      // The shell thickens the glyph a step beyond MingCute's own weight.
+      iconCustomizer: (_collection, _icon, props) => {
+        props['data-icon'] = 'mingcute';
+      },
+    }),
+  ],
   resolve: {
     alias: { '@': '/src' },
   },

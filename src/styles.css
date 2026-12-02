@@ -227,6 +227,16 @@ html.light {
   pointer-events: none;
 }
 
+/* MingCute line glyphs are a filled outline of the stroke, so they cannot be
+   thickened with stroke-width alone and the fill variants are too heavy; this
+   1-unit stroke on the outline grid (vite.config.ts tags every icon with
+   data-icon) is what makes the shell icons read as "bold". */
+[data-icon='mingcute'] path {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
 .sidebar-row:active {
   translate: none;
 }

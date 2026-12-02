@@ -101,12 +101,12 @@ export function SidebarFeedRow({
 
       <ContextMenuContent className="w-44">
         <ContextMenuItem onClick={onEdit}>
-          <IconEdit aria-hidden className="size-[13px]" />
+          <IconEdit aria-hidden className="size-[15px]" />
           {t('sidebar.feedMenu.group')}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={onRemove}>
-          <IconDelete aria-hidden className="size-[13px]" />
+          <IconDelete aria-hidden className="size-[15px]" />
           {t('sidebar.feedMenu.remove')}
         </ContextMenuItem>
       </ContextMenuContent>

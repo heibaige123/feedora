@@ -181,6 +181,7 @@ fn query(category_id: Option<String>, tag_id: Option<String>) -> ArticleQuery {
         feed_id: None,
         category_id,
         tag_id,
+        ungrouped: false,
         limit: None,
         offset: None,
     }
@@ -210,6 +211,25 @@ fn filtering_by_category_or_tag_only_returns_matching_feeds() {
         .expect("by tag");
     assert_eq!(by_tag.items.len(), 1);
     assert_eq!(by_tag.items[0].title, "One");
+}
+
+#[test]
+fn ungrouped_filter_returns_only_feeds_without_a_category() {
+    let core = setup();
+    core.ingest("f1", &parsed(&["One"])).expect("ingest f1");
+    core.ingest("f2", &parsed(&["Two"])).expect("ingest f2");
+    let group = core.create_category("Tech").expect("create group");
+    core.set_feed_category("f1", Some(&group.id))
+        .expect("assign group");
+
+    let ungrouped = core
+        .list_articles(&ArticleQuery {
+            ungrouped: true,
+            ..query(None, None)
+        })
+        .expect("ungrouped");
+    assert_eq!(ungrouped.items.len(), 1);
+    assert_eq!(ungrouped.items[0].title, "Two");
 }
 
 #[test]

@@ -95,6 +95,7 @@ ${base}
   .body > :first-child { margin-top: 0; }
   .body p { margin: 1.1em 0; }
   .body img, .body video, .body iframe { max-width: 100%; height: auto; border-radius: 6px; }
+  .body img { cursor: zoom-in; }
   .code {
     margin: 1.4em 0; border: 1px solid rgba(127,127,127,.28); border-radius: 8px; overflow: hidden;
     background: ${codeSurface};

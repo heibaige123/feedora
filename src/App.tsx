@@ -78,6 +78,16 @@ export function App(): ReactElement {
     lastSyncedAt: library.lastSyncedAt,
   });
 
+  const selection = library.selection;
+  const selectedFeed =
+    selection.kind === 'feed'
+      ? (library.feeds.find((feed) => feed.id === selection.feedId) ?? null)
+      : null;
+  const unreadView = selection.kind === 'view' && selection.view === 'unread';
+  const starredView = selection.kind === 'view' && selection.view === 'starred';
+  const canToggleUnread = !unreadView && !starredView;
+  const canMarkAllRead = !starredView && heading.unread > 0;
+
   const pending = [pendingRemoval, pendingEdit, pendingGroupRemoval, pendingTagRename, groupPrompt];
   const covered = addOpen || settingsOpen || sidebarOpen || pending.some(Boolean);
 
@@ -136,6 +146,17 @@ export function App(): ReactElement {
             <ArticleList
               title={heading.title}
               subtitle={heading.subtitle}
+              feed={selectedFeed}
+              feedFailed={selectedFeed ? Boolean(library.feedErrors[selectedFeed.id]) : false}
+              unreadOnly={library.unreadOnly}
+              canToggleUnread={canToggleUnread}
+              canMarkAllRead={canMarkAllRead}
+              refreshing={library.refreshing}
+              onRefreshFeed={() => {
+                if (selectedFeed) void library.refreshFeed(selectedFeed.id);
+              }}
+              onToggleUnreadOnly={() => library.setUnreadOnly(!library.unreadOnly)}
+              onMarkAllRead={() => void library.markAllRead()}
               articles={library.articles}
               loading={library.loading}
               selectedId={library.selectedId}

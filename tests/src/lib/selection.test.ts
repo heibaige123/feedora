@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { selectionQuery, stepArticleId } from '@/lib/selection';
+import { markAllScope, sameSelection, selectionQuery, stepArticleId } from '@/lib/selection';
 
 describe('selectionQuery', () => {
   it('maps the three global views', () => {
@@ -10,6 +10,7 @@ describe('selectionQuery', () => {
         feedId: null,
         categoryId: null,
         tagId: null,
+        ungrouped: false,
         limit: null,
         offset: null,
       });
@@ -23,6 +24,42 @@ describe('selectionQuery', () => {
       categoryId: null,
       tagId: null,
     });
+  });
+
+  it('forces unread for feed, category and tag selections when the filter is on', () => {
+    expect(selectionQuery({ kind: 'feed', feedId: 'f1' }, true)).toMatchObject({
+      view: 'unread',
+      feedId: 'f1',
+    });
+    expect(selectionQuery({ kind: 'category', categoryId: 'c1' }, true)).toMatchObject({
+      view: 'unread',
+      categoryId: 'c1',
+    });
+    expect(selectionQuery({ kind: 'tag', tagId: 't1' }, true)).toMatchObject({
+      view: 'unread',
+      tagId: 't1',
+    });
+  });
+
+  it('turns the all view into unread but leaves starred alone', () => {
+    expect(selectionQuery({ kind: 'view', view: 'all' }, true).view).toBe('unread');
+    expect(selectionQuery({ kind: 'view', view: 'starred' }, true).view).toBe('starred');
+  });
+
+  it('maps the uncategorized selection to the ungrouped flag', () => {
+    expect(selectionQuery({ kind: 'ungrouped' })).toMatchObject({
+      view: 'all',
+      ungrouped: true,
+      feedId: null,
+      categoryId: null,
+      tagId: null,
+    });
+    expect(selectionQuery({ kind: 'ungrouped' }, true).view).toBe('unread');
+  });
+
+  it('compares uncategorized selections by kind', () => {
+    expect(sameSelection({ kind: 'ungrouped' }, { kind: 'ungrouped' })).toBe(true);
+    expect(sameSelection({ kind: 'ungrouped' }, { kind: 'view', view: 'all' })).toBe(false);
   });
 
   it('maps a category and a tag, never combining both', () => {
@@ -64,5 +101,35 @@ describe('stepArticleId', () => {
 
   it('returns null for an empty list', () => {
     expect(stepArticleId([], null, 1)).toBeNull();
+  });
+});
+
+describe('markAllScope', () => {
+  it('scopes a feed, group, tag, or the whole library', () => {
+    expect(markAllScope({ kind: 'feed', feedId: 'f1' })).toEqual({
+      feedId: 'f1',
+      categoryId: null,
+      tagId: null,
+    });
+    expect(markAllScope({ kind: 'category', categoryId: 'c1' })).toEqual({
+      feedId: null,
+      categoryId: 'c1',
+      tagId: null,
+    });
+    expect(markAllScope({ kind: 'tag', tagId: 't1' })).toEqual({
+      feedId: null,
+      categoryId: null,
+      tagId: 't1',
+    });
+    expect(markAllScope({ kind: 'view', view: 'all' })).toEqual({
+      feedId: null,
+      categoryId: null,
+      tagId: null,
+    });
+    expect(markAllScope({ kind: 'ungrouped' })).toEqual({
+      feedId: null,
+      categoryId: null,
+      tagId: null,
+    });
   });
 });

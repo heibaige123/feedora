@@ -244,7 +244,7 @@ export function AddFeedDialog({
               </Button>
             ) : (
               <Button type="submit" disabled={busy || url.trim() === ''}>
-                {busy ? <IconLoader aria-hidden className="size-[14px] animate-spin" /> : null}
+                {busy ? <IconLoader aria-hidden className="size-[16px] animate-spin" /> : null}
                 {t('addFeed.submit')}
               </Button>
             )}

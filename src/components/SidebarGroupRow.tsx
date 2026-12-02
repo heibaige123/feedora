@@ -2,6 +2,7 @@ import IconDelete from '~icons/mingcute/delete-2-line';
 import IconEdit from '~icons/mingcute/edit-2-line';
 import IconFolderOpen from '~icons/mingcute/folder-open-fill';
 import IconFolder from '~icons/mingcute/folder-fill';
+import IconInbox from '~icons/mingcute/inbox-line';
 import type { DragEventHandler, ReactElement } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -34,10 +35,12 @@ interface SidebarGroupRowProps {
     onDragOver: DragEventHandler<HTMLDivElement>;
     onDrop: DragEventHandler<HTMLDivElement>;
   };
+  ungrouped?: boolean;
+  draggable?: boolean;
   onSelect: () => void;
   onToggleFold: () => void;
-  onRename: () => void;
-  onRemove: () => void;
+  onRename?: () => void;
+  onRemove?: () => void;
 }
 
 export function SidebarGroupRow({
@@ -47,6 +50,8 @@ export function SidebarGroupRow({
   dragging,
   dropTarget,
   dragProps,
+  ungrouped = false,
+  draggable = true,
   onSelect,
   onToggleFold,
   onRename,
@@ -66,8 +71,8 @@ export function SidebarGroupRow({
               dropTarget && 'ring-1 ring-primary/40',
             )}
             onKeyDown={openContextMenuOnKey}
-            draggable
-            {...dragProps}
+            draggable={draggable}
+            {...(draggable ? dragProps : {})}
           />
         }
       >
@@ -84,15 +89,20 @@ export function SidebarGroupRow({
           className={cn(ITEM, 'min-w-0 flex-1 font-medium', NO_SELF_BG)}
         >
           <span className="grid size-4 shrink-0 place-items-center">
-            {folded ? (
+            {ungrouped ? (
+              <IconInbox
+                aria-hidden
+                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
+              />
+            ) : folded ? (
               <IconFolder
                 aria-hidden
-                className="size-[13px] text-muted-foreground transition-colors group-hover/row:text-foreground"
+                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
               />
             ) : (
               <IconFolderOpen
                 aria-hidden
-                className="size-[13px] text-muted-foreground transition-colors group-hover/row:text-foreground"
+                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
               />
             )}
           </span>
@@ -111,15 +121,21 @@ export function SidebarGroupRow({
         <ContextMenuItem onClick={onToggleFold}>
           {folded ? t('sidebar.group.expandShort') : t('sidebar.group.collapseShort')}
         </ContextMenuItem>
-        <ContextMenuItem onClick={onRename}>
-          <IconEdit aria-hidden className="size-[13px]" />
-          {t('sidebar.group.rename')}
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onClick={onRemove}>
-          <IconDelete aria-hidden className="size-[13px]" />
-          {t('sidebar.group.remove')}
-        </ContextMenuItem>
+        {onRename ? (
+          <ContextMenuItem onClick={onRename}>
+            <IconEdit aria-hidden className="size-[15px]" />
+            {t('sidebar.group.rename')}
+          </ContextMenuItem>
+        ) : null}
+        {onRemove ? (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onClick={onRemove}>
+              <IconDelete aria-hidden className="size-[15px]" />
+              {t('sidebar.group.remove')}
+            </ContextMenuItem>
+          </>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   );

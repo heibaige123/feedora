@@ -12,9 +12,16 @@ interface FeedIconProps {
   title: string;
   declaredUrl: string | null;
   failed: boolean;
+  className?: string;
 }
 
-export function FeedIcon({ feedId, title, declaredUrl, failed }: FeedIconProps): ReactElement {
+export function FeedIcon({
+  feedId,
+  title,
+  declaredUrl,
+  failed,
+  className,
+}: FeedIconProps): ReactElement {
   const [brokenDeclared, setBrokenDeclared] = useState<string | null>(null);
   const [brokenFetched, setBrokenFetched] = useState<string | null>(null);
 
@@ -34,7 +41,7 @@ export function FeedIcon({ feedId, title, declaredUrl, failed }: FeedIconProps):
         aria-hidden
         draggable={false}
         referrerPolicy="no-referrer"
-        className={cn(BOX, 'rounded-[3px] object-contain', ring)}
+        className={cn(BOX, 'rounded-[3px] object-contain', ring, className)}
         onError={() => {
           if (declared !== null) setBrokenDeclared(declared);
           else setBrokenFetched(src);
@@ -50,6 +57,7 @@ export function FeedIcon({ feedId, title, declaredUrl, failed }: FeedIconProps):
         BOX,
         'flex items-center justify-center rounded-full text-[9px] font-semibold leading-none text-white',
         ring,
+        className,
       )}
       style={{ backgroundColor: feedIconColor(title) }}
     >

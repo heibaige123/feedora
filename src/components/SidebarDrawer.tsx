@@ -111,7 +111,7 @@ export function SidebarDrawer({
           onClick={onClose}
           className="absolute top-2 right-2 z-10 after:absolute after:-inset-2"
         >
-          <IconClose aria-hidden className="size-[15px]" />
+          <IconClose aria-hidden className="size-[16px]" />
         </Button>
         {children}
       </div>

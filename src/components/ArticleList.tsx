@@ -1,20 +1,35 @@
 import IconAdd from '~icons/mingcute/add-line';
+import IconCheckCircle from '~icons/mingcute/check-circle-line';
 import IconClose from '~icons/mingcute/close-line';
+import IconDotCircleFill from '~icons/mingcute/dot-circle-fill';
+import IconDotCircle from '~icons/mingcute/dot-circle-line';
 import IconInbox from '~icons/mingcute/inbox-line';
 import IconMenu from '~icons/mingcute/menu-line';
+import IconRefresh from '~icons/mingcute/refresh-2-line';
 import IconWarning from '~icons/mingcute/warning-line';
 import type { ReactElement } from 'react';
 
+import { ArticleItem } from '@/components/ArticleListItem';
+import { FeedIcon } from '@/components/FeedIcon';
 import { OverlayScroll } from '@/components/OverlayScroll';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArticleItem } from '@/components/ArticleListItem';
 import { useI18n } from '@/i18n';
-import type { AppError, ArticleRow } from '@/bindings';
+import { cn } from '@/lib/utils';
+import type { AppError, ArticleRow, FeedSummary } from '@/bindings';
 
 interface ArticleListProps {
   title: string;
   subtitle: string | null;
+  feed: FeedSummary | null;
+  feedFailed: boolean;
+  unreadOnly: boolean;
+  canToggleUnread: boolean;
+  canMarkAllRead: boolean;
+  refreshing: boolean;
+  onRefreshFeed: () => void;
+  onToggleUnreadOnly: () => void;
+  onMarkAllRead: () => void;
   articles: ArticleRow[];
   loading: boolean;
   selectedId: string | null;
@@ -33,6 +48,15 @@ interface ArticleListProps {
 export function ArticleList({
   title,
   subtitle,
+  feed,
+  feedFailed,
+  unreadOnly,
+  canToggleUnread,
+  canMarkAllRead,
+  refreshing,
+  onRefreshFeed,
+  onToggleUnreadOnly,
+  onMarkAllRead,
   articles,
   loading,
   selectedId,
@@ -58,7 +82,7 @@ export function ArticleList({
     >
       <header
         data-tauri-drag-region="deep"
-        className="titlebar-inset titlebar-inset-when-sidebar-hidden touch-bar flex h-11 shrink-0 items-center gap-2 border-b border-border pr-3"
+        className="titlebar-inset titlebar-inset-when-sidebar-hidden touch-bar flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2"
       >
         <Button
           type="button"
@@ -69,12 +93,65 @@ export function ArticleList({
           className="min-[768px]:hidden"
           onClick={onOpenSidebar}
         >
-          <IconMenu aria-hidden className="size-[15px]" />
+          <IconMenu aria-hidden className="size-[16px]" />
         </Button>
-        <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <h1 className="truncate text-sm font-medium">{title}</h1>
-          {subtitle ? (
-            <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
+        {feed ? (
+          <FeedIcon
+            feedId={feed.id}
+            title={feed.title}
+            declaredUrl={feed.iconUrl}
+            failed={feedFailed}
+            className="size-5"
+          />
+        ) : null}
+        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={subtitle ?? title}>
+          {title}
+        </h1>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {feed ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('articles.refreshFeed')}
+              title={t('articles.refreshFeed')}
+              disabled={refreshing}
+              onClick={onRefreshFeed}
+            >
+              <IconRefresh
+                aria-hidden
+                className={cn('size-[16px]', refreshing && 'animate-spin')}
+              />
+            </Button>
+          ) : null}
+          {canToggleUnread ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('articles.unreadOnly')}
+              title={t('articles.unreadOnly')}
+              aria-pressed={unreadOnly}
+              onClick={onToggleUnreadOnly}
+            >
+              {unreadOnly ? (
+                <IconDotCircleFill aria-hidden className="size-[16px]" />
+              ) : (
+                <IconDotCircle aria-hidden className="size-[16px]" />
+              )}
+            </Button>
+          ) : null}
+          {canMarkAllRead ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('articles.markAllRead')}
+              title={t('articles.markAllRead')}
+              onClick={onMarkAllRead}
+            >
+              <IconCheckCircle aria-hidden className="size-[16px]" />
+            </Button>
           ) : null}
         </div>
       </header>
@@ -132,7 +209,7 @@ function ErrorBanner({
       role="alert"
       className="flex shrink-0 items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
     >
-      <IconWarning aria-hidden className="mt-0.5 size-[13px] shrink-0" />
+      <IconWarning aria-hidden className="mt-0.5 size-[15px] shrink-0" />
       <p className="min-w-0 flex-1 select-text break-words leading-relaxed">{error.userMessage}</p>
       <Button
         type="button"
@@ -143,7 +220,7 @@ function ErrorBanner({
         className="-my-1 -mr-1 shrink-0 text-destructive hover:bg-destructive/15 hover:text-destructive"
         onClick={onDismiss}
       >
-        <IconClose aria-hidden className="size-[13px]" />
+        <IconClose aria-hidden className="size-[15px]" />
       </Button>
     </div>
   );
@@ -181,7 +258,7 @@ function EmptyState({
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
       <span className="grid size-10 place-items-center rounded-full border border-border bg-muted text-muted-foreground">
-        <IconInbox aria-hidden className="size-[17px]" />
+        <IconInbox aria-hidden className="size-[18px]" />
       </span>
       <p className="text-sm font-medium">
         {hasFeeds ? t('articles.empty.hasFeeds.title') : t('articles.empty.noFeeds.title')}
@@ -191,7 +268,7 @@ function EmptyState({
       </p>
       {hasFeeds ? null : (
         <Button type="button" size="sm" className="gap-1.5" onClick={onAddFeed}>
-          <IconAdd aria-hidden className="size-[14px]" />
+          <IconAdd aria-hidden className="size-[16px]" />
           {t('sidebar.addFeed')}
         </Button>
       )}

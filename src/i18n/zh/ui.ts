@@ -32,7 +32,7 @@ export const zhUi = {
   'sidebar.group.collapseShort': '收起',
   'sidebar.group.rename': '重命名',
   'sidebar.group.remove': '删除分组',
-  'sidebar.ungrouped': '未分组',
+  'sidebar.ungrouped': '未分类',
   'sidebar.paused': '已暂停刷新',
 
   'articles.sectionLabel': '文章列表',
@@ -40,6 +40,9 @@ export const zhUi = {
   'articles.listLabel': '文章',
   'articles.openSidebar': '打开侧栏',
   'articles.sidebar': '侧栏',
+  'articles.refreshFeed': '刷新订阅',
+  'articles.unreadOnly': '仅显示未读',
+  'articles.markAllRead': '标记全部为已读',
   'articles.dismissError': '关闭错误提示',
   'articles.loadMore': '加载更多',
   'articles.loading': '正在加载…',
@@ -63,6 +66,7 @@ export const zhUi = {
   'articles.subtitle.feeds_one': '{count} 个订阅',
 
   'reader.sectionLabel': '阅读区',
+  'reader.imagePreview': '图片预览',
   'reader.back': '返回列表',
   'reader.star': '收藏',
   'reader.unstar': '取消收藏',
@@ -249,6 +253,6 @@ export const zhUi = {
   'removeFeed.title': '删除「{title}」？',
   'removeFeed.body': '已读状态与缓存正文会一起删除，这个操作不能撤销。',
   'removeGroup.title': '删除分组「{name}」？',
-  'removeGroup.body': '组内的 {count} 个订阅会回到「未分组」，订阅本身不会被删除。',
-  'removeGroup.body_one': '组内的 {count} 个订阅会回到「未分组」，订阅本身不会被删除。',
+  'removeGroup.body': '组内的 {count} 个订阅会回到「未分类」，订阅本身不会被删除。',
+  'removeGroup.body_one': '组内的 {count} 个订阅会回到「未分类」，订阅本身不会被删除。',
 } as const;

@@ -52,6 +52,7 @@ pub struct ListFilter {
     pub feed_id: Option<String>,
     pub category_id: Option<String>,
     pub tag_id: Option<String>,
+    pub ungrouped_only: bool,
     pub limit: i64,
     pub offset: i64,
 }
@@ -124,6 +125,9 @@ pub fn list(conn: &Connection, filter: &ListFilter) -> AppResult<Vec<ArticleRow>
                  SELECT 1 FROM feed_entries fe5
                   JOIN feed_tag_links l5 ON l5.feed_id = fe5.feed_id
                   WHERE fe5.article_id = a.id AND l5.tag_id = ?7))
+           AND (?8 = 0 OR EXISTS (
+                 SELECT 1 FROM feed_entries fe6 JOIN feeds f6 ON f6.id = fe6.feed_id
+                  WHERE fe6.article_id = a.id AND f6.category_id IS NULL))
          ORDER BY COALESCE(a.published_at, a.first_seen_at) DESC, a.id DESC
          LIMIT ?4 OFFSET ?5"
     );
@@ -138,6 +142,7 @@ pub fn list(conn: &Connection, filter: &ListFilter) -> AppResult<Vec<ArticleRow>
                 filter.offset,
                 filter.category_id,
                 filter.tag_id,
+                i64::from(filter.ungrouped_only),
             ],
             map_row,
         )

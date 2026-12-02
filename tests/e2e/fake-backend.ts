@@ -64,6 +64,7 @@ export function installFakeBackend(state: Fixtures): void {
     const tagId = str(query['tagId']);
     const feedId = str(query['feedId']);
     const view = str(query['view']);
+    const ungrouped = query['ungrouped'] === true;
 
     const scoped = categoryId
       ? state.feeds.filter((feed) => feed.categoryId === categoryId).map((feed) => feed.id)
@@ -77,6 +78,10 @@ export function installFakeBackend(state: Fixtures): void {
       if (view === 'unread' && row.isRead) return false;
       if (view === 'starred' && !row.isStarred) return false;
       if (feedId && row.feedId !== feedId) return false;
+      if (ungrouped) {
+        const feed = state.feeds.find((item) => item.id === row.feedId);
+        if (!feed || feed.categoryId !== null) return false;
+      }
       if (scoped && (!row.feedId || !scoped.includes(row.feedId))) return false;
       return true;
     });

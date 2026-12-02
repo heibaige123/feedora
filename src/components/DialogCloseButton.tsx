@@ -15,7 +15,7 @@ export function DialogCloseButton(): ReactElement {
       title={t('common.close')}
       render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
     >
-      <IconClose aria-hidden className="size-[15px]" />
+      <IconClose aria-hidden className="size-[16px]" />
     </DialogClose>
   );
 }

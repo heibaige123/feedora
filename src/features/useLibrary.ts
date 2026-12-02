@@ -2,61 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import * as api from '@/lib/api';
 import { toAppError } from '@/lib/ipc';
-import type {
-  AppError,
-  ArticleDetail,
-  ArticleRow,
-  CategorySummary,
-  Counts,
-  FeedSummary,
-  TagSummary,
-} from '@/bindings';
-import { sameSelection, type Selection } from '@/lib/selection';
+import type { AppError, ArticleDetail, ArticleRow, Counts, FeedSummary } from '@/bindings';
+import type { UseLibrary } from './libraryTypes';
+import { markAllScope, sameSelection, type Selection } from '@/lib/selection';
 import { useReading } from './useReading';
 import { useRefresh } from './useRefresh';
 import { useTaxonomy } from './useTaxonomy';
-import type { ReadTarget, StarTarget } from './useReading';
 
 const DEFAULT_SELECTION: Selection = { kind: 'view', view: 'unread' };
 
-export interface UseLibrary {
-  feeds: FeedSummary[];
-  groups: CategorySummary[];
-  tags: TagSummary[];
-  articles: ArticleRow[];
-  counts: Counts | null;
-  selection: Selection;
-  detail: ArticleDetail | null;
-  selectedId: string | null;
-  loading: boolean;
-  refreshing: boolean;
-  error: AppError | null;
-  dismissError: () => void;
-  feedErrors: Record<string, string>;
-  lastSyncedAt: string | null;
-  selectView: (selection: Selection) => void;
-  hasMore: boolean;
-  loadingMore: boolean;
-  loadMore: () => Promise<void>;
-  openArticle: (id: string) => Promise<void>;
-  closeArticle: () => void;
-  toggleRead: (target: ReadTarget) => Promise<void>;
-  toggleStar: (target: StarTarget) => Promise<void>;
-  refreshAll: () => Promise<void>;
-  refreshFeed: (feedId: string) => Promise<void>;
-  afterFeedAdded: (result: { feed: FeedSummary }, placement?: api.FeedPlacement) => Promise<void>;
-  removeFeed: (feedId: string) => Promise<void>;
-  setPaused: (feedId: string, paused: boolean) => Promise<void>;
-  createGroup: (name: string) => Promise<CategorySummary | null>;
-  renameGroup: (groupId: string, name: string) => Promise<void>;
-  removeGroup: (groupId: string) => Promise<void>;
-  setFeedGroup: (feedId: string, groupId: string | null) => Promise<void>;
-  setFeedTags: (feedId: string, tags: string[]) => Promise<void>;
-  renameTag: (tagId: string, name: string) => Promise<void>;
-  reorderGroups: (groupIds: string[]) => Promise<void>;
-  reorderFeeds: (feedIds: string[]) => Promise<void>;
-  reload: () => Promise<void>;
-}
+export type { UseLibrary } from './libraryTypes';
 
 export function useLibrary(): UseLibrary {
   const [feeds, setFeeds] = useState<FeedSummary[]>([]);
@@ -66,6 +21,8 @@ export function useLibrary(): UseLibrary {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ArticleDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreadOnly, setUnreadOnlyState] = useState(false);
+  const unreadOnlyRef = useRef(false);
 
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -82,7 +39,7 @@ export function useLibrary(): UseLibrary {
 
   const loadArticles = useCallback(async (target: Selection, offset = 0): Promise<boolean> => {
     const requestId = ++requestRef.current;
-    const result = await api.listArticles(target, offset);
+    const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
     if (requestId !== requestRef.current) return false;
     setArticles((current) => (offset === 0 ? result.items : [...current, ...result.items]));
     setCounts(result.counts);
@@ -171,6 +128,42 @@ export function useLibrary(): UseLibrary {
     [loadArticles, setError],
   );
 
+  const setUnreadOnly = useCallback(
+    (next: boolean) => {
+      if (unreadOnlyRef.current === next) return;
+      unreadOnlyRef.current = next;
+      setUnreadOnlyState(next);
+      setLoading(true);
+      void loadArticles(selectionRef.current)
+        .then((applied) => {
+          if (applied) setLoading(false);
+        })
+        .catch((cause: unknown) => {
+          setError(toAppError(cause));
+          setLoading(false);
+        });
+    },
+    [loadArticles, setError],
+  );
+
+  const markAllRead = useCallback(async () => {
+    try {
+      if (selectionRef.current.kind === 'ungrouped') {
+        await Promise.all(
+          feeds
+            .filter((feed) => feed.categoryId === null)
+            .map((feed) => api.markAllRead(feed.id, null, null)),
+        );
+      } else {
+        const scope = markAllScope(selectionRef.current);
+        await api.markAllRead(scope.feedId, scope.categoryId, scope.tagId);
+      }
+      await reload();
+    } catch (cause) {
+      setError(toAppError(cause));
+    }
+  }, [feeds, reload, setError]);
+
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
     setLoadingMore(true);
@@ -250,6 +243,7 @@ export function useLibrary(): UseLibrary {
     detail,
     selectedId,
     loading,
+    unreadOnly,
     hasMore,
     loadingMore,
     refreshing: refresh.refreshing,
@@ -258,6 +252,8 @@ export function useLibrary(): UseLibrary {
     feedErrors: refresh.feedErrors,
     lastSyncedAt,
     selectView,
+    setUnreadOnly,
+    markAllRead,
     loadMore,
     openArticle,
     closeArticle,
