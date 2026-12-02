@@ -44,7 +44,10 @@ impl Core {
             .fetch(&feed.url_normalized, Some(&conditional))
             .await
         {
-            Ok(Fetched::NotModified) => self.finish_not_modified(feed_id, &feed, log_id, began),
+            Ok(Fetched::NotModified) => {
+                self.finish_not_modified(feed_id, &feed, log_id, began)
+                    .await
+            }
             Ok(Fetched::Ok(response)) => self.finish_ok(feed_id, &feed, log_id, began, response),
             Err(error) => {
                 self.record_failure(&feed, &error, log_id, began)?;
@@ -53,7 +56,39 @@ impl Core {
         }
     }
 
-    fn finish_not_modified(
+    /// A `304` only means "you already have this" while the local copy exists. The
+    /// storage cap and the purge drop articles but keep the feed row's validators,
+    /// so trusting the `304` blindly leaves such a feed empty until the site itself
+    /// publishes a change. An empty feed therefore asks again without validators.
+    async fn finish_not_modified(
+        &self,
+        feed_id: &str,
+        feed: &repo::FeedRow,
+        log_id: i64,
+        began: Instant,
+    ) -> AppResult<RefreshResult> {
+        if !self.local_library_is_empty(feed_id)? {
+            return self.record_not_modified(feed_id, feed, log_id, began);
+        }
+
+        match self.http.fetch(&feed.url_normalized, None).await {
+            Ok(Fetched::Ok(response)) => self.finish_ok(feed_id, feed, log_id, began, response),
+            // Answering `304` to an unconditional request means the same thing: nothing new.
+            Ok(Fetched::NotModified) => self.record_not_modified(feed_id, feed, log_id, began),
+            Err(error) => {
+                self.record_failure(feed, &error, log_id, began)?;
+                Ok(failure_result(feed_id, &error, began))
+            }
+        }
+    }
+
+    fn local_library_is_empty(&self, feed_id: &str) -> AppResult<bool> {
+        Ok(!self
+            .db
+            .with_conn(|conn| repo::entries::any(conn, feed_id))?)
+    }
+
+    fn record_not_modified(
         &self,
         feed_id: &str,
         feed: &repo::FeedRow,
@@ -239,9 +274,76 @@ fn is_backing_off(last_status: Option<&str>, next_fetch_at: Option<&str>, now: &
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use feedora_db::Database;
+
     use super::*;
 
     const NOW: &str = "2026-12-02T12:00:00.000Z";
+
+    fn core_with_one_stored_article() -> Core {
+        let db = Database::open_in_memory().expect("in-memory db");
+        db.migrate().expect("migrate");
+        db.with_conn(|conn| {
+            repo::feeds::insert(
+                conn,
+                &repo::NewFeed {
+                    id: "f1".into(),
+                    url: "https://example.com/feed".into(),
+                    url_normalized: "https://example.com/feed".into(),
+                    site_url: None,
+                    title: "Example".into(),
+                    description: None,
+                    icon_url: None,
+                    feed_type: "rss".into(),
+                    created_at: "2026-12-02T00:00:00.000Z".into(),
+                },
+            )?;
+            let when = "2026-12-02T00:00:00.000Z".to_string();
+            let article_id = repo::articles::insert_or_get(
+                conn,
+                &repo::NewArticle {
+                    id: "a1".into(),
+                    url: Some("https://example.com/1".into()),
+                    canonical_url_hash: Some("hash-1".into()),
+                    title: "Post".into(),
+                    author: None,
+                    summary: None,
+                    image_url: None,
+                    site_name: Some("Example".into()),
+                    published_at: Some(when.clone()),
+                    first_seen_at: when.clone(),
+                },
+            )?;
+            repo::entries::insert(
+                conn,
+                &repo::NewEntry {
+                    id: "e1".into(),
+                    feed_id: "f1".into(),
+                    article_id,
+                    entry_key: "key-1".into(),
+                    fetched_at: when.clone(),
+                    created_at: when,
+                },
+            )?;
+            Ok(())
+        })
+        .expect("seed one article");
+        Core::new(Arc::new(db)).expect("core")
+    }
+
+    #[test]
+    fn a_purged_feed_asks_the_server_again() {
+        let core = core_with_one_stored_article();
+        assert!(!core.local_library_is_empty("f1").expect("read entries"));
+
+        core.purge_unstarred_articles().expect("purge");
+        assert!(
+            core.local_library_is_empty("f1").expect("read entries"),
+            "a feed emptied by the purge must not trust the 304 it still gets"
+        );
+    }
 
     #[test]
     fn erroring_feeds_wait_out_their_backoff() {

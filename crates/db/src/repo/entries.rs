@@ -42,6 +42,19 @@ pub fn exists(conn: &Connection, feed_id: &str, entry_key: &str) -> AppResult<bo
     Ok(found)
 }
 
+/// Whether this feed still holds anything locally. A refresh trusts a `304` only
+/// when it does, because eviction and purge delete the articles but keep the row.
+pub fn any(conn: &Connection, feed_id: &str) -> AppResult<bool> {
+    let found: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM feed_entries WHERE feed_id = ?1)",
+            params![feed_id],
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+    Ok(found)
+}
+
 /// Every key this feed already stored, in one query. A refresh uses it to skip the
 /// sanitising and text extraction that would be thrown away a line later.
 pub fn keys(conn: &Connection, feed_id: &str) -> AppResult<std::collections::HashSet<String>> {
@@ -106,6 +119,20 @@ mod tests {
             fetched_at: "2026-11-30T00:00:00.000Z".into(),
             created_at: "2026-11-30T00:00:00.000Z".into(),
         }
+    }
+
+    #[test]
+    fn any_reports_whether_a_feed_still_holds_anything() {
+        let db = test_db();
+        seed(&db);
+        db.with_conn(|conn| {
+            assert!(!any(conn, "f1")?);
+            insert(conn, &entry("g:1"))?;
+            assert!(any(conn, "f1")?);
+            assert!(!any(conn, "f2")?, "another feed's entries are not borrowed");
+            Ok(())
+        })
+        .expect("repository operation");
     }
 
     #[test]
