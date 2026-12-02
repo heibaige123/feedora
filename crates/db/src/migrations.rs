@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db_error;
 
-pub const LATEST_VERSION: u32 = 5;
+pub const LATEST_VERSION: u32 = 6;
 
 struct Migration {
     version: u32,
@@ -36,6 +36,11 @@ const MIGRATIONS: &[Migration] = &[
         version: 5,
         name: "drop_unused",
         sql: include_str!("../migrations/005_drop_unused.sql"),
+    },
+    Migration {
+        version: 6,
+        name: "drop_feed_pause",
+        sql: include_str!("../migrations/006_drop_feed_pause.sql"),
     },
 ];
 

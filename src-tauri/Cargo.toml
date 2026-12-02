@@ -15,6 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+feedora-api.workspace = true
 feedora-core.workspace = true
 feedora-db.workspace = true
 feedora-shared.workspace = true

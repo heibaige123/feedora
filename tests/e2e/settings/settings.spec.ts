@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
-import { chooseOption, openApp } from '../support/harness';
+import { callsOf, chooseOption, openApp } from '../support/harness';
 
 test('settings switch sections and the content follows', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -22,6 +22,40 @@ test('settings switch sections and the content follows', async ({ page }) => {
   await expect(dialog.getByText('No account, no cloud sync')).toBeVisible();
 });
 
+test('the licenses section lists direct dependencies and opens their homepages', async ({
+  page,
+}) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+
+  await dialog.getByRole('button', { name: 'Licenses' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Interface' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^React/ })).toContainText('MIT');
+
+  await dialog.getByRole('button', { name: /^highlight\.js/ }).click();
+  const calls = await callsOf(page);
+  expect(
+    calls.some(
+      (call) =>
+        call.cmd === 'plugin:opener|open_url' &&
+        call.args['url'] === 'https://github.com/highlightjs/highlight.js',
+    ),
+  ).toBe(true);
+
+  // A fixed-height scroll host used to swallow the content's bottom padding, so the last row sat on the edge.
+  const gap = await dialog.evaluate((node) => {
+    const host = node.querySelector('.overlay-scroll');
+    const viewport = host instanceof HTMLElement ? host.firstElementChild : null;
+    const rows = node.querySelectorAll('li');
+    const last = rows[rows.length - 1];
+    if (!(viewport instanceof HTMLElement) || !(last instanceof HTMLElement)) return -1;
+    viewport.scrollTop = viewport.scrollHeight;
+    return viewport.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(16);
+});
+
 test('preferences persist in localStorage across reloads', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -33,7 +67,7 @@ test('preferences persist in localStorage across reloads', async ({ page }) => {
   const stored = await page.evaluate(() => localStorage.getItem('feedora.preferences.v1'));
   expect(stored).toContain('"theme":"dark"');
 
-  await dialog.getByRole('button', { name: 'Done' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('dialog').getByText('List density')).toBeVisible();
 });
@@ -44,11 +78,30 @@ test('data actions show the exported and backed-up paths', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Data' }).click();
 
+  const actions = dialog.getByRole('button', { name: /^(Export OPML|Choose file|Back up now)$/ });
+  const widths = await actions.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().width)),
+  );
+  expect(new Set(widths).size).toBe(1);
+
   await dialog.getByRole('button', { name: 'Export OPML' }).click();
   await expect(dialog.getByText(/OPML exported: .*backups\/feedora\.opml/)).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Back up now' }).click();
   await expect(dialog.getByText(/backups\/feedora\.db/)).toBeVisible();
+});
+
+test('OPML import opens the file picker and reports the summary', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose file' }).click();
+  await (await chooser).setFiles('tests/e2e/settings/sample.opml');
+
+  await expect(dialog.getByText(/^Imported 0 feeds/)).toBeVisible();
 });
 
 test('auto refresh frequency is converted to minutes in preferences', async ({ page }) => {
@@ -77,6 +130,40 @@ test('auto refresh frequency is converted to minutes in preferences', async ({ p
   await expect(dialog.getByRole('spinbutton')).toHaveCount(0);
   const off = await page.evaluate(() => localStorage.getItem('feedora.preferences.v1'));
   expect(off).toContain('"refreshUnit":"off"');
+});
+
+test('the frequency menu drops below its trigger, inside the dialog, at the same width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Refresh' }).click();
+
+  await dialog.getByRole('combobox', { name: 'Auto refresh frequency' }).click();
+
+  // Base UI's overlay-the-trigger mode hides the current value and eats the row underneath.
+  const measured = async () =>
+    page.evaluate(() => {
+      const popup = document.querySelector('[data-slot="select-content"]');
+      const anchor = document.querySelector('[data-slot="select-trigger"]');
+      const sheet = document.querySelector('[role="dialog"]');
+      if (!popup || !anchor || !sheet) return null;
+      const p = popup.getBoundingClientRect();
+      const a = anchor.getBoundingClientRect();
+      return {
+        gap: Math.round(p.top - a.bottom),
+        popupWidth: Math.round(p.width),
+        triggerWidth: Math.round(a.width),
+        overflowRight: Math.round(p.right - sheet.getBoundingClientRect().right),
+        radius: getComputedStyle(popup).borderRadius,
+      };
+    });
+
+  await expect.poll(async () => (await measured())?.gap).toBe(4);
+  expect(await measured()).toMatchObject({ popupWidth: 144, triggerWidth: 144, radius: '14px' });
+  expect((await measured())?.overflowRight).toBeLessThanOrEqual(0);
 });
 
 test('the settings dialog keeps its height across sections', async ({ page }) => {
@@ -172,8 +259,8 @@ test('narrow screens turn settings into a full-screen sheet with a horizontal na
 
   await dialog.getByRole('button', { name: 'Data' }).click();
   await expect(dialog.getByText('Database location')).toBeVisible();
-  const footer = await dialog.getByRole('button', { name: 'Done' }).boundingBox();
-  expect((footer?.y ?? 0) + (footer?.height ?? 0)).toBeLessThanOrEqual(844);
+  const scrolled = await dialog.locator('.overlay-scroll').boundingBox();
+  expect((scrolled?.y ?? 0) + (scrolled?.height ?? 0)).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
   await page.setViewportSize({ width: 740, height: 660 });

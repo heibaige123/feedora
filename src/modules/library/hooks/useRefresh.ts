@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
@@ -72,5 +72,8 @@ export function useRefresh({ reload, setError }: UseRefreshOptions): RefreshActi
     [reload, setError],
   );
 
-  return { refreshing, feedErrors, refreshAll, refreshFeed };
+  return useMemo(
+    () => ({ refreshing, feedErrors, refreshAll, refreshFeed }),
+    [refreshing, feedErrors, refreshAll, refreshFeed],
+  );
 }

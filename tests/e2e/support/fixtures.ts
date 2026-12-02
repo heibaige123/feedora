@@ -27,7 +27,6 @@ function feed(overrides: Partial<FeedSummary> & Pick<FeedSummary, 'id' | 'title'
     iconUrl: null,
     feedType: 'rss',
     categoryId: null,
-    isPaused: false,
     fetchIntervalMinutes: 60,
     etag: null,
     lastModified: null,

@@ -1,7 +1,7 @@
 use feedora_shared::AppResult;
 use rusqlite::{Connection, params};
 
-use super::db_error;
+use super::{db_error, json_ids};
 
 pub fn set_read(conn: &Connection, article_id: &str, is_read: bool, now: &str) -> AppResult<()> {
     conn.execute(
@@ -31,20 +31,21 @@ pub fn set_starred(conn: &Connection, article_id: &str, starred: bool, now: &str
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct MarkAllScope<'a> {
     pub feed_id: Option<&'a str>,
     pub category_id: Option<&'a str>,
-    pub tag_id: Option<&'a str>,
+    pub tag_ids: &'a [String],
 }
 
 impl MarkAllScope<'_> {
     fn is_all(&self) -> bool {
-        self.feed_id.is_none() && self.category_id.is_none() && self.tag_id.is_none()
+        self.feed_id.is_none() && self.category_id.is_none() && self.tag_ids.is_empty()
     }
 }
 
 pub fn mark_all_read(conn: &Connection, scope: MarkAllScope<'_>, now: &str) -> AppResult<usize> {
+    let tag_ids = json_ids(scope.tag_ids)?;
     let changed = conn
         .execute(
             "INSERT INTO reading_states (article_id, is_read, read_at, updated_at)
@@ -60,7 +61,8 @@ pub fn mark_all_read(conn: &Connection, scope: MarkAllScope<'_>, now: &str) -> A
                 OR (?3 IS NOT NULL AND EXISTS (
                       SELECT 1 FROM feed_entries fe3
                         JOIN feed_tag_links l3 ON l3.feed_id = fe3.feed_id
-                       WHERE fe3.article_id = a.id AND l3.tag_id = ?3))
+                       WHERE fe3.article_id = a.id
+                         AND l3.tag_id IN (SELECT value FROM json_each(?3))))
              ON CONFLICT(article_id) DO UPDATE SET
                  is_read = 1,
                  read_at = COALESCE(reading_states.read_at, excluded.read_at),
@@ -69,7 +71,7 @@ pub fn mark_all_read(conn: &Connection, scope: MarkAllScope<'_>, now: &str) -> A
             params![
                 scope.feed_id,
                 scope.category_id,
-                scope.tag_id,
+                tag_ids,
                 now,
                 i64::from(scope.is_all()),
             ],
@@ -154,6 +156,23 @@ mod tests {
     }
 
     #[test]
+    fn per_feed_unread_agrees_with_the_scalar_count() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            set_read(conn, "a1", true, "2026-11-30T01:00:00.000Z")?;
+            let counts = crate::repo::articles::counts(conn)?;
+            let per_feed = crate::repo::articles::per_feed_unread(conn)?;
+            assert_eq!(counts.unread, 1);
+            assert_eq!(per_feed.len(), 1, "a fully read feed drops out of the list");
+            assert_eq!(per_feed[0].feed_id, "f1");
+            assert_eq!(per_feed[0].unread, 1);
+            Ok(())
+        })
+        .expect("repository operation");
+    }
+
+    #[test]
     fn mark_all_read_can_be_scoped_to_feed() {
         let db = test_db();
         seed_articles(&db);
@@ -162,7 +181,10 @@ mod tests {
                 feed_id: Some("f1"),
                 ..MarkAllScope::default()
             };
-            assert_eq!(mark_all_read(conn, f1, "2026-11-30T01:00:00.000Z")?, 2);
+            assert_eq!(
+                mark_all_read(conn, f1.clone(), "2026-11-30T01:00:00.000Z")?,
+                2
+            );
             assert_eq!(mark_all_read(conn, f1, "2026-11-30T02:00:00.000Z")?, 0);
             Ok(())
         })
@@ -269,7 +291,7 @@ mod tests {
         seed_scoped(&db);
         db.with_conn(|conn| {
             let scope = MarkAllScope {
-                tag_id: Some("t1"),
+                tag_ids: &["t1".to_string()],
                 ..MarkAllScope::default()
             };
             assert_eq!(mark_all_read(conn, scope, "2026-11-30T01:00:00.000Z")?, 2);

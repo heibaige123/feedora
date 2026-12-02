@@ -241,6 +241,13 @@ html.light {
   translate: none;
 }
 
+/* A hundred rows of two-line titles, most of them offscreen: skip their layout and
+   paint until they approach the viewport. */
+.article-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+
 .settings-nav-row {
   transition: none;
 }

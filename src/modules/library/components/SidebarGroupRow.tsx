@@ -3,6 +3,7 @@ import IconEdit from '~icons/mingcute/edit-2-line';
 import IconFolderOpen from '~icons/mingcute/folder-open-fill';
 import IconFolder from '~icons/mingcute/folder-fill';
 import IconInbox from '~icons/mingcute/inbox-line';
+import { memo } from 'react';
 import type { DragEventHandler, ReactElement } from 'react';
 
 import { Button } from '@/shared/ui/button';
@@ -23,27 +24,29 @@ const ITEM = 'sidebar-row h-auto w-full justify-start gap-2 px-2 py-1.5 text-sm 
 const NO_SELF_BG =
   'bg-transparent hover:bg-transparent dark:hover:bg-transparent aria-expanded:bg-transparent';
 
+export interface GroupRowDragProps {
+  onDragStart: DragEventHandler<HTMLDivElement>;
+  onDragEnd: DragEventHandler<HTMLDivElement>;
+  onDragOver: DragEventHandler<HTMLDivElement>;
+  onDrop: DragEventHandler<HTMLDivElement>;
+}
+
 interface SidebarGroupRowProps {
   group: CategorySummary;
   folded: boolean;
   active: boolean;
   dragging: boolean;
   dropTarget: boolean;
-  dragProps: {
-    onDragStart: DragEventHandler<HTMLDivElement>;
-    onDragEnd: DragEventHandler<HTMLDivElement>;
-    onDragOver: DragEventHandler<HTMLDivElement>;
-    onDrop: DragEventHandler<HTMLDivElement>;
-  };
+  dragProps: GroupRowDragProps;
   ungrouped?: boolean;
   draggable?: boolean;
-  onSelect: () => void;
-  onToggleFold: () => void;
-  onRename?: () => void;
-  onRemove?: () => void;
+  onSelect: (group: CategorySummary) => void;
+  onToggleFold: (groupId: string) => void;
+  onRename?: (group: CategorySummary) => void;
+  onRemove?: (group: CategorySummary) => void;
 }
 
-export function SidebarGroupRow({
+function SidebarGroupRowView({
   group,
   folded,
   active,
@@ -58,6 +61,8 @@ export function SidebarGroupRow({
   onRemove,
 }: SidebarGroupRowProps): ReactElement {
   const { t } = useI18n();
+  const iconClass =
+    'size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground';
 
   return (
     <ContextMenu>
@@ -83,27 +88,18 @@ export function SidebarGroupRow({
           aria-current={active ? 'page' : undefined}
           title={folded ? t('sidebar.group.expandShort') : t('sidebar.group.collapseShort')}
           onClick={() => {
-            onSelect();
-            onToggleFold();
+            onSelect(group);
+            onToggleFold(group.id);
           }}
           className={cn(ITEM, 'min-w-0 flex-1 font-medium', NO_SELF_BG)}
         >
           <span className="grid size-4 shrink-0 place-items-center">
             {ungrouped ? (
-              <IconInbox
-                aria-hidden
-                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
-              />
+              <IconInbox aria-hidden className={iconClass} />
             ) : folded ? (
-              <IconFolder
-                aria-hidden
-                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
-              />
+              <IconFolder aria-hidden className={iconClass} />
             ) : (
-              <IconFolderOpen
-                aria-hidden
-                className="size-[15px] text-muted-foreground transition-colors group-hover/row:text-foreground"
-              />
+              <IconFolderOpen aria-hidden className={iconClass} />
             )}
           </span>
           <span className="flex-1 truncate text-left" title={group.name}>
@@ -118,11 +114,11 @@ export function SidebarGroupRow({
       </ContextMenuTrigger>
 
       <ContextMenuContent className="w-44">
-        <ContextMenuItem onClick={onToggleFold}>
+        <ContextMenuItem onClick={() => onToggleFold(group.id)}>
           {folded ? t('sidebar.group.expandShort') : t('sidebar.group.collapseShort')}
         </ContextMenuItem>
         {onRename ? (
-          <ContextMenuItem onClick={onRename}>
+          <ContextMenuItem onClick={() => onRename(group)}>
             <IconEdit aria-hidden className="size-[15px]" />
             {t('sidebar.group.rename')}
           </ContextMenuItem>
@@ -130,7 +126,7 @@ export function SidebarGroupRow({
         {onRemove ? (
           <>
             <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onClick={onRemove}>
+            <ContextMenuItem variant="destructive" onClick={() => onRemove(group)}>
               <IconDelete aria-hidden className="size-[15px]" />
               {t('sidebar.group.remove')}
             </ContextMenuItem>
@@ -140,3 +136,5 @@ export function SidebarGroupRow({
     </ContextMenu>
   );
 }
+
+export const SidebarGroupRow = memo(SidebarGroupRowView);

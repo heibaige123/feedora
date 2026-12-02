@@ -15,6 +15,10 @@ export interface ReaderBodyProps {
   onLoad: () => void;
 }
 
+const SKELETON_DELAY_MS = 120;
+
+// A blob document is committed within a frame or two, so its body has children
+// long before its `load` event: that event waits for every image in the article.
 export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyProps): ReactElement {
   const { t } = useI18n();
   const [loadId, setLoadId] = useState(0);
@@ -23,22 +27,48 @@ export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyPr
     ready,
     loadId,
   );
-  // A local blob paints in a frame or two; only reveal the skeleton once the body
-  // is actually late, so a normal switch never flashes placeholder lines.
   const [showSkeleton, setShowSkeleton] = useState(false);
 
+  const documentPainted = (): boolean => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc || doc.URL === 'about:blank') return false;
+    return doc.body.childElementCount > 0;
+  };
+
+  // The skeleton exists to cover the one or two blank frames of a late document,
+  // so it is armed only while that document is still empty: a paint on a timer
+  // alone would drop placeholder lines over a body the reader is already reading.
   useEffect(() => {
     if (ready) {
       setShowSkeleton(false);
       return () => {};
     }
-    const timer = window.setTimeout(() => setShowSkeleton(true), 120);
+    const timer = window.setTimeout(() => {
+      if (!documentPainted()) setShowSkeleton(true);
+    }, SKELETON_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [ready, src]);
 
-  // The skeleton must survive the load event: the iframe document has been parsed
-  // but not painted yet, and dropping the overlay there flashes the sheet. Every
-  // load also bumps loadId so the outline rebinds to the new window.
+  // And it leaves on the paint, not on `load`: keeping it until the images finish
+  // covered a painted body for as long as the slowest image took.
+  useEffect(() => {
+    if (!showSkeleton) return () => {};
+    let frame = 0;
+    let painted = 0;
+    const tick = (): void => {
+      painted = documentPainted() ? painted + 1 : 0;
+      if (painted >= 2) {
+        setShowSkeleton(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [showSkeleton]);
+
+  // Every load bumps loadId so the outline rebinds to the new window, and waits two
+  // frames: the document is parsed at `load` but not necessarily painted yet.
   const handleLoad = (): void => {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {

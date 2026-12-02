@@ -16,33 +16,36 @@ export function installFakeBackend(state: Fixtures): void {
     for (const [key, item] of Object.entries(value)) out[key] = item;
     return out;
   };
+  const only = (args: Params, allowed: string[]): Params => {
+    const unknown = Object.keys(args).filter((key) => !allowed.includes(key));
+    if (unknown.length > 0) throw `unknown args ${unknown.join(', ')}`;
+    return args;
+  };
 
   const opened: string[] = [];
   const calls: { cmd: string; args: Params }[] = [];
   let nextHandler = 1;
   let nextId = 100;
 
-  const counts = () => {
-    const perFeed = new Map<string, number>();
+  const perFeedUnread = () => {
+    const unread = new Map<string, number>();
     for (const row of state.articles) {
       if (row.isRead || !row.feedId) continue;
-      perFeed.set(row.feedId, (perFeed.get(row.feedId) ?? 0) + 1);
+      unread.set(row.feedId, (unread.get(row.feedId) ?? 0) + 1);
     }
-    return {
-      unread: state.articles.filter((row) => !row.isRead).length,
-      starred: state.articles.filter((row) => row.isStarred).length,
-      total: state.articles.length,
-      perFeed: [...perFeed].map(([feedId, unread]) => ({ feedId, unread })),
-    };
+    return unread;
   };
 
+  const counts = () => ({
+    unread: state.articles.filter((row) => !row.isRead).length,
+    starred: state.articles.filter((row) => row.isStarred).length,
+    total: state.articles.length,
+  });
+
   const syncUnread = () => {
-    const live = counts();
+    const live = perFeedUnread();
     const unreadOf = (feedIds: string[]) =>
-      feedIds.reduce(
-        (sum, id) => sum + (live.perFeed.find((row) => row.feedId === id)?.unread ?? 0),
-        0,
-      );
+      feedIds.reduce((sum, id) => sum + (live.get(id) ?? 0), 0);
 
     for (const feed of state.feeds) feed.unread = unreadOf([feed.id]);
     for (const group of state.groups) {
@@ -59,18 +62,27 @@ export function installFakeBackend(state: Fixtures): void {
     }
   };
 
-  const listArticles = (query: Params) => {
+  const listArticles = (args: Params) => {
+    const query = only(shape(args['query']), [
+      'view',
+      'feedId',
+      'categoryId',
+      'tagIds',
+      'ungrouped',
+      'limit',
+      'offset',
+    ]);
     const categoryId = str(query['categoryId']);
-    const tagId = str(query['tagId']);
+    const tagIds = strList(query['tagIds']);
     const feedId = str(query['feedId']);
     const view = str(query['view']);
     const ungrouped = query['ungrouped'] === true;
 
     const scoped = categoryId
       ? state.feeds.filter((feed) => feed.categoryId === categoryId).map((feed) => feed.id)
-      : tagId
+      : tagIds.length > 0
         ? state.feeds
-            .filter((feed) => feed.tags.some((tag) => tag.id === tagId))
+            .filter((feed) => feed.tags.some((tag) => tagIds.includes(tag.id)))
             .map((feed) => feed.id)
         : null;
 
@@ -164,7 +176,6 @@ export function installFakeBackend(state: Fixtures): void {
       state.feeds = state.feeds.filter((feed) => feed.id !== str(args['feedId']));
       return null;
     },
-    feeds_set_paused: (args) => patchFeed(args, (feed) => (feed.isPaused = flag(args['paused']))),
     feeds_icon: (args) => state.icons?.[str(args['feedId'])] ?? null,
     feeds_set_group: (args) =>
       patchFeed(args, (feed) => (feed.categoryId = str(args['groupId']) || null)),
@@ -211,7 +222,7 @@ export function installFakeBackend(state: Fixtures): void {
       return null;
     },
 
-    articles_list: (args) => listArticles(shape(args['query'])),
+    articles_list: (args) => listArticles(args),
     article_get: (args) => {
       const id = str(args['articleId']);
       const cached = state.details[id];
@@ -231,14 +242,15 @@ export function installFakeBackend(state: Fixtures): void {
       return null;
     },
     articles_mark_all_read: (args) => {
-      const feedId = str(args['feedId']);
-      const categoryId = str(args['categoryId']);
-      const tagId = str(args['tagId']);
+      const { feedId, categoryId, tagIds } = only(args, ['feedId', 'categoryId', 'tagIds']);
+      const feed = str(feedId);
+      const category = str(categoryId);
+      const tags = strList(tagIds);
       const inScope = (id: string): boolean => {
-        const feed = state.feeds.find((item) => item.id === id);
-        if (feedId) return id === feedId;
-        if (categoryId) return feed?.categoryId === categoryId;
-        if (tagId) return (feed?.tags ?? []).some((tag) => tag.id === tagId);
+        const row = state.feeds.find((item) => item.id === id);
+        if (feed) return id === feed;
+        if (category) return row?.categoryId === category;
+        if (tags.length > 0) return (row?.tags ?? []).some((tag) => tags.includes(tag.id));
         return true;
       };
       const targets = state.articles.filter((row) => !row.isRead && inScope(row.feedId ?? ''));
@@ -255,16 +267,11 @@ export function installFakeBackend(state: Fixtures): void {
       opened.push(str(args['url']));
       return null;
     },
+    preview_open: () => null,
+    preview_set_bounds: () => null,
+    preview_set_visible: () => null,
+    preview_close: () => null,
   };
-
-  for (const cmd of [
-    'preview_open',
-    'preview_set_bounds',
-    'preview_set_visible',
-    'preview_close',
-  ]) {
-    handlers[cmd] = () => null;
-  }
 
   window.__TAURI_INTERNALS__ = {
     metadata: {
@@ -279,7 +286,9 @@ export function installFakeBackend(state: Fixtures): void {
       if (!handler) throw `Command ${cmd} not found`;
       const delay = window.__E2E__?.delays?.[cmd];
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      return handler(args);
+      // IPC hands out copies; handlers must not leak live fixture objects.
+      const result: unknown = handler(args);
+      return result === undefined ? result : structuredClone(result);
     },
   };
   window.__E2E__ = { calls, opened };

@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Switch } from '@/shared/ui/switch';
 import { useI18n } from '@/shared/i18n';
 import type { CategorySummary, FeedSummary, TagSummary } from '@/shared/api/bindings';
 
@@ -23,7 +22,7 @@ interface FeedEditDialogProps {
   tags: TagSummary[];
   onOpenChange: (open: boolean) => void;
   onCreateGroup: (name: string) => Promise<CategorySummary | null>;
-  onSave: (groupId: string | null, tags: string[], paused: boolean) => void;
+  onSave: (groupId: string | null, tags: string[]) => void;
 }
 
 export function FeedEditDialog({
@@ -40,7 +39,6 @@ export function FeedEditDialog({
   const [draftFor, setDraftFor] = useState<string | null>(null);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [names, setNames] = useState<string[]>([]);
-  const [paused, setPaused] = useState(false);
 
   const drafts = useTaxonomyDraft({
     groups,
@@ -57,7 +55,6 @@ export function FeedEditDialog({
     setDraftFor(null);
     setGroupId(null);
     setNames([]);
-    setPaused(false);
     resetDrafts();
   }, [feed, resetDrafts]);
 
@@ -65,21 +62,20 @@ export function FeedEditDialog({
     setDraftFor(feed.id);
     setGroupId(feed.categoryId);
     setNames(feed.tags.map((tag) => tag.name));
-    setPaused(feed.isPaused);
     resetDrafts();
   }
 
   const save = (): void => {
     void (async () => {
       const targetGroup = await drafts.resolveGroup();
-      onSave(targetGroup, drafts.resolveTags(), paused);
+      onSave(targetGroup, drafts.resolveTags());
       onOpenChange(false);
     })();
   };
 
   return (
     <Dialog open={feed !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden" showCloseButton={false}>
+      <DialogContent className="overflow-hidden sm:max-w-[480px]" showCloseButton={false}>
         <DialogCloseButton />
         <DialogHeader>
           <DialogTitle className="truncate">
@@ -89,8 +85,9 @@ export function FeedEditDialog({
         </DialogHeader>
 
         <OverlayScroll
-          className="min-h-0"
+          className="min-h-0 min-w-0"
           contentClassName="flex max-h-[min(60vh,520px)] flex-col gap-5 py-1"
+          overflowX="hidden"
         >
           <section className="flex flex-col gap-1.5">
             <h3 id={groupLabelId} className="text-xs font-medium text-muted-foreground">
@@ -99,6 +96,7 @@ export function FeedEditDialog({
             <GroupPicker
               label={t('taxonomy.group')}
               labelledBy={groupLabelId}
+              side="top"
               groups={groups}
               value={groupId}
               onChange={setGroupId}
@@ -115,28 +113,13 @@ export function FeedEditDialog({
             <TagPicker
               label={t('taxonomy.tags')}
               labelledBy={tagLabelId}
+              side="top"
               tags={tags}
               value={names}
               onChange={setNames}
               draft={drafts.tagDraft}
               onDraftChange={drafts.setTagDraft}
               onCommit={drafts.commitTag}
-            />
-          </section>
-
-          <section className="flex items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="min-w-0">
-              <p className="text-[13px] leading-tight">{t('feedEdit.paused')}</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                {t('feedEdit.pausedHint')}
-              </p>
-            </div>
-            <Switch
-              aria-label={t('feedEdit.paused')}
-              size="sm"
-              checked={paused}
-              onCheckedChange={setPaused}
-              className="shrink-0"
             />
           </section>
         </OverlayScroll>

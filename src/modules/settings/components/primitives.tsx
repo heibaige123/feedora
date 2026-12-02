@@ -89,12 +89,21 @@ export function Dropdown<T extends string>({
         if (chosen) onChange(chosen.value);
       }}
     >
-      <SelectTrigger size="sm" aria-label={ariaLabel} className="min-w-24 shrink-0">
+      <SelectTrigger
+        size="sm"
+        aria-label={ariaLabel}
+        className="h-7 w-36 shrink-0 rounded-lg! text-[13px]"
+      >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        align="end"
+        alignItemWithTrigger={false}
+        sideOffset={4}
+        className="rounded-xl p-1 shadow-none"
+      >
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
+          <SelectItem key={option.value} value={option.value} className="h-8 pl-2 text-[13px]">
             {option.label}
           </SelectItem>
         ))}

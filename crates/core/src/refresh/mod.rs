@@ -6,9 +6,14 @@ use std::time::Instant;
 use feedora_db::repo::{self, FeedFetchSuccess};
 use feedora_feed::{Conditional, Fetched};
 use feedora_shared::{AppError, AppResult, now_utc_iso};
+use futures_util::stream::{self, StreamExt};
 
 use crate::Core;
 use crate::types::{RefreshResult, RefreshStatus};
+
+/// Three at a time: polite to sites we do not own, and low enough that the single
+/// SQLite connection is never what the batch waits on.
+const REFRESH_CONCURRENCY: usize = 3;
 
 struct FetchLog {
     log_id: i64,
@@ -22,17 +27,6 @@ impl Core {
             .db
             .with_conn(|conn| repo::feeds::get(conn, feed_id))?
             .ok_or_else(|| AppError::not_found("This feed no longer exists"))?;
-
-        if feed.is_paused {
-            return Ok(RefreshResult {
-                feed_id: feed_id.to_string(),
-                status: RefreshStatus::Paused,
-                new_articles: 0,
-                total_entries: 0,
-                duration_ms: 0,
-                error_message: None,
-            });
-        }
 
         let started_at = now_utc_iso();
         let log_id = self
@@ -179,32 +173,37 @@ impl Core {
     pub async fn refresh_all(&self) -> AppResult<Vec<RefreshResult>> {
         let feeds = self.db.with_conn(repo::feeds::list)?;
         let now = now_utc_iso();
-        let mut results = Vec::with_capacity(feeds.len());
-        for feed in feeds {
-            if feed.is_paused
-                || is_backing_off(
-                    feed.last_status.as_deref(),
-                    feed.next_fetch_at.as_deref(),
-                    &now,
-                )
-            {
-                continue;
-            }
-            match self.refresh(&feed.id).await {
-                Ok(result) => results.push(result),
+        let due = feeds.into_iter().filter(|feed| {
+            !is_backing_off(
+                feed.last_status.as_deref(),
+                feed.next_fetch_at.as_deref(),
+                &now,
+            )
+        });
+
+        let results = stream::iter(due)
+            .map(|feed| async move {
+                let result = self.refresh(&feed.id).await;
+                (feed, result)
+            })
+            .buffer_unordered(REFRESH_CONCURRENCY)
+            .map(|(feed, result)| match result {
+                Ok(result) => result,
                 Err(error) => {
                     tracing::warn!(feed_id = %feed.id, error = %error.message, "refresh failed");
-                    results.push(RefreshResult {
-                        feed_id: feed.id.clone(),
+                    RefreshResult {
+                        feed_id: feed.id,
                         status: RefreshStatus::Error,
                         new_articles: 0,
                         total_entries: 0,
                         duration_ms: 0,
                         error_message: Some(error.user_message),
-                    });
+                    }
                 }
-            }
-        }
+            })
+            .collect::<Vec<_>>()
+            .await;
+
         Ok(results)
     }
 }

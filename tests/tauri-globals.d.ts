@@ -9,5 +9,7 @@ interface Window {
     calls: { cmd: string; args: Record<string, unknown> }[];
     opened: string[];
     delays?: Record<string, number>;
+    /** Paint timeline filled by specs that sample the reader per animation frame. */
+    frames?: string[];
   };
 }

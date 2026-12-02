@@ -63,7 +63,8 @@ test('mark all as read only touches the selected feed', async ({ page }) => {
           call.cmd === 'articles_mark_all_read' &&
           call.args['feedId'] === 'f1' &&
           call.args['categoryId'] === null &&
-          call.args['tagId'] === null,
+          Array.isArray(call.args['tagIds']) &&
+          call.args['tagIds'].length === 0,
       ),
     )
     .toBe(true);

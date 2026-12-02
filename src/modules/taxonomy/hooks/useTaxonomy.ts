@@ -18,6 +18,7 @@ export interface Taxonomy {
   removeGroup: (groupId: string) => Promise<void>;
   setFeedGroup: (feedId: string, groupId: string | null) => Promise<void>;
   setFeedTags: (feedId: string, tagNames: string[]) => Promise<void>;
+  setFeedPlacement: (feedId: string, groupId: string | null, tagNames: string[]) => Promise<void>;
   renameTag: (tagId: string, name: string) => Promise<void>;
   reorderGroups: (groupIds: string[]) => Promise<void>;
   reorderFeeds: (feedIds: string[]) => Promise<void>;
@@ -76,6 +77,20 @@ export function useTaxonomy({ reload, setError }: UseTaxonomyOptions): Taxonomy 
     [run],
   );
 
+  // Group and tags are independent writes: doing them in sequence paid for two full
+  // reloads (feeds, groups, tags and the article list) to save one feed edit.
+  const setFeedPlacement = useCallback(
+    async (feedId: string, groupId: string | null, tagNames: string[]) => {
+      try {
+        await Promise.all([api.setFeedGroup(feedId, groupId), api.setFeedTags(feedId, tagNames)]);
+        await reload();
+      } catch (cause) {
+        setError(toAppError(cause));
+      }
+    },
+    [reload, setError],
+  );
+
   const renameTag = useCallback(
     (tagId: string, name: string) => run(() => api.renameTag(tagId, name)),
     [run],
@@ -101,6 +116,7 @@ export function useTaxonomy({ reload, setError }: UseTaxonomyOptions): Taxonomy 
       removeGroup,
       setFeedGroup,
       setFeedTags,
+      setFeedPlacement,
       renameTag,
       reorderGroups,
       reorderFeeds,
@@ -114,6 +130,7 @@ export function useTaxonomy({ reload, setError }: UseTaxonomyOptions): Taxonomy 
       removeGroup,
       setFeedGroup,
       setFeedTags,
+      setFeedPlacement,
       renameTag,
       reorderGroups,
       reorderFeeds,

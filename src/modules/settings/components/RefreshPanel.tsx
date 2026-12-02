@@ -84,7 +84,7 @@ function IntervalRow({
           step={1}
           value={String(count)}
           aria-label={t('settings.refresh.intervalInput', { unit: suffix })}
-          className="h-7 w-16 text-right text-xs tabular-nums"
+          className="h-7 w-20 text-right text-[13px]! tabular-nums"
           onChange={(event) => {
             const next = Number(event.target.value);
             if (!Number.isFinite(next) || next < 1) return;

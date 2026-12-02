@@ -9,15 +9,16 @@ export interface SidebarWidthControl {
 }
 
 export function useSidebarWidth(): SidebarWidthControl {
-  const preferences = usePreferences();
-  const [width, setWidth] = useState(() => clampSidebarWidth(preferences.preferences.sidebarWidth));
+  const stored = usePreferences((state) => state.preferences.sidebarWidth);
+  const persist = usePreferences((state) => state.setSidebarWidth);
+  const [width, setWidth] = useState(() => clampSidebarWidth(stored));
 
   return {
     width,
     commit: (next) => {
       const clamped = clampSidebarWidth(next);
       setWidth(clamped);
-      preferences.setSidebarWidth(clamped);
+      persist(clamped);
     },
   };
 }

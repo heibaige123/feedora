@@ -1,8 +1,7 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 
 import { BlockRow, Dropdown, Row, Section, Toggle } from './primitives';
 import { Button } from '@/shared/ui/button';
-import { cn } from '@/shared/lib/utils';
 import { useI18n } from '@/shared/i18n';
 import type { Transfer } from '@/modules/transfer';
 import { formatCount } from '@/shared/lib/format';
@@ -153,6 +152,8 @@ export function DataPanel({
   transfer: Transfer;
 }): ReactElement {
   const { t } = useI18n();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const actionWidth = 'min-w-28';
 
   return (
     <div className="flex flex-col gap-5">
@@ -184,6 +185,7 @@ export function DataPanel({
             type="button"
             variant="outline"
             size="sm"
+            className={actionWidth}
             disabled={transfer.busy}
             onClick={() => void transfer.exportOpml()}
           >
@@ -191,33 +193,37 @@ export function DataPanel({
           </Button>
         </Row>
         <Row label={t('settings.data.opmlImport')} description={t('settings.data.opmlImport.hint')}>
-          <label className="shrink-0">
-            <input
-              type="file"
-              accept=".opml,.xml,text/xml,application/xml"
-              className="sr-only"
-              disabled={transfer.busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void transfer.importOpmlFile(file);
-              }}
-            />
-            <span
-              className={cn(
-                'inline-flex h-8 cursor-pointer items-center rounded-md border border-border px-3 text-xs',
-                transfer.busy ? 'opacity-50' : 'hover:bg-muted',
-              )}
-            >
-              {t('settings.data.chooseFile')}
-            </span>
-          </label>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".opml,.xml,text/xml,application/xml"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            disabled={transfer.busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void transfer.importOpmlFile(file);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={actionWidth}
+            disabled={transfer.busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            {t('settings.data.chooseFile')}
+          </Button>
         </Row>
         <Row label={t('settings.data.backup')} description={t('settings.data.backup.hint')}>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className={actionWidth}
             disabled={transfer.busy}
             onClick={() => void transfer.backup()}
           >

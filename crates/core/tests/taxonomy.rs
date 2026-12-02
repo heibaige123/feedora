@@ -175,12 +175,12 @@ fn parsed(titles: &[&str]) -> feedora_feed::ParsedFeed {
     }
 }
 
-fn query(category_id: Option<String>, tag_id: Option<String>) -> ArticleQuery {
+fn query(category_id: Option<String>, tag_ids: Vec<String>) -> ArticleQuery {
     ArticleQuery {
         view: ArticleView::All,
         feed_id: None,
         category_id,
-        tag_id,
+        tag_ids,
         ungrouped: false,
         limit: None,
         offset: None,
@@ -201,16 +201,37 @@ fn filtering_by_category_or_tag_only_returns_matching_feeds() {
     let tag_id = core.list_tags().expect("list tags")[0].id.clone();
 
     let by_group = core
-        .list_articles(&query(Some(group.id), None))
+        .list_articles(&query(Some(group.id), Vec::new()))
         .expect("by group");
     assert_eq!(by_group.items.len(), 1);
     assert_eq!(by_group.items[0].title, "One");
 
     let by_tag = core
-        .list_articles(&query(None, Some(tag_id)))
+        .list_articles(&query(None, vec![tag_id]))
         .expect("by tag");
     assert_eq!(by_tag.items.len(), 1);
     assert_eq!(by_tag.items[0].title, "One");
+}
+
+#[test]
+fn filtering_by_several_tags_returns_the_union() {
+    let core = setup();
+    core.ingest("f1", &parsed(&["One"])).expect("ingest f1");
+    core.ingest("f2", &parsed(&["Two"])).expect("ingest f2");
+    core.set_feed_tags("f1", &["Rust".into()]).expect("tag f1");
+    core.set_feed_tags("f2", &["Web".into()]).expect("tag f2");
+
+    let tags = core.list_tags().expect("list tags");
+    let ids: Vec<String> = tags.iter().map(|tag| tag.id.clone()).collect();
+    let union = core
+        .list_articles(&query(None, ids.clone()))
+        .expect("by tags");
+    assert_eq!(union.items.len(), 2);
+
+    let single = core
+        .list_articles(&query(None, vec![ids[0].clone()]))
+        .expect("by one tag");
+    assert_eq!(single.items.len(), 1);
 }
 
 #[test]
@@ -225,7 +246,7 @@ fn ungrouped_filter_returns_only_feeds_without_a_category() {
     let ungrouped = core
         .list_articles(&ArticleQuery {
             ungrouped: true,
-            ..query(None, None)
+            ..query(None, Vec::new())
         })
         .expect("ungrouped");
     assert_eq!(ungrouped.items.len(), 1);
@@ -242,14 +263,14 @@ fn pagination_returns_disjoint_pages() {
         .list_articles(&ArticleQuery {
             limit: Some(2),
             offset: None,
-            ..query(None, None)
+            ..query(None, Vec::new())
         })
         .expect("first page");
     let second = core
         .list_articles(&ArticleQuery {
             limit: Some(2),
             offset: Some(2),
-            ..query(None, None)
+            ..query(None, Vec::new())
         })
         .expect("second page");
 

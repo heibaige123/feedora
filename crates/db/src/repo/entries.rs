@@ -42,6 +42,20 @@ pub fn exists(conn: &Connection, feed_id: &str, entry_key: &str) -> AppResult<bo
     Ok(found)
 }
 
+/// Every key this feed already stored, in one query. A refresh uses it to skip the
+/// sanitising and text extraction that would be thrown away a line later.
+pub fn keys(conn: &Connection, feed_id: &str) -> AppResult<std::collections::HashSet<String>> {
+    let mut statement = conn
+        .prepare("SELECT entry_key FROM feed_entries WHERE feed_id = ?1")
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map(params![feed_id], |row| row.get(0))
+        .map_err(db_error)?
+        .collect::<Result<std::collections::HashSet<String>, _>>()
+        .map_err(db_error)?;
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

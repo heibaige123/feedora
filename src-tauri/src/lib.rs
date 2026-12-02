@@ -22,7 +22,6 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::feeds::feeds_refresh_all,
             commands::feeds::feeds_remove,
             commands::feeds::feeds_icon,
-            commands::feeds::feeds_set_paused,
             commands::taxonomy::groups_list,
             commands::taxonomy::groups_create,
             commands::taxonomy::groups_rename,
@@ -91,6 +90,10 @@ pub fn run() {
             platform::window::create(app.handle())?;
             let state = state::init(app.handle())?;
             app.manage(state);
+            #[cfg(desktop)]
+            if let Err(error) = platform::agent::start(app.handle()) {
+                tracing::warn!(error = %error.user_message, "agent API is unavailable");
+            }
             platform::menu::install(app.handle())?;
             Ok(())
         })

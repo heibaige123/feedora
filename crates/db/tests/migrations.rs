@@ -55,7 +55,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 5);
+    assert_eq!(LATEST_VERSION, 6);
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {

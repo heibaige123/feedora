@@ -42,12 +42,12 @@ export interface UseLibrary {
   refreshFeed: (feedId: string) => Promise<void>;
   afterFeedAdded: (result: { feed: FeedSummary }, placement?: FeedPlacement) => Promise<void>;
   removeFeed: (feedId: string) => Promise<void>;
-  setPaused: (feedId: string, paused: boolean) => Promise<void>;
   createGroup: (name: string) => Promise<CategorySummary | null>;
   renameGroup: (groupId: string, name: string) => Promise<void>;
   removeGroup: (groupId: string) => Promise<void>;
   setFeedGroup: (feedId: string, groupId: string | null) => Promise<void>;
   setFeedTags: (feedId: string, tags: string[]) => Promise<void>;
+  setFeedPlacement: (feedId: string, groupId: string | null, tags: string[]) => Promise<void>;
   renameTag: (tagId: string, name: string) => Promise<void>;
   reorderGroups: (groupIds: string[]) => Promise<void>;
   reorderFeeds: (feedIds: string[]) => Promise<void>;

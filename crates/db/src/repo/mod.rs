@@ -12,11 +12,22 @@ pub use entries::NewEntry;
 pub use feeds::{FeedFetchFailure, FeedFetchSuccess, FeedRow, NewFeed};
 pub use tags::TagRow;
 
-use feedora_shared::AppError;
+use feedora_shared::{AppError, AppResult};
 use rusqlite::Error;
 
 pub(crate) fn db_error(source: Error) -> AppError {
     crate::db_error("Database read/write failed")(source)
+}
+
+/// SQLite sees an id set as one JSON array parameter, which keeps the query
+/// text static (`json_each` is part of bundled SQLite).
+pub(crate) fn json_ids(ids: &[String]) -> AppResult<Option<String>> {
+    if ids.is_empty() {
+        return Ok(None);
+    }
+    serde_json::to_string(ids)
+        .map(Some)
+        .map_err(|cause| AppError::internal("Could not filter by tag").with_source(cause))
 }
 
 #[cfg(test)]

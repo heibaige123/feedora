@@ -10,9 +10,10 @@ export interface ListWidthControl {
 }
 
 export function useListWidth(sidebarWidth: number, viewportWidth: number): ListWidthControl {
-  const preferences = usePreferences();
+  const stored = usePreferences((state) => state.preferences.listWidth);
+  const persist = usePreferences((state) => state.setListWidth);
   const max = listWidthCeiling(viewportWidth, sidebarWidth);
-  const [width, setWidth] = useState(() => clampListWidth(preferences.preferences.listWidth, max));
+  const [width, setWidth] = useState(() => clampListWidth(stored, max));
 
   const effective = clampListWidth(width, max);
 
@@ -22,7 +23,7 @@ export function useListWidth(sidebarWidth: number, viewportWidth: number): ListW
     commit: (next) => {
       const clamped = clampListWidth(next, max);
       setWidth(clamped);
-      preferences.setListWidth(clamped);
+      persist(clamped);
     },
   };
 }

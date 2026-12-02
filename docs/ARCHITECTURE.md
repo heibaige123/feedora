@@ -28,11 +28,12 @@ src/
 ├── modules/
 │   ├── library/    sidebar, article list, selection, fetching (components, hooks, model)
 │   ├── reader/     reading pane + body-document pipeline (components, lib: readerDocument,
-│   │               readerCopy, readerImages, readerKeys, readerLinkTip, codeBlocks, highlight, preview)
+│   │               readerCopy, readerImages, readerKeys, readerLinkTip, codeBlocks, highlight,
+│   │               highlightRuntime, highlightLanguages, preview)
 │   ├── feeds/      subscribe and edit (components, lib/feedIcon, model/addFeed)
 │   ├── taxonomy/   groups and tags (components: pickers, hooks: useTaxonomy, useTaxonomyDraft,
 │   │               lib: normalisation, merge, toggle)
-│   ├── settings/   settings dialog and panels
+│   ├── settings/   settings dialog and panels, license notice (components, model)
 │   ├── transfer/   OPML / backup / restore
 │   └── <module>/index.ts   public surface — the only cross-module entry
 ├── shared/         no product workflow, safe for anyone to import
@@ -85,18 +86,47 @@ crates/
 │   └── src/repo/    one module per aggregate; articles/ splits read/write
 ├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
-└── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, types
+├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, types
+└── api/       loopback HTTP surface for local agents (axum), no Tauri, no SQL
 src-tauri/
 ├── src/lib.rs       builder, binding export, event loop
 ├── src/state.rs     managed app state
 ├── src/commands/    IPC surface, one file per domain
-├── src/platform/    window, menu, events — OS glue only
+├── src/platform/    window, menu, events, agent API startup — OS glue only
 ├── capabilities/    minimal allowlist
 └── tauri.conf.json
 ```
 
 SQL only in `crates/db`, business policy only in `crates/core`, `crates/*` never depend on `tauri`, IPC
 arguments validated on the Rust side (`AGENTS.md` §4).
+
+### Agent access (`crates/api`)
+
+No MCP server: the transport is a loopback HTTP API that a skill (`skills/feedora-assistant/`)
+teaches agents to call. The crate holds routing, request validation, the auth middleware and the
+lazy-listener lifecycle; it calls the same `feedora_core` services the Tauri commands call, so no
+policy is duplicated and no SQL appears outside `crates/db`.
+
+```
+~/.feedora/token          created once (0600); Bearer credential
+~/.feedora/wake           the agent writes a new value to ask for a listener
+~/.feedora/endpoint.json  {"port", "version"} only while listening
+```
+
+- **Lazy lifecycle.** `ApiServer::run` polls the wake marker; a new value binds `127.0.0.1:4710`
+  (or an ephemeral port when taken), publishes `endpoint.json`, and closes both again after 15
+  minutes without an authenticated request. An app nobody talks to exposes no port.
+- **Authorization.** Every request needs a loopback `Host`, no `Origin`/`Sec-Fetch-Site: cross-site`,
+  and `Authorization: Bearer <token>`; there is no CORS and no anonymous endpoint.
+- **Request bodies** use `#[serde(deny_unknown_fields)]` like IPC, and ids/URLs go through the same
+  validators as the commands (`feedora_shared::validate_id`, `feedora_core::validate_input`).
+- **Scope.** Feeds, groups, tags, articles (list/detail/read/star/mark-all), OPML, counts. Backup,
+  settings and the web preview stay UI-only; `crates/api` never writes files outside the agent dir.
+
+Tests: `crates/api/tests/http.rs` drives the router with `tower::oneshot` (no socket),
+`crates/api/tests/lazy.rs` owns the wake/idle lifecycle over a real socket, and
+`crates/api/tests/skill_handshake.rs` runs the shipped Python skill against a live listener
+(skipped when `python3` is absent).
 
 ## 4. Tests
 

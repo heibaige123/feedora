@@ -16,7 +16,6 @@ pub struct FeedRow {
     pub icon_url: Option<String>,
     pub feed_type: String,
     pub category_id: Option<String>,
-    pub is_paused: bool,
     pub fetch_interval_minutes: i32,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
@@ -63,7 +62,7 @@ pub struct FeedFetchFailure {
 }
 
 const COLUMNS: &str = "id, url, url_normalized, site_url, title, description, icon_url, feed_type,
-     category_id, is_paused, fetch_interval_minutes, etag, last_modified, last_fetched_at,
+     category_id, fetch_interval_minutes, etag, last_modified, last_fetched_at,
      last_success_at, last_status, last_error_message, consecutive_failures, next_fetch_at";
 
 pub fn insert(conn: &Connection, feed: &NewFeed) -> AppResult<()> {
@@ -116,14 +115,6 @@ pub fn list(conn: &Connection) -> AppResult<Vec<FeedRow>> {
 pub fn delete(conn: &Connection, id: &str) -> AppResult<usize> {
     conn.execute("DELETE FROM feeds WHERE id = ?1", params![id])
         .map_err(db_error)
-}
-
-pub fn set_paused(conn: &Connection, id: &str, paused: bool, now: &str) -> AppResult<usize> {
-    conn.execute(
-        "UPDATE feeds SET is_paused = ?2, updated_at = ?3 WHERE id = ?1",
-        params![id, i64::from(paused), now],
-    )
-    .map_err(db_error)
 }
 
 pub fn set_sort_order(conn: &Connection, id: &str, order: i64, now: &str) -> AppResult<usize> {
@@ -220,16 +211,15 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FeedRow> {
         icon_url: row.get(6)?,
         feed_type: row.get(7)?,
         category_id: row.get(8)?,
-        is_paused: row.get::<_, i64>(9)? != 0,
-        fetch_interval_minutes: row.get(10)?,
-        etag: row.get(11)?,
-        last_modified: row.get(12)?,
-        last_fetched_at: row.get(13)?,
-        last_success_at: row.get(14)?,
-        last_status: row.get(15)?,
-        last_error_message: row.get(16)?,
-        consecutive_failures: row.get(17)?,
-        next_fetch_at: row.get(18)?,
+        fetch_interval_minutes: row.get(9)?,
+        etag: row.get(10)?,
+        last_modified: row.get(11)?,
+        last_fetched_at: row.get(12)?,
+        last_success_at: row.get(13)?,
+        last_status: row.get(14)?,
+        last_error_message: row.get(15)?,
+        consecutive_failures: row.get(16)?,
+        next_fetch_at: row.get(17)?,
     })
 }
 

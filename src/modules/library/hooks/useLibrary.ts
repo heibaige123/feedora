@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
 import type { AppError, ArticleRow, Counts, FeedSummary } from '@/shared/api/bindings';
 import type { UseLibrary } from '@/modules/library/model/libraryTypes';
 import { markAllScope, sameSelection, type Selection } from '@/shared/lib/selection';
+import { appendUnique } from '@/modules/library/lib/mergeArticles';
 import { useArticleDetail } from './useArticleDetail';
 import { useReading } from './useReading';
 import { useRefresh } from './useRefresh';
@@ -36,12 +37,17 @@ export function useLibrary(): UseLibrary {
   selectionRef.current = selection;
 
   const requestRef = useRef(0);
+  // Rows the server handed out, not rows on screen: a shifted offset must still advance
+  // or a duplicate-only page would fetch itself forever.
+  const offsetRef = useRef(0);
 
   const loadArticles = useCallback(async (target: Selection, offset = 0): Promise<boolean> => {
     const requestId = ++requestRef.current;
     const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
     if (requestId !== requestRef.current) return false;
-    setArticles((current) => (offset === 0 ? result.items : [...current, ...result.items]));
+    setArticles((current) => (offset === 0 ? result.items : appendUnique(current, result.items)));
+    offsetRef.current =
+      offset === 0 ? result.items.length : offsetRef.current + result.items.length;
     if (result.counts) setCounts(result.counts);
     setHasMore(result.items.length === api.PAGE_SIZE);
     return true;
@@ -51,6 +57,10 @@ export function useLibrary(): UseLibrary {
   const reloadForTaxonomy = useCallback(() => reloadRef.current(), []);
   const taxonomy = useTaxonomy({ reload: reloadForTaxonomy, setError });
   const refresh = useRefresh({ reload: reloadForTaxonomy, setError });
+
+  const relist = useCallback(async () => {
+    await loadArticles(selectionRef.current);
+  }, [loadArticles]);
 
   const reload = useCallback(async () => {
     try {
@@ -82,6 +92,7 @@ export function useLibrary(): UseLibrary {
         if (cancelled) return;
         setFeeds(nextFeeds);
         setArticles(list.items);
+        offsetRef.current = list.items.length;
         if (list.counts) setCounts(list.counts);
         setHasMore(list.items.length === api.PAGE_SIZE);
         setLastSyncedAt(new Date().toISOString());
@@ -99,13 +110,12 @@ export function useLibrary(): UseLibrary {
   }, [taxonomy.load]);
 
   const reading = useReading({
-    articles,
     setArticles,
     setCounts,
     setDetail: articleDetail.setDetail,
     setFeeds,
     setError,
-    reload,
+    relist,
   });
 
   const selectView = useCallback(
@@ -151,11 +161,11 @@ export function useLibrary(): UseLibrary {
         await Promise.all(
           feeds
             .filter((feed) => feed.categoryId === null)
-            .map((feed) => api.markAllRead(feed.id, null, null)),
+            .map((feed) => api.markAllRead(feed.id, null)),
         );
       } else {
         const scope = markAllScope(selectionRef.current);
-        await api.markAllRead(scope.feedId, scope.categoryId, scope.tagId);
+        await api.markAllRead(scope.feedId, scope.categoryId, scope.tagIds);
       }
       await reload();
     } catch (cause) {
@@ -167,33 +177,36 @@ export function useLibrary(): UseLibrary {
     if (loadingMore) return;
     setLoadingMore(true);
     try {
-      await loadArticles(selectionRef.current, articles.length);
+      await loadArticles(selectionRef.current, offsetRef.current);
     } catch (cause) {
       setError(toAppError(cause));
     } finally {
       setLoadingMore(false);
     }
-  }, [articles.length, loadArticles, loadingMore, setError]);
+  }, [loadArticles, loadingMore, setError]);
 
   const openArticle = useCallback(
     async (id: string) => {
       const loaded = await articleDetail.load(id);
       if (!loaded || loaded.isRead) return;
       await api.setArticleRead(id, true);
-      reading.patchRead(id, true);
+      reading.patchRead(id, loaded.feedId, true);
     },
     [articleDetail.load, reading],
   );
 
   const closeArticle = articleDetail.close;
 
-  const afterFeedAdded: UseLibrary['afterFeedAdded'] = async (result, placement) => {
-    await api.placeFeed(result.feed.id, placement).catch((cause: unknown) => {
-      setError(toAppError(cause));
-    });
-    await reload();
-    selectView({ kind: 'feed', feedId: result.feed.id });
-  };
+  const afterFeedAdded: UseLibrary['afterFeedAdded'] = useCallback(
+    async (result, placement) => {
+      await api.placeFeed(result.feed.id, placement).catch((cause: unknown) => {
+        setError(toAppError(cause));
+      });
+      await reload();
+      selectView({ kind: 'feed', feedId: result.feed.id });
+    },
+    [reload, selectView, setError],
+  );
 
   const removeFeed = useCallback(
     async (feedId: string) => {
@@ -209,58 +222,74 @@ export function useLibrary(): UseLibrary {
     [reload],
   );
 
-  const setPaused = useCallback(
-    async (feedId: string, paused: boolean) => {
-      try {
-        await api.setFeedPaused(feedId, paused);
-        await reload();
-      } catch (cause) {
-        setError(toAppError(cause));
-      }
-    },
-    [reload],
+  return useMemo<UseLibrary>(
+    () => ({
+      feeds,
+      groups: taxonomy.groups,
+      tags: taxonomy.tags,
+      articles,
+      counts,
+      selection,
+      detail: articleDetail.detail,
+      selectedId: articleDetail.selectedId,
+      loading,
+      detailLoading: articleDetail.detailLoading,
+      unreadOnly,
+      hasMore,
+      loadingMore,
+      refreshing: refresh.refreshing,
+      error,
+      dismissError,
+      feedErrors: refresh.feedErrors,
+      lastSyncedAt,
+      selectView,
+      setUnreadOnly,
+      markAllRead,
+      loadMore,
+      openArticle,
+      closeArticle,
+      toggleRead: reading.toggleRead,
+      toggleStar: reading.toggleStar,
+      refreshAll: refresh.refreshAll,
+      refreshFeed: refresh.refreshFeed,
+      afterFeedAdded,
+      removeFeed,
+      createGroup: taxonomy.createGroup,
+      renameGroup: taxonomy.renameGroup,
+      removeGroup: taxonomy.removeGroup,
+      setFeedGroup: taxonomy.setFeedGroup,
+      setFeedTags: taxonomy.setFeedTags,
+      setFeedPlacement: taxonomy.setFeedPlacement,
+      renameTag: taxonomy.renameTag,
+      reorderGroups: taxonomy.reorderGroups,
+      reorderFeeds: taxonomy.reorderFeeds,
+      reload,
+    }),
+    [
+      feeds,
+      articles,
+      counts,
+      selection,
+      loading,
+      unreadOnly,
+      hasMore,
+      loadingMore,
+      error,
+      lastSyncedAt,
+      dismissError,
+      selectView,
+      setUnreadOnly,
+      markAllRead,
+      loadMore,
+      openArticle,
+      closeArticle,
+      afterFeedAdded,
+      removeFeed,
+      reload,
+      taxonomy,
+      refresh,
+      reading,
+      articleDetail,
+    ],
   );
-
-  return {
-    feeds,
-    groups: taxonomy.groups,
-    tags: taxonomy.tags,
-    articles,
-    counts,
-    selection,
-    detail: articleDetail.detail,
-    selectedId: articleDetail.selectedId,
-    loading,
-    detailLoading: articleDetail.detailLoading,
-    unreadOnly,
-    hasMore,
-    loadingMore,
-    refreshing: refresh.refreshing,
-    error,
-    dismissError,
-    feedErrors: refresh.feedErrors,
-    lastSyncedAt,
-    selectView,
-    setUnreadOnly,
-    markAllRead,
-    loadMore,
-    openArticle,
-    closeArticle,
-    toggleRead: reading.toggleRead,
-    toggleStar: reading.toggleStar,
-    refreshAll: refresh.refreshAll,
-    refreshFeed: refresh.refreshFeed,
-    afterFeedAdded,
-    removeFeed,
-    setPaused,
-    createGroup: taxonomy.createGroup,
-    renameGroup: taxonomy.renameGroup,
-    removeGroup: taxonomy.removeGroup,
-    setFeedGroup: taxonomy.setFeedGroup,
-    setFeedTags: taxonomy.setFeedTags,
-    renameTag: taxonomy.renameTag,
-    reorderGroups: taxonomy.reorderGroups,
-    reorderFeeds: taxonomy.reorderFeeds,
-    reload,
-  };
 }

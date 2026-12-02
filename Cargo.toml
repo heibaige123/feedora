@@ -15,6 +15,7 @@ feedora-db = { path = "crates/db" }
 feedora-feed = { path = "crates/feed" }
 feedora-article = { path = "crates/article" }
 feedora-core = { path = "crates/core" }
+feedora-api = { path = "crates/api" }
 
 rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
@@ -36,6 +37,9 @@ reqwest = { version = "0.13", default-features = false, features = [
   "http2",
 ] }
 encoding_rs = "0.8"
+# `buffer_unordered` is the whole dependency: a bounded concurrent refresh that keeps
+# `&self` borrows instead of spawning. Already in the lock file via reqwest/hyper.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 reqwest-ssrf-guard = "0.2"
 unicode-segmentation = "1"
 quick-xml = "0.42"
@@ -43,7 +47,11 @@ ammonia = "4.2"
 dom_smoothie = "0.20"
 scraper = { version = "0.29", default-features = false }
 ego-tree = "0.11"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
+# Loopback agent API. axum carries the HTTP/1 server and JSON extractors; tower's
+# `util` feature is test-only (`oneshot` against the router without a socket).
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tower = { version = "0.5", features = ["util"] }
 
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "0.0.15"

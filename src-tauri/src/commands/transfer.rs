@@ -10,7 +10,7 @@ const MAX_OPML_BYTES: usize = 10 * 1024 * 1024;
 
 #[tauri::command]
 #[specta::specta]
-pub fn opml_export(state: State<'_, AppState>) -> AppResult<String> {
+pub async fn opml_export(state: State<'_, AppState>) -> AppResult<String> {
     let xml = state.core.export_opml()?;
     let path = backups_dir(&state)?.join(format!("feedora-opml-{}.opml", timestamp_slug()));
     std::fs::write(&path, xml)
@@ -20,7 +20,7 @@ pub fn opml_export(state: State<'_, AppState>) -> AppResult<String> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<ImportSummary> {
+pub async fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<ImportSummary> {
     if xml.len() > MAX_OPML_BYTES {
         return Err(AppError::invalid_input("OPML file is too large"));
     }
@@ -29,7 +29,7 @@ pub fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<ImportS
 
 #[tauri::command]
 #[specta::specta]
-pub fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
+pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
     let destination: PathBuf =
         backups_dir(&state)?.join(format!("feedora-{}.db", timestamp_slug()));
     state.db.snapshot(&destination)?;

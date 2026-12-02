@@ -117,7 +117,7 @@ test('opening a dialog hides the preview view', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect.poll(async () => (await visibility()).at(-1)).toBe(false);
 
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(async () => (await visibility()).at(-1)).toBe(true);
 });

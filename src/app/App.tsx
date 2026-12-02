@@ -1,17 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { AppArticleList } from '@/app/shell/AppArticleList';
 import { AppLayout } from '@/app/shell/AppLayout';
+import { AppSidebar } from '@/app/shell/AppSidebar';
 import { ShortcutSheet } from '@/app/shell/ShortcutSheet';
 import { useAppInfo } from '@/app/shell/useAppInfo';
 import { useAppShortcuts } from '@/app/shell/useAppShortcuts';
 import { useHeading } from '@/app/shell/useHeading';
-import { useListWidth } from '@/app/shell/useListWidth';
 import { useSettingsMenuCommand } from '@/app/shell/useSettingsMenu';
-import { useSidebarWidth } from '@/app/shell/useSidebarWidth';
-import { useViewportWidth } from '@/app/shell/useViewportWidth';
 import { AddFeedDialog, FeedEditDialog } from '@/modules/feeds';
-import { ArticleList, Sidebar, useAutoRefresh, useLibrary } from '@/modules/library';
+import { useAutoRefresh, useLibrary } from '@/modules/library';
 import { ReaderPane, type ReaderOptions } from '@/modules/reader';
 import { SettingsDialog } from '@/modules/settings';
 import {
@@ -22,7 +21,6 @@ import {
 } from '@/modules/taxonomy';
 import { useTransfer } from '@/modules/transfer';
 import type { AddResult, CategorySummary, FeedSummary, TagSummary } from '@/shared/api/bindings';
-import { SIDEBAR_DRAWER_MAX_WIDTH, THREE_PANE_MIN_WIDTH } from '@/shared/lib/layout';
 import type { Selection } from '@/shared/lib/selection';
 import { usePreferences } from '@/shared/stores/preferences';
 import { TooltipProvider } from '@/shared/ui/tooltip';
@@ -31,29 +29,25 @@ export function App(): ReactElement {
   const preferences = usePreferences();
   const library = useLibrary();
   useAutoRefresh(preferences.preferences, library.refreshAll);
-  const transfer = useTransfer({ onDataChanged: () => void library.reload() });
+  const reload = library.reload;
+  const onDataChanged = useCallback(() => void reload(), [reload]);
+  const transfer = useTransfer({ onDataChanged });
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const appInfo = useAppInfo();
   const [pendingRemoval, setPendingRemoval] = useState<FeedSummary | null>(null);
   const [pendingEdit, setPendingEdit] = useState<FeedSummary | null>(null);
   const [pendingGroupRemoval, setPendingGroupRemoval] = useState<CategorySummary | null>(null);
-  const [groupPrompt, setGroupPrompt] = useState<{
-    name: string;
-    group: CategorySummary | null;
-  } | null>(null);
+  const [pendingGroupRename, setPendingGroupRename] = useState<CategorySummary | null>(null);
   const [pendingTagRename, setPendingTagRename] = useState<TagSummary | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const viewport = useViewportWidth();
-  const isDrawer = viewport <= SIDEBAR_DRAWER_MAX_WIDTH;
-  const isThreePane = viewport >= THREE_PANE_MIN_WIDTH;
-  const sidebarWidth = useSidebarWidth();
-  const listWidth = useListWidth(sidebarWidth.width, viewport);
 
-  const openCreateGroup = useCallback(() => setGroupPrompt({ name: '', group: null }), []);
-  const openRenameGroup = useCallback(
-    (group: CategorySummary) => setGroupPrompt({ name: group.name, group }),
-    [],
+  const openSidebar = useCallback(() => setSidebarOpen(true), []);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const openRenameGroup = useCallback((group: CategorySummary) => setPendingGroupRename(group), []);
+  const selectFeed = useCallback(
+    (feedId: string) => library.selectView({ kind: 'feed', feedId }),
+    [library.selectView],
   );
 
   const openOverDrawer = useCallback((setOpen: (next: boolean) => void): void => {
@@ -74,22 +68,38 @@ export function App(): ReactElement {
   });
 
   const selection = library.selection;
-  const selectedFeed =
-    selection.kind === 'feed'
-      ? (library.feeds.find((feed) => feed.id === selection.feedId) ?? null)
-      : null;
   const unreadView = selection.kind === 'view' && selection.view === 'unread';
   const starredView = selection.kind === 'view' && selection.view === 'starred';
   const canToggleUnread = !unreadView && !starredView;
   const canMarkAllRead = !starredView && heading.unread > 0;
 
-  const pending = [pendingRemoval, pendingEdit, pendingGroupRemoval, pendingTagRename, groupPrompt];
+  const pending = [
+    pendingRemoval,
+    pendingEdit,
+    pendingGroupRemoval,
+    pendingTagRename,
+    pendingGroupRename,
+  ];
   const covered = addOpen || settingsOpen || sidebarOpen || pending.some(Boolean);
 
   const { codeWrap, showCodeLanguage, highlightCode } = preferences.preferences;
   const readerOptions = useMemo<ReaderOptions>(
     () => ({ codeWrap, showCodeLanguage, highlight: highlightCode }),
     [codeWrap, showCodeLanguage, highlightCode],
+  );
+
+  const onSelect = useCallback(
+    (next: Selection) => {
+      library.selectView(next);
+      setSidebarOpen(false);
+    },
+    [library.selectView],
+  );
+  const onOpenArticle = useCallback(
+    (id: string) => {
+      void library.openArticle(id);
+    },
+    [library.openArticle],
   );
 
   const keyboard = useAppShortcuts({
@@ -103,68 +113,30 @@ export function App(): ReactElement {
     <TooltipProvider>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <AppLayout
-          sidebarWidth={sidebarWidth}
-          listWidth={listWidth}
-          viewportWidth={viewport}
-          isDrawer={isDrawer}
-          isThreePane={isThreePane}
           drawerOpen={sidebarOpen}
-          onDrawerClose={() => setSidebarOpen(false)}
+          onDrawerClose={closeSidebar}
           sidebar={
-            <Sidebar
-              feeds={library.feeds}
-              groups={library.groups}
-              tags={library.tags}
-              counts={library.counts}
-              selection={library.selection}
-              refreshing={library.refreshing}
-              feedErrors={library.feedErrors}
-              lastSyncedAt={library.lastSyncedAt}
-              onSelect={(next: Selection) => {
-                library.selectView(next);
-                setSidebarOpen(false);
-              }}
+            <AppSidebar
+              library={library}
+              onSelect={onSelect}
               onAdd={addOverlay}
               onOpenSettings={openSettings}
-              onRefreshAll={() => void library.refreshAll()}
               onEditFeed={setPendingEdit}
               onRemove={setPendingRemoval}
-              onCreateGroup={openCreateGroup}
               onRenameGroup={openRenameGroup}
               onDeleteGroup={setPendingGroupRemoval}
               onRenameTag={setPendingTagRename}
-              onReorderFeeds={(ids) => void library.reorderFeeds(ids)}
-              onReorderGroups={(ids) => void library.reorderGroups(ids)}
             />
           }
           list={
-            <ArticleList
-              title={heading.title}
-              subtitle={heading.subtitle}
-              feed={selectedFeed}
-              feedFailed={selectedFeed ? Boolean(library.feedErrors[selectedFeed.id]) : false}
-              unreadOnly={library.unreadOnly}
+            <AppArticleList
+              library={library}
+              heading={heading}
               canToggleUnread={canToggleUnread}
               canMarkAllRead={canMarkAllRead}
-              refreshing={library.refreshing}
-              onRefreshFeed={() => {
-                if (selectedFeed) void library.refreshFeed(selectedFeed.id);
-              }}
-              onToggleUnreadOnly={() => library.setUnreadOnly(!library.unreadOnly)}
-              onMarkAllRead={() => void library.markAllRead()}
-              articles={library.articles}
-              loading={library.loading}
-              selectedId={library.selectedId}
-              hasFeeds={library.feeds.length > 0}
-              showFeedName={library.selection.kind !== 'feed'}
-              onOpen={(id) => void library.openArticle(id)}
-              onAddFeed={() => setAddOpen(true)}
-              hasMore={library.hasMore}
-              loadingMore={library.loadingMore}
-              onLoadMore={() => void library.loadMore()}
-              onOpenSidebar={() => setSidebarOpen(true)}
-              error={library.error}
-              onDismissError={library.dismissError}
+              onOpen={onOpenArticle}
+              onAddFeed={addOverlay}
+              onOpenSidebar={openSidebar}
             />
           }
           reader={
@@ -217,26 +189,21 @@ export function App(): ReactElement {
             if (!open) setPendingEdit(null);
           }}
           onCreateGroup={library.createGroup}
-          onSave={(groupId, tags, paused) => {
+          onSave={(groupId, tags) => {
             const feed = pendingEdit;
             if (!feed) return;
-            void (async () => {
-              await library.setFeedGroup(feed.id, groupId);
-              await library.setFeedTags(feed.id, tags);
-              if (paused !== feed.isPaused) await library.setPaused(feed.id, paused);
-            })();
+            void library.setFeedPlacement(feed.id, groupId, tags);
           }}
         />
 
         <GroupNameDialog
-          prompt={groupPrompt}
+          group={pendingGroupRename}
           onOpenChange={(open) => {
-            if (!open) setGroupPrompt(null);
+            if (!open) setPendingGroupRename(null);
           }}
-          onSubmit={(name, group) => {
-            setGroupPrompt(null);
-            if (group) void library.renameGroup(group.id, name);
-            else void library.createGroup(name);
+          onSubmit={(group, name) => {
+            setPendingGroupRename(null);
+            void library.renameGroup(group.id, name);
           }}
         />
 
@@ -277,7 +244,7 @@ export function App(): ReactElement {
           onAdded={(result: AddResult, placement) => {
             void library.afterFeedAdded(result, placement);
           }}
-          onOpenFeed={(feedId) => library.selectView({ kind: 'feed', feedId })}
+          onOpenFeed={selectFeed}
         />
       </div>
     </TooltipProvider>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { highlightCode, resolveLanguage } from '@/modules/reader/lib/highlight';
+import { highlightCode, resolveLanguage } from '@/modules/reader/lib/highlightRuntime';
 
 describe('resolveLanguage', () => {
   it('maps aliases to registered languages', () => {

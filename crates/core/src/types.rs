@@ -68,7 +68,8 @@ pub struct ArticleQuery {
     pub view: ArticleView,
     pub feed_id: Option<String>,
     pub category_id: Option<String>,
-    pub tag_id: Option<String>,
+    #[serde(default)]
+    pub tag_ids: Vec<String>,
     #[serde(default)]
     pub ungrouped: bool,
     pub limit: Option<i32>,
@@ -105,7 +106,6 @@ pub enum RefreshStatus {
     Ok,
     NotModified,
     Error,
-    Paused,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]

@@ -39,14 +39,20 @@ export function ReaderSkeletonBody(): ReactElement {
   );
 }
 
+export function ReaderSkeletonBar(): ReactElement {
+  return (
+    <div
+      data-tauri-drag-region="deep"
+      aria-hidden
+      className="titlebar-inset titlebar-inset-when-overlay h-11 shrink-0 border-b border-border"
+    />
+  );
+}
+
 export function ReaderSkeleton(): ReactElement {
   return (
     <>
-      <div
-        data-tauri-drag-region="deep"
-        aria-hidden
-        className="titlebar-inset titlebar-inset-when-overlay h-11 shrink-0 border-b border-border"
-      />
+      <ReaderSkeletonBar />
       <div className="min-h-0 flex-1">
         <ReaderSkeletonBody />
       </div>

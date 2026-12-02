@@ -1,3 +1,6 @@
+# Disabled on purpose: the repo does not run GitHub Actions yet. The jobs below are
+# the intended shape (Linux for everything JS/Rust, macOS only for the bundle).
+# Enable by renaming to ci.yml once the remote is ready to run them.
 name: CI
 
 on:
@@ -11,8 +14,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -33,14 +36,13 @@ jobs:
         with:
           workspaces: '. -> target'
 
-      - name: Install JS dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
 
       - name: Typecheck / lint / format / test
         run: pnpm check
 
   e2e:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -54,8 +56,88 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - name: Install JS dependencies
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
 
-      - name: E2E
+      - name: Playwright (system Chrome, Vite dev server, fake backend)
         run: pnpm test:e2e
+
+  supply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+        # Downloads the advisory DB, so it stays out of `pnpm check`.
+      - run: pnpm lint:supply
+
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: cargo llvm-cov thresholds
+        run: pnpm test:coverage
+
+  # macOS only because the bundle toolchain lives there; the JS-side jobs above run
+  # on Linux, which is cheaper and covers everything they touch.
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Desktop bundle smoke
+        run: pnpm build

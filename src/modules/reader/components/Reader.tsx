@@ -12,12 +12,15 @@ import { MissingBody } from './ReaderMissingBody';
 import { ReaderBody } from './ReaderBody';
 import { ReaderEmpty } from './ReaderEmpty';
 import { ReaderHeader } from './ReaderHeader';
-import { ReaderSkeleton, ReaderSkeletonBody } from './ReaderSkeleton';
+import { ReaderSkeleton, ReaderSkeletonBar, ReaderSkeletonBody } from './ReaderSkeleton';
 import { attachCodeCopy } from '@/modules/reader/lib/readerCopy';
+import { containsCode } from '@/modules/reader/lib/codeBlocks';
+import { useHighlightReady } from '@/modules/reader/lib/highlight';
 import { attachLinkTip } from '@/modules/reader/lib/readerLinkTip';
 import { attachImageZoom, type ReaderImage } from '@/modules/reader/lib/readerImages';
 import { attachShortcutForwarding } from '@/modules/reader/lib/readerKeys';
 import { readingMinutes } from '@/shared/lib/format';
+import { useSlowFlag } from '@/shared/hooks/useSlowFlag';
 import { toAppError } from '@/shared/api/ipc';
 import { openExternal } from '@/shared/lib/open';
 import {
@@ -30,6 +33,8 @@ import {
 import type { ArticleDetail, ArticleRow } from '@/shared/api/bindings';
 import { useI18n } from '@/shared/i18n';
 import type { OpenMode } from '@/shared/stores/preferences';
+
+const DETAIL_SKELETON_DELAY_MS = 150;
 
 export interface ReaderProps {
   detail: ArticleDetail | null;
@@ -60,6 +65,9 @@ export function Reader({
 }: ReaderProps): ReactElement {
   const { t, locale } = useI18n();
   const theme = useReaderTheme();
+  // `article_get` is SQLite, usually one frame: the wipe that a switch causes must
+  // not be filled with placeholder lines before the new body has had a chance.
+  const showDetailSkeleton = useSlowFlag(detailLoading, DETAIL_SKELETON_DELAY_MS);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [readySrc, setReadySrc] = useState<string | null>(null);
   const [previewOn, setPreviewOn] = useState(false);
@@ -69,12 +77,18 @@ export function Reader({
   // A feed that only ships a summary has no document to build: it renders as a
   // centered excerpt in the host instead of an iframe with a stub body.
   const summaryOnly = detail !== null && !detail.contentHtml?.trim();
+  const highlightReady = useHighlightReady();
+  // Only a body that actually carries a code block needs the second build, and only
+  // when the highlighter arrived after it was first painted.
+  const highlightedBody =
+    highlightReady && options.highlight && containsCode(detail?.contentHtml ?? null);
   // isRead/isStarred change the detail object but not the document; keeping them
   // out of these deps is what stops "mark as read" from reloading the iframe.
   const doc = useMemo(
     () => (detail && !summaryOnly ? buildDocument(detail, theme, options, locale) : null),
     [
       summaryOnly,
+      highlightedBody,
       detail?.contentHtml,
       detail?.summary,
       detail?.title,
@@ -218,7 +232,7 @@ export function Reader({
                 title={detail.title}
                 onLoad={() => setReadySrc(src)}
               />
-            ) : detailLoading ? (
+            ) : showDetailSkeleton ? (
               <ReaderSkeletonBody />
             ) : (
               <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
@@ -238,10 +252,18 @@ export function Reader({
               onTogglePreview={togglePreview}
               onOpenExternal={openOriginal}
             />
-            <ReaderSkeletonBody />
+            {showDetailSkeleton ? (
+              <ReaderSkeletonBody />
+            ) : (
+              <div aria-hidden className="min-h-0 flex-1" />
+            )}
           </>
         ) : detailLoading ? (
-          <ReaderSkeleton />
+          showDetailSkeleton ? (
+            <ReaderSkeleton />
+          ) : (
+            <ReaderSkeletonBar />
+          )
         ) : (
           <ReaderEmpty hasFeeds={hasFeeds} listEmpty={listEmpty} />
         )}

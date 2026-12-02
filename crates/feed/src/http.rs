@@ -115,7 +115,7 @@ impl FeedClient {
             }
         }
 
-        Ok(Fetched::Ok(meta.finish(status.as_u16(), body.to_vec())))
+        Ok(Fetched::Ok(meta.finish(status.as_u16(), body)))
     }
 
     pub(crate) async fn fetch_prefix(

@@ -2,7 +2,6 @@ export const zhUi = {
   'common.close': '关闭',
   'common.cancel': '取消',
   'common.save': '保存',
-  'common.done': '完成',
   'common.delete': '删除',
   'common.loading': '正在加载…',
 
@@ -16,7 +15,6 @@ export const zhUi = {
   'sidebar.view.starred': '收藏',
   'sidebar.tags': '标签',
   'sidebar.feeds': '订阅',
-  'sidebar.newGroup': '新建分组',
   'sidebar.settings': '设置',
   'sidebar.closeDrawer': '关闭侧栏',
   'sidebar.resizeWidth': '拖动调整侧栏宽度（双击复位）',
@@ -26,6 +24,8 @@ export const zhUi = {
   'sidebar.renameTagOf': '重命名标签 {name}',
   'sidebar.tagTitle': '{name} · {count} 个订阅',
   'sidebar.tagTitle_one': '{name} · {count} 个订阅',
+  'sidebar.tagsSelected': '已选 {count} 个标签',
+  'sidebar.tagsClear': '清除标签筛选',
   'sidebar.feedMenu.group': '分组与标签',
   'sidebar.feedMenu.remove': '删除订阅',
   'sidebar.group.expandShort': '展开',
@@ -33,7 +33,6 @@ export const zhUi = {
   'sidebar.group.rename': '重命名',
   'sidebar.group.remove': '删除分组',
   'sidebar.ungrouped': '未分类',
-  'sidebar.paused': '已暂停刷新',
 
   'articles.sectionLabel': '文章列表',
   'articles.resizeWidth': '拖动调整列表宽度（双击复位）',
@@ -64,6 +63,8 @@ export const zhUi = {
   'articles.subtitle.synced': '{when}更新',
   'articles.subtitle.feeds': '{count} 个订阅',
   'articles.subtitle.feeds_one': '{count} 个订阅',
+  'articles.subtitle.tags': '{count} 个标签',
+  'articles.subtitle.tags_one': '{count} 个标签',
 
   'reader.sectionLabel': '阅读区',
   'reader.imagePreview': '图片预览',
@@ -106,13 +107,13 @@ export const zhUi = {
   'shortcuts.close': '关闭阅读区、关闭弹窗',
   'settings.title': '设置',
   'settings.subtitle': '外观与数据都只保存在这台设备上。',
-  'settings.footer': '设置只影响这台设备，不参与同步。',
   'settings.navLabel': '设置分组',
   'settings.nav.appearance': '外观',
   'settings.nav.reading': '阅读',
   'settings.nav.refresh': '刷新',
   'settings.nav.data': '数据',
   'settings.nav.about': '关于',
+  'settings.nav.licenses': '开源许可',
 
   'settings.appearance.title': '外观',
   'settings.theme': '主题',
@@ -146,7 +147,7 @@ export const zhUi = {
 
   'settings.refresh.title': '刷新',
   'settings.refresh.auto': '自动刷新',
-  'settings.refresh.auto.hint': '应用开着时到点刷新全部未暂停的订阅；关掉应用不刷',
+  'settings.refresh.auto.hint': '应用开着时到点刷新全部订阅；关掉应用不刷',
   'settings.refresh.unitLabel': '自动刷新频率',
   'settings.refresh.off': '关闭',
   'settings.refresh.unit.hour': '小时',
@@ -191,6 +192,14 @@ export const zhUi = {
   'settings.about.privacy.hint': '没有账号、没有云同步，删除应用即删除数据',
   'settings.about.localOnly': '仅本机',
 
+  'settings.licenses.hint':
+    '下面列出随应用一起分发的直接依赖，各自遵循其许可证；它们的传递依赖同样受各自许可证约束。',
+  'settings.licenses.group.app': '应用自身',
+  'settings.licenses.group.shell': '桌面外壳',
+  'settings.licenses.group.interface': '界面',
+  'settings.licenses.group.fetch': '抓取与解析',
+  'settings.licenses.group.data': '数据与运行时',
+
   'settings.transfer.exported': '已导出 OPML：{path}',
   'settings.transfer.backedUp': '已备份数据库：{path}',
   'settings.transfer.imported':
@@ -228,8 +237,6 @@ export const zhUi = {
   'addFeed.hintNetwork': '检查网络，或稍后重试。',
 
   'feedEdit.description': '一个订阅属于一个分组，可以打多个标签。',
-  'feedEdit.paused': '暂停刷新',
-  'feedEdit.pausedHint': '暂停后手动「刷新全部」与自动刷新都会跳过这个源',
 
   'taxonomy.group': '分组',
   'taxonomy.tags': '标签',
@@ -245,7 +252,6 @@ export const zhUi = {
 
   'nameDialog.groupNameLabel': '分组名',
   'nameDialog.tagNameLabel': '标签名',
-  'groupName.new': '新建分组',
   'groupName.rename': '重命名分组',
   'groupName.description': '分组用来把它们归到一起；一个订阅只能属于一个分组。',
   'groupName.placeholder': '分组名',

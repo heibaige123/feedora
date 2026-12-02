@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
+import { loadHighlight } from '@/modules/reader/lib/highlight';
 import { buildDocument } from '@/modules/reader/lib/readerDocument';
 import { transformCodeBlocks } from '@/modules/reader/lib/codeBlocks';
 import type { ReaderOptions } from '@/modules/reader/lib/readerDocument';
@@ -12,6 +13,11 @@ const HTML = `<p>Body</p>
 </code></pre>`;
 
 const base: ReaderOptions = { codeWrap: false, showCodeLanguage: true, highlight: true };
+
+// The highlighter is a lazily imported module now; the app warms it on idle.
+beforeAll(async () => {
+  await loadHighlight();
+});
 
 describe('transformCodeBlocks', () => {
   it('highlights code and adds a language bar', () => {

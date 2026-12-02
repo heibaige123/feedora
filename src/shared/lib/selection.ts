@@ -4,20 +4,20 @@ export type Selection =
   | { kind: 'view'; view: 'all' | 'unread' | 'starred' }
   | { kind: 'feed'; feedId: string }
   | { kind: 'category'; categoryId: string }
-  | { kind: 'tag'; tagId: string }
+  | { kind: 'tags'; tagIds: string[] }
   | { kind: 'ungrouped' };
 
 export interface MarkAllScope {
   feedId: string | null;
   categoryId: string | null;
-  tagId: string | null;
+  tagIds: string[];
 }
 
 export function selectionQuery(selection: Selection, unreadOnly = false): ArticleQuery {
   const base = {
     feedId: null,
     categoryId: null,
-    tagId: null,
+    tagIds: [],
     ungrouped: false,
     limit: null,
     offset: null,
@@ -29,8 +29,8 @@ export function selectionQuery(selection: Selection, unreadOnly = false): Articl
   if (selection.kind === 'category') {
     return { ...base, view, categoryId: selection.categoryId };
   }
-  if (selection.kind === 'tag') {
-    return { ...base, view, tagId: selection.tagId };
+  if (selection.kind === 'tags') {
+    return { ...base, view, tagIds: selection.tagIds };
   }
   if (selection.kind === 'ungrouped') {
     return { ...base, view, ungrouped: true };
@@ -43,15 +43,15 @@ export function selectionQuery(selection: Selection, unreadOnly = false): Articl
 
 export function markAllScope(selection: Selection): MarkAllScope {
   if (selection.kind === 'feed') {
-    return { feedId: selection.feedId, categoryId: null, tagId: null };
+    return { feedId: selection.feedId, categoryId: null, tagIds: [] };
   }
   if (selection.kind === 'category') {
-    return { feedId: null, categoryId: selection.categoryId, tagId: null };
+    return { feedId: null, categoryId: selection.categoryId, tagIds: [] };
   }
-  if (selection.kind === 'tag') {
-    return { feedId: null, categoryId: null, tagId: selection.tagId };
+  if (selection.kind === 'tags') {
+    return { feedId: null, categoryId: null, tagIds: selection.tagIds };
   }
-  return { feedId: null, categoryId: null, tagId: null };
+  return { feedId: null, categoryId: null, tagIds: [] };
 }
 
 export function stepArticleId(
@@ -70,6 +70,9 @@ export function sameSelection(a: Selection, b: Selection): boolean {
   if (a.kind === 'view') return b.kind === 'view' && b.view === a.view;
   if (a.kind === 'feed') return b.kind === 'feed' && b.feedId === a.feedId;
   if (a.kind === 'category') return b.kind === 'category' && b.categoryId === a.categoryId;
-  if (a.kind === 'tag') return b.kind === 'tag' && b.tagId === a.tagId;
+  if (a.kind === 'tags') {
+    if (b.kind !== 'tags' || a.tagIds.length !== b.tagIds.length) return false;
+    return a.tagIds.every((id, index) => b.tagIds[index] === id);
+  }
   return b.kind === 'ungrouped';
 }

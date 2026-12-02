@@ -188,7 +188,7 @@ Radii all derive from `--radius: 0.625rem`:
 | 8px (`md` 0.8×) | skeletons, tooltips, list-item focus rings, small inner surfaces |
 | 10px (`lg` 1×) | **default**: buttons, inputs, selects, segmented controls |
 | 14px (`xl` 1.4×) | dialogs and popovers only — the largest in the system |
-| 999px | pills: tag chips, fallback avatars, scrollbar thumbs, switch tracks, empty-state discs |
+| 999px | pills: fallback avatars, scrollbar thumbs, switch tracks, empty-state discs |
 | 3px | feed icons only: a 16px favicon at 10px becomes a circle and stops reading as a favicon |
 
 Borders are always 1px `--border`: no 2px, no dashed, no dividers made of a background color.
@@ -202,18 +202,19 @@ Every component should be describable by its job, never by its style.
 
 **Buttons.** 10px radius, no border in the default variant, 1px `--border` in outline. Primary: clay fill,
 on-clay text, `h-8`, 10px horizontal padding, 14px/500 label, 1.5 gap to a 16px icon — one per view, only
-where there is a single obvious next step (empty state's "Add feed", settings' "Done"). Sizes 24/28/32/36,
+where there is a single obvious next step (empty state's "Add feed"). Sizes 24/28/32/36,
 icon-only square; top-bar icon buttons are 28px with 16px glyphs. Hover shifts one tonal step (primary
 darkens 8%, ghost/outline go parchment); focus is `focus-visible` only with the primitive's 3px
 `ring-ring/50` halo; pressed buttons translate down 1px except sidebar rows and the settings rail. Destructive
-is never a red fill: ember at 10% with ember text, deepening to 20% on hover.
+is never a red fill: ember at 10% with ember text, deepening to 20% on hover. A file picker is an outline
+`Button` that clicks a hidden `<input type="file">`, never a hand-styled `<label>` — otherwise the row drifts
+(taller, white on parchment, no focus ring).
 
 **Rows are the real primitive**, in three variants sharing one grammar.
 
 - *Sidebar row*: ghost button, `sidebar-row`, `px-2 py-1.5`, 14px text, 16px feed icon, truncated title,
-  right-aligned 11px tabular count. Selected = wash + `aria-current`. Paused feeds 60% opacity; failed
-  feeds get a red ring on the icon plus a 10px ember reason line. No hover affordances — management lives
-  in the context menu.
+  right-aligned 11px tabular count. Selected = wash + `aria-current`. Failed feeds get a red ring on the
+  icon plus a 10px ember reason line. No hover affordances — management lives in the context menu.
 - *Group row*: same metrics, folder icon (open/closed), truncated name, count. Click selects and toggles.
   `Uncategorized` uses the same row with an inbox icon, is not draggable, and has no rename/delete.
 - *Article row*: full-width button in a `<li>` with `border-b border-border/70`, `px-4 pt-2.5 pb-3`. Meta
@@ -229,25 +230,36 @@ border and halo ember, with a 12px ember line under the field, never a toast. Di
 pointer events (dark mode dims via `bg-input/80` instead, so contrast holds). Add-feed uses a 2-row
 textarea for the URL, because a one-line field hides the part you want to verify.
 
+**Selects.** Same box as an input at the same height, 13px label, and the popup is exactly the trigger's
+width, drops 4px below it and right-aligns to it — never centred, so it cannot poke out of a dialog. The
+popup is one of the 14px overlays: `ring-1 ring-foreground/10`, no shadow, 4px inner padding, 32px rows
+with an inset wash. Never Base UI's overlay-the-trigger mode (`alignItemWithTrigger`): it hides the current
+value and eats the row underneath.
+
 The **status row is never blank**: a 52px well that holds the input hint at rest ("Enter adds, Shift+Enter
 inserts a newline; ⌘Enter parses the input as a feed address") and is replaced in place by an error or a
 parchment success strip (clay check + one sentence). Success never closes the surface — the user closes it
 by choosing the next step. Submit is disabled on empty or whitespace-only input.
 
-**Dialogs.** 14px radius, fresh sheet, 16px padding, no shadow, one ring, scrim `black/10` +
-`backdrop-blur-xs`. 384px for single prompts, add feed 480px, settings 680px. Settings is the only two-column
-dialog: 152px parchment nav rail, fixed `min(66vh, 520px)` content, 44px-ish footer with a footnote and one
-28px "Done" — fixed height on purpose, or it jumps between sections. Below 768px it becomes the full-screen
-sheet described under Layout. State-machine dialogs allow exactly one primary action per state and cannot
-be dismissed while working. Close is a 28px ghost icon button, top-right.
+**Dialogs.** 14px radius, fresh sheet, 16px padding, no shadow, one ring, scrim `black/10` + `backdrop-blur-xs`. 384px
+for single prompts, add feed and edit feed 480px, settings 680px. Settings is the only two-column dialog: 152px
+parchment nav rail, fixed `min(66vh, 520px)` content — 16px padding, 24px after the last row so a scrolled
+list does not sit on the edge — and no footer, because the fixed height is what keeps it from jumping between
+sections. Below 768px it becomes the full-screen sheet described under Layout.
+State-machine dialogs allow exactly one primary action per state and cannot be dismissed while working. Close is a
+28px ghost icon button, top-right.
 
 **Navigation.** Three view rows (Unread / All / Starred) as ghost buttons with 16px icons, right-aligned
-tabular counts greyed at zero, active = wash + `aria-current="page"`. Tags are 24px full-round chips, 11px,
-1px rule, soft ink; active gets a 40%-opacity clay border plus wash and clay text; the 12px rename pencil
-fades in on hover/focus, wrapped in a `div` with sibling buttons because nested buttons are invalid. Groups
-pair a 24px chevron button (rotates 90°, 150ms) with the row so keyboard users can fold. The settings rail
-reuses the row grammar and changes the wash alone — no label tint, no color fade, no movement. Below 768px
-the sidebar becomes a modal layer: `role="dialog" aria-modal`, Escape and a 28px X close it, Tab cycles
+tabular counts greyed at zero, active = wash + `aria-current="page"`. Tags are the fourth row in the same
+grammar, with the tag glyph and a chevron: it opens a 208px checklist popover of 32px rows (name, tabular
+unread, 16px check when on), the 12px rename pencil fading in on hover/focus, and a "Clear tag filter" row
+once a tag is on; the row itself carries the count of selected tags. Popover rows pair two sibling buttons
+in a `div` because nested buttons are invalid. The
+"Feeds" header is an 11px label plus the tabular count and no action button — a group is created from the
+picker in the feed dialog. Groups pair a 24px chevron button (rotates 90°, 150ms) with the row so keyboard
+users can fold. The settings rail reuses the row grammar and changes the wash alone — no label tint, no
+color fade, no movement. Below 768px the sidebar becomes a modal layer: `role="dialog" aria-modal`, Escape
+and a 28px X close it, Tab cycles
 inside, and the closed state is `inert`; separation is the scrim `bg-foreground/20` plus a 1px rule, which
 is why the No-Shadow Rule has zero exceptions.
 

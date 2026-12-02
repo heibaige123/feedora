@@ -9,21 +9,33 @@ function tag(locale: Locale): string {
   return locale === 'zh' ? 'zh-CN' : 'en';
 }
 
-export function formatDateTime(iso: string | null, locale: Locale): string {
-  if (!iso) return translate(locale, 'time.unknown');
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return translate(locale, 'time.unknown');
+// `toLocaleString` builds a formatter per call, and this runs once per list row.
+const DATE_TIME = new Map<Locale, Intl.DateTimeFormat>();
+const DATE_TIME_WITH_YEAR = new Map<Locale, Intl.DateTimeFormat>();
 
-  const now = new Date();
-  const sameYear = date.getFullYear() === now.getFullYear();
-  return date.toLocaleString(tag(locale), {
-    year: sameYear ? undefined : 'numeric',
+function dateTimeFormat(locale: Locale, withYear: boolean): Intl.DateTimeFormat {
+  const cache = withYear ? DATE_TIME_WITH_YEAR : DATE_TIME;
+  const cached = cache.get(locale);
+  if (cached) return cached;
+  const created = new Intl.DateTimeFormat(tag(locale), {
+    year: withYear ? 'numeric' : undefined,
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   });
+  cache.set(locale, created);
+  return created;
+}
+
+export function formatDateTime(iso: string | null, locale: Locale): string {
+  if (!iso) return translate(locale, 'time.unknown');
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return translate(locale, 'time.unknown');
+
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return dateTimeFormat(locale, !sameYear).format(date);
 }
 
 const RELATIVE = new Map<Locale, Intl.RelativeTimeFormat>();

@@ -39,6 +39,14 @@ function createCopyButton(doc: Document, locale: Locale): HTMLButtonElement {
   return button;
 }
 
+const MAX_CODE_HTML_CHECK = 400_000;
+
+// Cheap gate for the document memo: an article without a code block should not be
+// rebuilt just because the highlighter finished loading.
+export function containsCode(html: string | null): boolean {
+  return html !== null && html.length <= MAX_CODE_HTML_CHECK && /<\s*pre[\s>]/i.test(html);
+}
+
 export function transformCodeBlocks(
   html: string,
   options: ReaderOptions,

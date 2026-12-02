@@ -10,6 +10,23 @@ use crate::types::{AddResult, Candidate, DiscoverResult};
 
 const MAX_PROBES: usize = 3;
 
+/// Longest address we accept before the SSRF guard and `url` crate see it.
+pub const MAX_SUBSCRIBE_INPUT_LEN: usize = 2048;
+
+/// Shared by the Tauri command and the agent API so both reject the same paste junk.
+pub fn validate_input(input: &str) -> AppResult<&str> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::invalid_input("Enter a feed URL"));
+    }
+    if trimmed.chars().count() > MAX_SUBSCRIBE_INPUT_LEN {
+        return Err(AppError::invalid_input(
+            "Address is too long — check for pasted junk",
+        ));
+    }
+    Ok(trimmed)
+}
+
 impl Core {
     pub async fn discover(&self, input: &str) -> AppResult<DiscoverResult> {
         let normalized = normalize_input(input)?;
@@ -227,5 +244,15 @@ mod tests {
             normalize_input(" https://example.com/feed?utm_source=x ").expect("should pass"),
             "https://example.com/feed"
         );
+    }
+
+    #[test]
+    fn input_validation_trims_and_caps_length() {
+        assert_eq!(
+            validate_input("  https://example.com/rss  ").expect("should pass"),
+            "https://example.com/rss"
+        );
+        assert!(validate_input("   ").is_err());
+        assert!(validate_input(&"a".repeat(MAX_SUBSCRIBE_INPUT_LEN + 1)).is_err());
     }
 }

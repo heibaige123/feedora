@@ -73,29 +73,10 @@ test('right-clicking a feed row opens the menu; hover no longer shows icon butto
   const row = sidebar.getByRole('button', { name: /^Source One/ });
 
   await row.hover();
-  await expect(sidebar.getByRole('button', { name: 'Pause Source One' })).toHaveCount(0);
-
   await row.click({ button: 'right' });
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem')).toHaveText(['Group & tags', 'Remove feed']);
   await expect(menu.getByRole('menuitem', { name: 'Move up' })).toHaveCount(0);
-  await expect(menu.getByRole('menuitem', { name: 'Pause refreshing' })).toHaveCount(0);
-});
-
-test('the pause switch in the feed dialog writes back to the backend', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  const row = page.getByRole('complementary').getByRole('button', { name: /^Source One/ });
-
-  await row.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Group & tags' }).click();
-
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('switch', { name: 'Pause refreshing' }).click();
-  await dialog.getByRole('button', { name: 'Save' }).click();
-
-  const calls = await callsOf(page);
-  const last = calls.findLast((call) => call.cmd === 'feeds_set_paused');
-  expect(last?.args['paused']).toBe(true);
 });
 
 test('Shift+F10 opens the feed row context menu', async ({ page }) => {

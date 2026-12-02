@@ -1,7 +1,5 @@
 import IconAdd from '~icons/mingcute/add-line';
 import IconDotCircle from '~icons/mingcute/dot-circle-line';
-import IconEdit from '~icons/mingcute/edit-2-line';
-import IconFolder from '~icons/mingcute/folder-line';
 import IconInbox from '~icons/mingcute/inbox-line';
 import IconRefresh from '~icons/mingcute/refresh-1-line';
 import IconSettings from '~icons/mingcute/settings-3-line';
@@ -9,6 +7,7 @@ import IconStar from '~icons/mingcute/star-line';
 import type { ReactElement } from 'react';
 
 import { SidebarFeeds } from './SidebarFeeds';
+import { SidebarTags } from './SidebarTags';
 import { Button } from '@/shared/ui/button';
 import { useIsDrawer } from '@/shared/hooks/useIsDrawer';
 import { Separator } from '@/shared/ui/separator';
@@ -44,7 +43,6 @@ interface SidebarProps {
   onRefreshAll: () => void;
   onEditFeed: (feed: FeedSummary) => void;
   onRemove: (feed: FeedSummary) => void;
-  onCreateGroup: () => void;
   onRenameGroup: (group: CategorySummary) => void;
   onDeleteGroup: (group: CategorySummary) => void;
   onRenameTag: (tag: TagSummary) => void;
@@ -67,7 +65,6 @@ export function Sidebar({
   onRefreshAll,
   onEditFeed,
   onRemove,
-  onCreateGroup,
   onRenameGroup,
   onDeleteGroup,
   onRenameTag,
@@ -78,6 +75,13 @@ export function Sidebar({
   const isDrawer = useIsDrawer();
   const isViewActive = (view: ViewId): boolean =>
     selection.kind === 'view' && selection.view === view;
+  const selectedTagIds = selection.kind === 'tags' ? selection.tagIds : [];
+  const toggleTag = (tagId: string): void => {
+    const next = tags
+      .filter((tag) => selectedTagIds.includes(tag.id) !== (tag.id === tagId))
+      .map((tag) => tag.id);
+    onSelect(next.length > 0 ? { kind: 'tags', tagIds: next } : { kind: 'view', view: 'all' });
+  };
 
   return (
     <aside className="flex size-full min-h-0 flex-col bg-background">
@@ -158,49 +162,15 @@ export function Sidebar({
       </nav>
 
       {tags.length > 0 ? (
-        <>
-          <Separator className="mx-2 my-3 w-auto" />
-          <div className="flex flex-col gap-1.5 px-2">
-            <h2 className="px-2 text-[11px] font-medium text-muted-foreground">
-              {t('sidebar.tags')}
-            </h2>
-            <div className="flex flex-wrap gap-1 px-1">
-              {tags.map((tag) => {
-                const active = selection.kind === 'tag' && selection.tagId === tag.id;
-                return (
-                  <div
-                    key={tag.id}
-                    className={cn(
-                      'group/tag flex h-6 max-w-full items-center rounded-full border border-border transition-colors',
-                      active
-                        ? 'border-primary/40 bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      title={t('sidebar.tagTitle', { name: tag.name, count: tag.feedCount })}
-                      onClick={() => onSelect({ kind: 'tag', tagId: tag.id })}
-                      className="relative flex h-full min-w-0 items-center truncate rounded-l-full pr-1 pl-2 text-[11px] after:absolute after:inset-x-0 after:-inset-y-px after:content-['']"
-                    >
-                      {tag.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('sidebar.renameTagOf', { name: tag.name })}
-                      title={t('sidebar.renameTag')}
-                      onClick={() => onRenameTag(tag)}
-                      className="relative mr-1 grid size-4 shrink-0 place-items-center rounded-full opacity-0 transition-opacity group-hover/tag:opacity-100 after:absolute after:-inset-1 after:content-[''] focus-visible:opacity-100"
-                    >
-                      <IconEdit aria-hidden className="size-[12px]" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </>
+        <div className="flex flex-col gap-0.5 px-2">
+          <SidebarTags
+            tags={tags}
+            selectedIds={selectedTagIds}
+            onToggle={toggleTag}
+            onClear={() => onSelect({ kind: 'view', view: 'all' })}
+            onRename={onRenameTag}
+          />
+        </div>
       ) : null}
 
       <Separator className="mx-2 my-3 w-auto" />
@@ -208,19 +178,7 @@ export function Sidebar({
       <div className="flex min-h-0 flex-1 flex-col px-2">
         <div className="flex items-center justify-between px-2 pb-1">
           <h2 className="text-[11px] font-medium text-muted-foreground">{t('sidebar.feeds')}</h2>
-          <div className="flex items-center gap-1">
-            <span className="text-[11px] text-muted-foreground tabular-nums">{feeds.length}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('sidebar.newGroup')}
-              title={t('sidebar.newGroup')}
-              onClick={onCreateGroup}
-            >
-              <IconFolder aria-hidden className="size-[15px]" />
-            </Button>
-          </div>
+          <span className="text-[11px] text-muted-foreground tabular-nums">{feeds.length}</span>
         </div>
 
         {feeds.length === 0 ? (

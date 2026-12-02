@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import type { ReactElement } from 'react';
 
 import { ReaderColumn } from './ReaderColumn';
@@ -12,7 +12,12 @@ interface ReaderPaneProps {
   covered: boolean;
 }
 
-export function ReaderPane({ library, options, openMode, covered }: ReaderPaneProps): ReactElement {
+export const ReaderPane = memo(function ReaderPane({
+  library,
+  options,
+  openMode,
+  covered,
+}: ReaderPaneProps): ReactElement {
   const selectedArticle = useMemo(
     () => library.articles.find((article) => article.id === library.selectedId) ?? null,
     [library.articles, library.selectedId],
@@ -39,4 +44,4 @@ export function ReaderPane({ library, options, openMode, covered }: ReaderPanePr
       }}
     />
   );
-}
+});

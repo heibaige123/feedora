@@ -8,7 +8,7 @@ const PREFERENCES_KEY = 'feedora.preferences.v1';
 const refreshAllCalls = async (page: Parameters<typeof callsOf>[0]): Promise<number> =>
   (await callsOf(page)).filter((call) => call.cmd === 'feeds_refresh_all').length;
 
-test('auto refresh fires for all unpaused feeds when due', async ({ page }) => {
+test('auto refresh fires for all feeds when due', async ({ page }) => {
   await page.clock.install();
   await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
     PREFERENCES_KEY,

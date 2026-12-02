@@ -38,6 +38,10 @@ function centerOf(node: HTMLElement | null): Point {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
+function transformOf(zoom: number, pan: Point): string {
+  return `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+}
+
 export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactElement {
   const { t } = useI18n();
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -147,16 +151,24 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactE
       setDragging(true);
     }
     const current = view.current.zoom;
-    apply(
+    const nextPan = clampPan(
+      { x: state.pan.x + dx, y: state.pan.y + dy },
       current,
-      clampPan({ x: state.pan.x + dx, y: state.pan.y + dy }, current, boxOf(imageRef.current)),
+      boxOf(imageRef.current),
     );
+    // Written straight to the node: a pan is one state update per pointer event
+    // otherwise, and pointer events arrive faster than a render can finish.
+    view.current = { zoom: current, pan: nextPan };
+    if (imageRef.current) imageRef.current.style.transform = transformOf(current, nextPan);
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    // One commit for the whole gesture: the transform already sits on the node.
+    setZoom(view.current.zoom);
+    setPan(view.current.pan);
     setDragging(false);
   };
 
@@ -200,7 +212,7 @@ export function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): ReactE
           !dragging &&
             'motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out',
         )}
-        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+        style={{ transform: transformOf(zoom, pan) }}
       />
       {zoom > MIN_ZOOM ? (
         <button

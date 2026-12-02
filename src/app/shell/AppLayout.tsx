@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { ColumnSeparator } from './ColumnSeparator';
+import { useListWidth } from './useListWidth';
+import { useSidebarWidth } from './useSidebarWidth';
+import { useViewportWidth } from './useViewportWidth';
 import { SidebarDrawer } from '@/modules/library';
 import type { ListWidthControl } from './useListWidth';
 import type { SidebarWidthControl } from './useSidebarWidth';
@@ -12,36 +15,36 @@ import {
   LIST_WIDTH_DEFAULT,
   LIST_WIDTH_MIN,
   READER_MIN_WIDTH,
+  SIDEBAR_DRAWER_MAX_WIDTH,
   SIDEBAR_WIDTH_DEFAULT,
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
+  THREE_PANE_MIN_WIDTH,
 } from '@/shared/lib/layout';
 
 interface AppLayoutProps {
   sidebar: ReactNode;
   list: ReactNode;
   reader: ReactNode;
-  sidebarWidth: SidebarWidthControl;
-  listWidth: ListWidthControl;
-  viewportWidth: number;
-  isDrawer: boolean;
-  isThreePane: boolean;
   drawerOpen: boolean;
   onDrawerClose: () => void;
 }
 
+// The viewport subscription lives here, not in App: a window resize then re-renders
+// the shells only, because `sidebar`/`list`/`reader` keep their element identity.
 export function AppLayout({
   sidebar,
   list,
   reader,
-  sidebarWidth,
-  listWidth,
-  viewportWidth,
-  isDrawer,
-  isThreePane,
   drawerOpen,
   onDrawerClose,
 }: AppLayoutProps): ReactElement {
+  const viewportWidth = useViewportWidth();
+  const sidebarWidth = useSidebarWidth();
+  const listWidth = useListWidth(sidebarWidth.width, viewportWidth);
+  const isDrawer = viewportWidth <= SIDEBAR_DRAWER_MAX_WIDTH;
+  const isThreePane = viewportWidth >= THREE_PANE_MIN_WIDTH;
+
   if (isDrawer) {
     return (
       <div className="flex size-full min-h-0">

@@ -53,7 +53,7 @@ fn all(core: &Core) -> feedora_core::ArticleListResult {
         view: ArticleView::All,
         feed_id: None,
         category_id: None,
-        tag_id: None,
+        tag_ids: Vec::new(),
         ungrouped: false,
         limit: None,
         offset: None,
@@ -82,7 +82,7 @@ fn ingest_is_idempotent_and_counts_unread() {
             view: ArticleView::All,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -104,7 +104,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             view: ArticleView::All,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -120,7 +120,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             view: ArticleView::Unread,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -135,7 +135,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             view: ArticleView::Starred,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -149,7 +149,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
             view: ArticleView::Unread,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -189,7 +189,7 @@ fn cross_feed_duplicates_share_one_article() {
             view: ArticleView::All,
             feed_id: None,
             category_id: None,
-            tag_id: None,
+            tag_ids: Vec::new(),
             ungrouped: false,
             limit: None,
             offset: None,
@@ -215,7 +215,7 @@ fn mark_all_read_scoped_to_feed() {
     let core = setup();
     core.ingest("f1", &parse()).expect("ingest");
     assert_eq!(
-        core.mark_all_read(Some("f1"), None, None)
+        core.mark_all_read(Some("f1"), None, &[])
             .expect("mark all read"),
         2
     );

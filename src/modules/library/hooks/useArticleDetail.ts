@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import * as api from '@/shared/api/api';
@@ -87,5 +87,8 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     setDetailLoading(false);
   }, []);
 
-  return { selectedId, detail, detailLoading, setDetail, load, close };
+  return useMemo<ArticleDetailController>(
+    () => ({ selectedId, detail, detailLoading, setDetail, load, close }),
+    [selectedId, detail, detailLoading, setDetail, load, close],
+  );
 }

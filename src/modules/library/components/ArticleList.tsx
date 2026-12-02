@@ -8,8 +8,10 @@ import IconMenu from '~icons/mingcute/menu-line';
 import IconRefresh from '~icons/mingcute/refresh-2-line';
 import IconWarning from '~icons/mingcute/warning-line';
 import type { ReactElement } from 'react';
+import { memo, useMemo } from 'react';
 
 import { ArticleItem } from './ArticleListItem';
+import { createTitleFillObserver } from '../lib/titleFill';
 import { FeedIcon } from '@/modules/feeds';
 import { OverlayScroll } from '@/shared/components/OverlayScroll';
 import { useSlowFlag } from '@/shared/hooks/useSlowFlag';
@@ -48,7 +50,7 @@ interface ArticleListProps {
   onDismissError: () => void;
 }
 
-export function ArticleList({
+export function ArticleListView({
   title,
   subtitle,
   feed,
@@ -75,6 +77,7 @@ export function ArticleList({
   onDismissError,
 }: ArticleListProps): ReactElement {
   const { t } = useI18n();
+  const observeFill = useMemo(() => createTitleFillObserver(), []);
   // A scope switch resolves locally in a few milliseconds; the rows stay until the
   // new list lands, so the skeleton only shows up when the query is actually slow.
   const showSkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
@@ -177,6 +180,7 @@ export function ArticleList({
                 article={article}
                 showFeedName={showFeedName}
                 active={article.id === selectedId}
+                observeFill={observeFill}
                 onOpen={onOpen}
               />
             ))}
@@ -283,3 +287,5 @@ function EmptyState({
     </div>
   );
 }
+
+export const ArticleList = memo(ArticleListView);

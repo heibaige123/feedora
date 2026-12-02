@@ -8,7 +8,7 @@ use crate::state::AppState;
 
 #[tauri::command]
 #[specta::specta]
-pub fn articles_list(
+pub async fn articles_list(
     state: State<'_, AppState>,
     query: ArticleQuery,
 ) -> AppResult<ArticleListResult> {
@@ -27,7 +27,7 @@ pub async fn article_get(
 
 #[tauri::command]
 #[specta::specta]
-pub fn article_set_read(
+pub async fn article_set_read(
     state: State<'_, AppState>,
     article_id: String,
     read: bool,
@@ -38,7 +38,7 @@ pub fn article_set_read(
 
 #[tauri::command]
 #[specta::specta]
-pub fn article_set_starred(
+pub async fn article_set_starred(
     state: State<'_, AppState>,
     article_id: String,
     starred: bool,
@@ -49,11 +49,11 @@ pub fn article_set_starred(
 
 #[tauri::command]
 #[specta::specta]
-pub fn articles_mark_all_read(
+pub async fn articles_mark_all_read(
     state: State<'_, AppState>,
     feed_id: Option<String>,
     category_id: Option<String>,
-    tag_id: Option<String>,
+    tag_ids: Vec<String>,
 ) -> AppResult<i32> {
     if let Some(feed_id) = feed_id.as_deref() {
         ensure_id(feed_id, "feed id")?;
@@ -61,14 +61,12 @@ pub fn articles_mark_all_read(
     if let Some(category_id) = category_id.as_deref() {
         ensure_id(category_id, "group id")?;
     }
-    if let Some(tag_id) = tag_id.as_deref() {
+    for tag_id in &tag_ids {
         ensure_id(tag_id, "tag id")?;
     }
-    let changed = state.core.mark_all_read(
-        feed_id.as_deref(),
-        category_id.as_deref(),
-        tag_id.as_deref(),
-    )?;
+    let changed = state
+        .core
+        .mark_all_read(feed_id.as_deref(), category_id.as_deref(), &tag_ids)?;
     Ok(i32::try_from(changed).unwrap_or(i32::MAX))
 }
 

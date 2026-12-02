@@ -47,8 +47,11 @@ test('editing a feed: a typed tag is saved by clicking Save without Enter', asyn
   await input.fill('Frontend');
 
   await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const sidebar = page.getByRole('complementary');
+  await sidebar.getByRole('button', { name: 'Tags' }).click();
   await expect(
-    page.getByRole('complementary').getByRole('button', { name: 'Frontend', exact: true }),
+    page.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: /^Frontend/ }),
   ).toBeVisible();
 });
 

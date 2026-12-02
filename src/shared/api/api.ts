@@ -38,10 +38,6 @@ export async function removeFeed(feedId: string): Promise<void> {
   await commands.feedsRemove(feedId);
 }
 
-export async function setFeedPaused(feedId: string, paused: boolean): Promise<void> {
-  await commands.feedsSetPaused(feedId, paused);
-}
-
 export function feedIcon(feedId: string): Promise<string | null> {
   return commands.feedsIcon(feedId);
 }
@@ -93,8 +89,11 @@ export interface FeedPlacement {
 
 export async function placeFeed(feedId: string, placement?: FeedPlacement): Promise<void> {
   if (!placement) return;
-  if (placement.groupId) await setFeedGroup(feedId, placement.groupId);
-  if (placement.tags.length > 0) await setFeedTags(feedId, placement.tags);
+  // Independent writes: awaiting them in sequence doubled the round trips.
+  const writes: Promise<unknown>[] = [];
+  if (placement.groupId) writes.push(setFeedGroup(feedId, placement.groupId));
+  if (placement.tags.length > 0) writes.push(setFeedTags(feedId, placement.tags));
+  await Promise.all(writes);
 }
 
 export async function removeTag(tagId: string): Promise<void> {
@@ -127,7 +126,7 @@ export async function setArticleStarred(articleId: string, starred: boolean): Pr
 export function markAllRead(
   feedId: string | null,
   categoryId: string | null,
-  tagId: string | null,
+  tagIds: string[] = [],
 ): Promise<number> {
-  return commands.articlesMarkAllRead(feedId, categoryId, tagId);
+  return commands.articlesMarkAllRead(feedId, categoryId, tagIds);
 }

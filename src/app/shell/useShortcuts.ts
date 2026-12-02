@@ -28,7 +28,12 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function useShortcuts(handlers: ShortcutHandlers): void {
   const latest = useRef(handlers);
-  latest.current = handlers;
+
+  // Written after the commit, not during render: the listeners read a ref, so a
+  // concurrent render that never commits can never publish half-built handlers.
+  useEffect(() => {
+    latest.current = handlers;
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {

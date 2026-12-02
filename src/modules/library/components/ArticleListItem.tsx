@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import type { TitleFillObserver } from '../lib/titleFill';
 import { formatRelative } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
 import { useI18n } from '@/shared/i18n';
@@ -10,13 +11,15 @@ interface ArticleItemProps {
   article: ArticleRow;
   showFeedName: boolean;
   active: boolean;
+  observeFill: TitleFillObserver;
   onOpen: (id: string) => void;
 }
 
-export function ArticleItem({
+function ArticleItemView({
   article,
   showFeedName,
   active,
+  observeFill,
   onOpen,
 }: ArticleItemProps): ReactElement {
   const { t, locale } = useI18n();
@@ -27,23 +30,11 @@ export function ArticleItem({
   useLayoutEffect(() => {
     const node = titleRef.current;
     if (!node) return undefined;
-
-    const measure = (): void => {
-      const style = getComputedStyle(node);
-      const lineHeight = Number.parseFloat(style.lineHeight);
-      const fontSize = Number.parseFloat(style.fontSize);
-      const unit = lineHeight > 0 ? lineHeight : fontSize * 1.25;
-      setTitleFillsThreeLines(Math.round(node.clientHeight / unit) >= 3);
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [article.title]);
+    return observeFill(node, setTitleFillsThreeLines);
+  }, [article.title, observeFill]);
 
   return (
-    <li className="border-b border-border/70 last:border-b-0">
+    <li className="article-item border-b border-border/70 last:border-b-0">
       <button
         type="button"
         onClick={() => onOpen(article.id)}
@@ -94,3 +85,5 @@ export function ArticleItem({
     </li>
   );
 }
+
+export const ArticleItem = memo(ArticleItemView);

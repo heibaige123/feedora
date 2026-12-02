@@ -10,16 +10,15 @@ const MAX_TAGS_PER_FEED: usize = 12;
 
 impl Core {
     pub fn list_categories(&self) -> AppResult<Vec<CategorySummary>> {
-        let (categories, feeds, counts) = self.db.with_conn(|conn| {
+        let (categories, feeds, unread) = self.db.with_conn(|conn| {
             Ok((
                 repo::categories::list(conn)?,
                 repo::feeds::list(conn)?,
-                repo::articles::counts(conn)?,
+                repo::articles::per_feed_unread(conn)?,
             ))
         })?;
 
-        let per_feed: std::collections::HashMap<&str, i32> = counts
-            .per_feed
+        let per_feed: std::collections::HashMap<&str, i32> = unread
             .iter()
             .map(|count| (count.feed_id.as_str(), count.unread))
             .collect();
@@ -110,16 +109,15 @@ impl Core {
     }
 
     pub fn list_tags(&self) -> AppResult<Vec<TagSummary>> {
-        let (tags, links, counts) = self.db.with_conn(|conn| {
+        let (tags, links, unread) = self.db.with_conn(|conn| {
             Ok((
                 repo::tags::list(conn)?,
                 repo::tags::links(conn)?,
-                repo::articles::counts(conn)?,
+                repo::articles::per_feed_unread(conn)?,
             ))
         })?;
 
-        let per_feed: std::collections::HashMap<&str, i32> = counts
-            .per_feed
+        let per_feed: std::collections::HashMap<&str, i32> = unread
             .iter()
             .map(|count| (count.feed_id.as_str(), count.unread))
             .collect();

@@ -6,7 +6,6 @@ export const enUi: Record<MessageKey, string> = {
   'common.close': 'Close',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
-  'common.done': 'Done',
   'common.delete': 'Delete',
   'common.loading': 'Loading…',
 
@@ -20,7 +19,6 @@ export const enUi: Record<MessageKey, string> = {
   'sidebar.view.starred': 'Starred',
   'sidebar.tags': 'Tags',
   'sidebar.feeds': 'Feeds',
-  'sidebar.newGroup': 'New group',
   'sidebar.settings': 'Settings',
   'sidebar.closeDrawer': 'Close sidebar',
   'sidebar.resizeWidth': 'Resize sidebar (double-click to reset)',
@@ -30,6 +28,8 @@ export const enUi: Record<MessageKey, string> = {
   'sidebar.renameTagOf': 'Rename tag {name}',
   'sidebar.tagTitle': '{name} · {count} feeds',
   'sidebar.tagTitle_one': '{name} · {count} feed',
+  'sidebar.tagsSelected': '{count} tags selected',
+  'sidebar.tagsClear': 'Clear tag filter',
   'sidebar.feedMenu.group': 'Group & tags',
   'sidebar.feedMenu.remove': 'Remove feed',
   'sidebar.group.expandShort': 'Expand',
@@ -37,7 +37,6 @@ export const enUi: Record<MessageKey, string> = {
   'sidebar.group.rename': 'Rename',
   'sidebar.group.remove': 'Delete group',
   'sidebar.ungrouped': 'Uncategorized',
-  'sidebar.paused': 'Refresh paused',
 
   'articles.sectionLabel': 'Article list',
   'articles.resizeWidth': 'Resize article list (double-click to reset)',
@@ -68,6 +67,8 @@ export const enUi: Record<MessageKey, string> = {
   'articles.subtitle.synced': 'updated {when}',
   'articles.subtitle.feeds': '{count} feeds',
   'articles.subtitle.feeds_one': '{count} feed',
+  'articles.subtitle.tags': '{count} tags',
+  'articles.subtitle.tags_one': '{count} tag',
 
   'reader.sectionLabel': 'Reader',
   'reader.imagePreview': 'Image preview',
@@ -112,13 +113,13 @@ export const enUi: Record<MessageKey, string> = {
   'shortcuts.close': 'Close the reader or a dialog',
   'settings.title': 'Settings',
   'settings.subtitle': 'Appearance and data stay on this device.',
-  'settings.footer': 'Settings only apply to this device and are never synced.',
   'settings.navLabel': 'Settings sections',
   'settings.nav.appearance': 'Appearance',
   'settings.nav.reading': 'Reading',
   'settings.nav.refresh': 'Refresh',
   'settings.nav.data': 'Data',
   'settings.nav.about': 'About',
+  'settings.nav.licenses': 'Licenses',
 
   'settings.appearance.title': 'Appearance',
   'settings.theme': 'Theme',
@@ -152,7 +153,7 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.refresh.title': 'Refresh',
   'settings.refresh.auto': 'Auto refresh',
-  'settings.refresh.auto.hint': 'Refreshes all non-paused feeds while the app is open',
+  'settings.refresh.auto.hint': 'Refreshes all feeds while the app is open',
   'settings.refresh.unitLabel': 'Auto refresh frequency',
   'settings.refresh.off': 'Off',
   'settings.refresh.unit.hour': 'Hours',
@@ -197,6 +198,14 @@ export const enUi: Record<MessageKey, string> = {
   'settings.about.privacy.hint': 'No account, no cloud sync — deleting the app deletes the data',
   'settings.about.localOnly': 'This device only',
 
+  'settings.licenses.hint':
+    'These direct dependencies ship with the app and keep their own licenses; their transitive dependencies follow theirs as well.',
+  'settings.licenses.group.app': 'Application',
+  'settings.licenses.group.shell': 'Desktop shell',
+  'settings.licenses.group.interface': 'Interface',
+  'settings.licenses.group.fetch': 'Fetching and parsing',
+  'settings.licenses.group.data': 'Data and runtime',
+
   'settings.transfer.exported': 'OPML exported: {path}',
   'settings.transfer.backedUp': 'Database backed up: {path}',
   'settings.transfer.imported':
@@ -234,8 +243,6 @@ export const enUi: Record<MessageKey, string> = {
   'addFeed.hintNetwork': 'Check your network and try again.',
 
   'feedEdit.description': 'A feed belongs to one group and can carry many tags.',
-  'feedEdit.paused': 'Pause refreshing',
-  'feedEdit.pausedHint': 'Manual “Refresh all” and auto refresh will skip this feed',
 
   'taxonomy.group': 'Group',
   'taxonomy.tags': 'Tags',
@@ -251,7 +258,6 @@ export const enUi: Record<MessageKey, string> = {
 
   'nameDialog.groupNameLabel': 'Group name',
   'nameDialog.tagNameLabel': 'Tag name',
-  'groupName.new': 'New group',
   'groupName.rename': 'Rename group',
   'groupName.description': 'Groups collect feeds; a feed belongs to exactly one group.',
   'groupName.placeholder': 'Group name',

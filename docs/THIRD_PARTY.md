@@ -19,3 +19,13 @@ Copyright notices:
 
 The upstream MIT texts apply to those directories. `skills-lock.json` pins the
 sources and content hashes; update skills with `npx skills update`.
+
+## Application dependencies
+
+The dependencies that ship inside the app are declared in
+`src/modules/settings/model/licenses.ts` (direct dependencies only: name,
+license, homepage) and shown in Settings → Licenses. Add or drop an entry there
+in the same commit as the dependency change; versions stay out of the notice,
+since `Cargo.lock` and `pnpm-lock.yaml` already pin them. Transitive
+dependencies keep their own licenses — `cargo deny` (`pnpm lint:supply`) is what
+keeps that tree admissible.

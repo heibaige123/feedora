@@ -51,7 +51,7 @@ Run `pnpm check` before committing. **Never claim a check passed unless you ran 
 ## 4. Architecture red lines (non-negotiable)
 
 1. **SQL exists only in `crates/db`** — never frontend, `src-tauri` commands, `crates/core`, or agents.
-2. Dependency direction: `shared ← {db, feed, article} ← core ← {agent, src-tauri}`; reverse edges rejected.
+2. Dependency direction: `shared ← {db, feed, article} ← core ← {agent, api, src-tauri}`; reverse edges rejected.
 3. **Business decisions never live in the repository layer**: dedupe, backoff, filtering, read policy and
    body fallback chains belong in `crates/core`.
 4. The frontend never touches SQLite or fetches feeds: Tauri command → `crates/core`, always.
@@ -67,7 +67,9 @@ Run `pnpm check` before committing. **Never claim a check passed unless you ran 
    (zoom, copy, link tips, key forwarding, progress — measured in WKWebView 2026-12-02, invisible in
    Chromium). Article code still never runs: the body document pins `script-src 'none'`, and `allow-scripts`
    outside `ReaderBody.tsx` is a violation.
-10. **Agents must not touch SQLite**: MCP/CLI go through `crates/core` services; arbitrary SQL is forbidden.
+10. **Agents must not touch SQLite**: MCP/CLI go through `crates/core` services; arbitrary SQL is forbidden. The
+    agent transport today is the loopback HTTP API in `crates/api` (token-guarded, lazily opened), documented
+    for agents in `skills/feedora-assistant/`.
 11. IPC arguments are validated on the Rust side (`#[serde(deny_unknown_fields)]` + domain validators);
     frontend zod is UX-level pre-validation only.
 
@@ -165,8 +167,9 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
 - Rust `#[cfg(test)] mod tests` stays in the original module.
 - Rust coverage: DB tests on real SQLite (`Connection::open_in_memory()`); migrations cover empty-DB run,
   stepwise upgrade, idempotency and tampered checksum. Feed fixtures: broken XML, Atom, JSON Feed, missing
-  dates, oversized bodies. Sanitizer attack vectors and extraction fixtures. Agent: schema, permissions,
-  Plan validation, `baseRevision` conflicts, undo replay.
+  dates, oversized bodies. Sanitizer attack vectors and extraction fixtures. Agent API
+  (`crates/api/tests/`): auth/loopback/browser guards, strict bodies and ids, the wake-then-idle
+  listener lifecycle (`tower::oneshot` drives the router, no socket).
 - Frontend: pure functions and hooks in vitest, cross-component flows in playwright.
 - **a11y** (`tests/e2e/shell/a11y.spec.ts`): axe WCAG 2 A/AA over the default three-pane, the settings
   dialog and dark mode. `iframe` is always excluded (site HTML); every case asserts `checkedNodes > 50`,
@@ -183,7 +186,8 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
 ## 9. Documentation
 
 `docs/ARCHITECTURE.md` (layout, layers, import rules), `docs/DESIGN.md` (visual system),
-`docs/PRODUCT.md` (product facts), `docs/THIRD_PARTY.md` (vendored agent skills). Update the matching file
+`docs/PRODUCT.md` (product facts), `docs/TRAPS.md` (the full known-traps table), `docs/THIRD_PARTY.md`
+(vendored agent skills). Update the matching file
 in the same commit: folder/layer/import rule → ARCHITECTURE; visual → DESIGN; behaviour/interaction/copy →
 PRODUCT. Markdown is never formatted (`.oxfmtrc.json` ignores `**/*.md`) because `oxfmt` realigns tables.
 
@@ -201,78 +205,34 @@ PRODUCT. Markdown is never formatted (`.oxfmtrc.json` ignores `**/*.md`) because
 
 ## 11. Known traps
 
-Compressed to one line each; the linked file or test carries the detail.
+The ten below are the ones that bite most often. The rest — 60+ rows of Tauri, WKWebView,
+SQLite and Tailwind facts — live in `docs/TRAPS.md`; read it before touching the reader,
+the window chrome, or the fake backend.
 
 | Trap | Fact |
 | --- | --- |
-| Reading `counts` from a paginated article list | `articles_list` returns `counts: null` when `offset > 0` (`crates/core/src/lib.rs`): only the first page pays for the four whole-library scans |
-| Expecting Tauri to give mobile background refresh | It does not: iOS decides, Android's floor is 15 minutes. Do foreground catch-up and show the last refresh time |
+| Reading `counts` from a paginated article list | `articles_list` returns `counts: null` when `offset > 0` (`crates/core/src/lib.rs`): only the first page pays for the three scalar scans (`counts` no longer carries `perFeed`) |
 | `fetch()` in the WebView for feeds | CORS kills it. Fetching is always `reqwest` in Rust |
-| `http://localhost:1420` in dev with CSP on | CSP must allow the dev server and the HMR socket; production narrows to `'self'` |
-| System SQLite for `rusqlite` on Windows | Needs `bundled`, otherwise the version differs per platform |
 | `#[tauri::command]` alone | It must also join `invoke_handler![]` in `src-tauri/src/lib.rs`. Missing it compiles and fails at runtime as `Command xxx not found` (hit 2026-12-01 with all 13) |
-| Command name/argument casing | Rust `snake_case` → JS `camelCase` is automatic; hand-written bindings break. Use tauri-specta |
+| A renamed IPC field passing the whole suite | The fake backend must reject unknown args (`only()` in `tests/e2e/support/fake-backend.ts`): otherwise `tagId` vs `tagIds` typechecks nowhere, e2e stays green and the app dies with `unknown field tagId` (hit 2026-12-02) |
 | Changing Rust output types without regenerating bindings | Debug builds rewrite `bindings.ts`; `cargo test -p feedora-app --test bindings` fails on drift. Manual: `UPDATE_BINDINGS=1 cargo test -p feedora-app --test bindings` |
-| Upgrading `tauri` to 2.13 | Now unblocked, but `@tauri-apps/api` / `@tauri-apps/cli` must move with it — `tauri build` refuses on a minor mismatch |
-| Assuming `pnpm typecheck` covers every TS file | `tsconfig.json` includes only `src` + `tests`; `vite.config.ts` / `playwright.config.ts` are `tsconfig.node.json` (`types: ["node"]`). New scripts must be added to `include`. The editor's inferred project ignores `include`, so `.d.ts` augmentations (`window.__TAURI_INTERNALS__`) need a `/// <reference>` at the use site |
-| Skeleton bars stretched to fill the panel | A line keeps its own box (12px bar, 12px gap, 24px between paragraphs); `flex-1` made every line ~30px. Title bars stay `h-8`; `tests/e2e/reader/reader.spec.ts` asserts ≥12 bars ≤16px |
-| `i64` across IPC | specta refuses (`number` cannot hold it) and export fails. Counts are `i32`; DB columns stay INTEGER |
-| Assuming one `cargo build` is enough | First Tauri compile is 300+ crates, 3–8 minutes; CI caches `~/.cargo` and `target` |
-| Adding a `.oxlintrc.json` `plugins` name | The field **replaces** the default set: re-list `typescript`/`unicorn`/`oxc`. `react` is on only for `react/no-danger`; `react-in-jsx-scope` (obsolete under React 19) and the six hook rules are explicitly off — removing those entries resurfaces ~500 findings |
-| Mobile WebView fragmentation | Android WebView follows user updates, iOS follows the OS: baseline CSS only, test `100dvh` |
-| External links inside `iframe sandbox` | No `allow-top-navigation`, and CSP `frame-src` excludes http(s) → the click dies. Fix with `on_navigation` on the main window → opener (`src-tauri/src/platform/window.rs`), never `postMessage` (§4.9) |
-| Relative paths in blob documents | The base is `blob:…`. Inject `<base href="original URL">` (`src/modules/reader/lib/readerDocument.ts`) |
-| Assuming `feeds.icon_url` has a value | 100% NULL locally. Fallback chain: `feeds_icon` → `/favicon.ico` → homepage `<link rel=icon>`; bytes cached under `icons/` and returned as `data:`. Parse the first 512KB (`fetch_prefix` — homepages can be MBs) and match `icon` as a substring, or `apple-touch-icon` is missed |
-| Row buttons wobbling 1px when pressed | shadcn's `active:translate-y-px` + `transition-all`. Override in `styles.css` **outside `@layer`** (`.sidebar-row`, `.settings-nav-row`); `transition-none` / `active:translate-y-0` in `className` lose to variant order. Pinned by `tests/e2e/library/sidebar.spec.ts` and `tests/e2e/settings/settings.spec.ts` |
-| setState or persisting on every drag frame | With `react-resizable-panels`, never setState in `Group`'s `onLayoutChange` — from frame 2 the hit regions break. Commit in `onLayoutChanged`, only for the seam in `engaged`. Anti-selection is `body { user-select: none }` |
-| Adding copyable text to the shell | The shell is not selectable: add `select-text`/`select-all`. The body is a separate document and selectable without scripts — `allow-scripts` exists for parent listeners only and must never be added "so selection works" (§4.9). `tests/e2e/reader/selection.spec.ts` pins both |
-| Assuming a Panel's width is exact px | Stored px vs library percent (3 decimals) vs Chrome 1/64px: a 1200 window measures 255.98. E2E rounds. After the window grows, `panel.resize(px)` must run after `requestAnimationFrame`, or the old `maxSize` clamps it |
-| Assuming a dialog covers the web preview | The preview is a child webview (native view) above the DOM: every overlay calls `preview_set_visible(false)` (`covered` in `src/modules/reader/components/Reader.tsx`) |
-| Computing child-webview coordinates from the DOM viewport | On macOS the origin is the window frame while the DOM viewport excludes the title bar (32pt): add `frame_height - innerHeight`. `titlebar_inset` handles it; hidden title bar → 0 |
-| Dragging after hiding the macOS title bar | No system title bar to drag: bars need `data-tauri-drag-region="deep"` and capabilities need `core:window:allow-start-dragging` (**not in `core:default`**). Traffic lights `TRAFFIC_LIGHT` in `platform/window.rs`; reserved inset `.titlebar-inset` (88px) in `styles.css` — change both together |
-| Assuming the window only drags when a top bar exists | Drag regions attach to DOM elements: every pane needs an `h-11` + `data-tauri-drag-region="deep"` bar in every state, including the empty reader |
-| `set_position` + `set_size` in two calls | Both read back `bounds()` (logical) then set physical (fixed in wry 0.57.4): on scaled displays everything shrinks with dead space bottom-right. Use one `set_bounds` |
-| Mixing pnpm and Rust directories | `cargo` knows nothing about pnpm: separate workspaces, `target/` gitignored |
-| Whole backup/export `Vec<u8>` in memory | OOM on large DBs: stream to a temp file, replace atomically |
-| Assuming unplugin-icons installs itself | `autoInstall` is off: `~icons/tabler/x` needs its exact-pinned `@iconify-json/tabler` (fails at `vite build`, not `tsc`), and the `jsx` compiler needs `@svgr/core` + `@svgr/plugin-jsx` (8.1.0) or every icon import throws `Cannot find package '@svgr/core'` |
-| Sizing or thickening MingCute like lucide | `size={14}` is lucide's API — unplugin-icons emits `<svg>`, `tsc` rejects it, and shadcn Button stretches unsized icons to 16px: use `className="size-[16px]"`. `-line` glyphs are filled outlines, so `stroke-2` does nothing and `-fill` is too heavy: weight is size plus one 0.6-unit hairline on `[data-icon='mingcute']`, tagged by `iconCustomizer` in `vite.config.ts` |
-| Drawing a border on both adjacent panes | 1px + 1px = 2px, visibly darker on paper. One owner per edge (sidebar `border-r`, list none, reader `border-l`), row dividers `--border/60`. `tests/e2e/shell/dividers.spec.ts` |
 | Writing narrow-screen branches as `max-[767px]:` | Tailwind 4 compiles it to `(width < 767px)`, so at 767 nothing applies. Use `max-md:` / `md:`. The three-pane states are JS (`useViewportWidth` + `lib/layout`'s `SIDEBAR_DRAWER_MAX_WIDTH` / `THREE_PANE_MIN_WIDTH`) and must change together with `ReaderColumn`'s `min-[1080px]:` |
-| Misspelled icon names still compiling | `~icons/*` declarations are wildcards: only `vite build` catches typos. Build before shipping icon changes |
 | All shortcuts dead inside the body iframe | keydown does not cross documents. Forward only j/k/?/Esc from a listener the parent attaches to the body document (`src/modules/reader/lib/readerKeys.ts`); that listener only runs because the body sandbox has `allow-scripts` (§4.9). `tests/e2e/shell/keyboard.spec.ts` |
-| Rebuilding the reader document on state that is not in it | Memoize on the fields that reach it (content/title/meta/url, theme and code options as primitives). `isRead`/`isStarred` patches or a recreated `options` object rebuild the blob and flash the body |
-| Showing a body skeleton for every iframe load | The blob paints in a frame or two: `ReaderBody` waits 120ms and drops the skeleton two rAFs after `onLoad`. The iframe needs `bg-background` or it flashes white |
-| Rendering a placeholder for a load that resolves locally | `articles_list` is SQLite, usually one frame: keep the previous rows, gate the skeleton behind `useSlowFlag(loading, 150)`, and give `ReaderEmpty` no loading copy |
-| Binding the outline/progress once per `src` | `ready` is `readySrc === src`, so a remounted `ReaderBody` reloads the same blob into a new window without flipping it: listeners stay on the dead window (frozen ring, 100% at top). `ReaderBody` bumps `loadId` per `load`; `useReaderOutline` resets to 0 while `about:blank` |
-| Reading article scroll from the host window | The host never scrolls (`body { overflow: hidden }`): read the body document through `lib/outline.ts`'s `scrollBoxOf`, which resolves the box that actually overflows |
-| Driving the reading progress from `scroll` events inside the body iframe | A sandbox **without** `allow-scripts` disables scripting in that document: no scroll, click or keydown listener the parent attached fires (measured in a WKWebView harness: a sandboxed blob iframe scrolled to 1200 and `scrollingElement.scrollTop` reads 1200 from the parent, while window / document-capture / click listeners all logged 0; the same frame with `allow-scripts`, or without `sandbox`, fires normally). The rail therefore sat at 0% with the first section marked while the article was scrolled (hit 2026-12-02; Chromium e2e never catches it because events fire there). Fixes applied: the body sandbox carries `allow-scripts` with `script-src 'none'` (§4.9), and `useReaderOutline` still samples the position once per frame with `requestAnimationFrame` — four property reads, no renders when nothing moved — so a missing event can never freeze the rail again |
-| Floating a rail over the article iframe | ① rows ≥24px (`target-size` under `wcag22aa`). ② wheel over the rail must be forwarded to `contentWindow.scrollBy`. Rail `pointer-events-none` with per-row `pointer-events-auto` (`ReaderOutline.tsx`, `tests/e2e/reader/outline.spec.ts`) |
-| Capturing the pointer on `pointerdown` inside an overlay | Capture retargets the follow-up `click` to the overlay itself, so a button press reads as a backdrop click and closes the dialog — capture only once a drag passes its threshold (`ImageLightbox.tsx`). A `wheel` zoom needs a native listener too: React's root wheel handler is passive and `preventDefault` there is ignored |
-| Measuring contrast with a regex | Tailwind 4 emits `oklab()`/`oklch()` and `/60` adds alpha: 4.72:1 measured as 3.42:1. Follow `tests/e2e/shell/contrast.spec.ts` or do not measure |
-| Reusing white-background concentrations on paper | Same value, different look: `accent/60` is 4.5 ΔL* on white but 2.5 on paper. Hover `/70`, skeletons `border/70`, empty discs add a 1px `border-border`. Compute ΔL* first |
-| Injecting e2e preferences in the persist shape | `feedora.preferences.v1` is a **flat** object, not `{ state: { … } }`; the wrong shape silently resets every field (that is why the dark contrast case ran light). Check `src/shared/stores/preferences/parse.ts` |
-| "Mark all read" keyed only on feedId | `NULL` in SQL means the whole library: one click in a 2-article tag view wiped it. `MarkAllScope` takes three mutually exclusive scopes and treats an empty selection as the whole library. UI entry removed 2026-12-01; restore the fake-backend command with it |
-| Primary button hover lightening to 3.38:1 | shadcn's `hover:bg-primary/80` lightens under white text. `styles.css` overrides outside `@layer` to darken 8% (5.52 light / 6.35 dark); re-measure if `--primary` changes |
-| Leaving "new group/tag" drafts inside the popover | Pointer-down closes the popover and the dialog then reads stale state, so the tag vanishes. The dialog owns the drafts (`modules/taxonomy/hooks/useTaxonomyDraft.ts`) and resolves them at save (`resolveTags` / `resolveGroup`); the popover input intercepts Enter only |
-| Inline code sharing the code-block font size | `.body code { font-size: 13px }` shrank inline code. Split: inline `.9em` + 4px surface; `.body pre code` restores `font-size: inherit` and clears the surface, or blocks shrink to 11.7px |
-| Dropdowns in dialogs opening downward | Add-feed's group/tag pickers sit above the footer and one extra candidate covers "Add": the click hits a tag row and the submit never fires. Those two pass `side="top"` |
-| Making a dialog full-screen on mobile | `DialogContent` ships `sm:max-w-sm` (384px): `max-md:max-w-none` loses between 640–767px because same-specificity variant order decides, so `SettingsDialog` also passes `sm:max-w-none`. Full-screen = `max-md:inset-0 max-md:h-dvh max-md:translate-0 max-md:rounded-none max-md:ring-0` |
-| Using brew's LLVM for rustc coverage | Its `llvm-profdata` is a major version ahead of rustc and refuses the profile. `scripts/coverage.ts` uses the same-named rustup toolchain's `llvm-tools-preview` |
-| Letting axe scan the body iframe | The body is site HTML that only passed ammonia: always `.exclude('iframe')`, and keep the `checkedNodes > 50` floor or an empty page passes |
 | `os-theme-none` for OverlayScrollbars | Its CSS is `display: none !important` — the thumb vanishes. Use `os-theme-dark` and map `--os-*` to `--scrollbar-*` in an unlayered `.overlay-scroll .os-scrollbar` rule (layered loses to the library's `--os-size: 0`) |
-| Content styles on the OverlayScrollbars host | The library inserts a viewport wrapper, so `flex gap-5` on the host spaces the scrollbars: the host carries size only (`relative`), `contentClassName` lands on the inner wrapper |
 | Assuming SSRF is covered by pre-request validation | The real address appears at DNS time: `Acl` must attach to `dns_resolver` and to every redirect hop (keep `final_url`), and `.no_proxy()` must stay — a proxy resolving names itself disables the ACL |
-| Assuming Clippy can enforce file length | It cannot (`too_many_lines` is function-level): `scripts/check-rust-file-size.ts` (400 lines) runs in `pnpm lint`. `[workspace.lints]` does nothing without `[lints] workspace = true`, and `crates/*/tests/*.rs` are separate crates needing the file-level `#![allow(...)]` |
-| `cargo deny` inside `pnpm check` | It downloads the advisory DB: keep it as `pnpm lint:supply` in its own CI job |
 | Editing an applied migration, even a comment | Checksums are verified at startup and startup fails. Migrations are immutable: new migration for schema changes; repair checksums only when the schema is known unchanged |
+
+Full table: `docs/TRAPS.md`.
 
 ## 12. Current TODO
 
 Phase 1 done: root config; `crates/shared` + `crates/db` (migrator, `001_init`, repositories); `src/` +
 `src-tauri/` skeleton (three-pane shell, CSP, capabilities, shadcn `-b base`); the vertical slice
 discover → add → fetch → parse → sanitize → dedupe → store → list / reader / read-starred → web body
-fallback; tauri-specta `bindings.ts` with a drift test.
+fallback; tauri-specta `bindings.ts` with a drift test; agent access through the lazily-opened
+loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
 
-Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) CI (`pnpm check`,
-`pnpm lint:supply`, `pnpm test:coverage` thresholds, `pnpm test:e2e` with axe, both platform build smokes);
-(3) Phase 2: concurrent fetching (3/2), `app://progress` events, scheduled refresh, OPML import/export.
+Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) the CI workflow
+exists but is disabled (`.github/workflows/ci.yml.disabled`) and still lacks a Windows bundle smoke;
+(3) Phase 2: `app://progress` events, scheduled refresh, OPML import/export from the UI, and a settings
+toggle for the agent API (it is always armed today).

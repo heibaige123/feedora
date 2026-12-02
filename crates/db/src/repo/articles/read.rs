@@ -2,7 +2,7 @@ use feedora_shared::AppResult;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{ArticleDetail, ArticleRow, Counts, FeedCount, ListFilter};
-use crate::repo::db_error;
+use crate::repo::{db_error, json_ids};
 
 const SELECT: &str = "SELECT a.id, a.url, a.title, a.author, a.summary, a.image_url, a.site_name,
         a.published_at, a.first_seen_at,
@@ -15,6 +15,7 @@ const SELECT: &str = "SELECT a.id, a.url, a.title, a.author, a.summary, a.image_
     LEFT JOIN reading_states rs ON rs.article_id = a.id";
 
 pub fn list(conn: &Connection, filter: &ListFilter) -> AppResult<Vec<ArticleRow>> {
+    let tag_ids = json_ids(&filter.tag_ids)?;
     let sql = format!(
         "{SELECT}
          WHERE (?1 = 0 OR rs.is_read IS NULL OR rs.is_read = 0)
@@ -27,7 +28,8 @@ pub fn list(conn: &Connection, filter: &ListFilter) -> AppResult<Vec<ArticleRow>
            AND (?7 IS NULL OR EXISTS (
                  SELECT 1 FROM feed_entries fe5
                   JOIN feed_tag_links l5 ON l5.feed_id = fe5.feed_id
-                  WHERE fe5.article_id = a.id AND l5.tag_id = ?7))
+                  WHERE fe5.article_id = a.id
+                    AND l5.tag_id IN (SELECT value FROM json_each(?7))))
            AND (?8 = 0 OR EXISTS (
                  SELECT 1 FROM feed_entries fe6 JOIN feeds f6 ON f6.id = fe6.feed_id
                   WHERE fe6.article_id = a.id AND f6.category_id IS NULL))
@@ -44,7 +46,7 @@ pub fn list(conn: &Connection, filter: &ListFilter) -> AppResult<Vec<ArticleRow>
                 filter.limit,
                 filter.offset,
                 filter.category_id,
-                filter.tag_id,
+                tag_ids,
                 i64::from(filter.ungrouped_only),
             ],
             map_row,
@@ -115,8 +117,8 @@ pub fn counts(conn: &Connection) -> AppResult<Counts> {
     let unread: i32 = conn
         .query_row(
             "SELECT count(*) FROM articles a
-             WHERE NOT EXISTS (SELECT 1 FROM reading_states rs
-                                WHERE rs.article_id = a.id AND rs.is_read = 1)",
+             LEFT JOIN reading_states rs ON rs.article_id = a.id
+             WHERE COALESCE(rs.is_read, 0) = 0",
             [],
             |row| row.get(0),
         )
@@ -129,17 +131,24 @@ pub fn counts(conn: &Connection) -> AppResult<Counts> {
         )
         .map_err(db_error)?;
 
+    Ok(Counts {
+        unread,
+        starred,
+        total,
+    })
+}
+
+pub fn per_feed_unread(conn: &Connection) -> AppResult<Vec<FeedCount>> {
     let mut statement = conn
         .prepare(
-            "SELECT fe.feed_id, count(DISTINCT a.id)
-             FROM articles a
-             JOIN feed_entries fe ON fe.article_id = a.id
-             WHERE NOT EXISTS (SELECT 1 FROM reading_states rs
-                                WHERE rs.article_id = a.id AND rs.is_read = 1)
+            "SELECT fe.feed_id, count(DISTINCT fe.article_id)
+             FROM feed_entries fe
+             LEFT JOIN reading_states rs ON rs.article_id = fe.article_id
+             WHERE COALESCE(rs.is_read, 0) = 0
              GROUP BY fe.feed_id",
         )
         .map_err(db_error)?;
-    let per_feed = statement
+    let rows = statement
         .query_map([], |row| {
             Ok(FeedCount {
                 feed_id: row.get(0)?,
@@ -149,13 +158,7 @@ pub fn counts(conn: &Connection) -> AppResult<Counts> {
         .map_err(db_error)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_error)?;
-
-    Ok(Counts {
-        unread,
-        starred,
-        total,
-        per_feed,
-    })
+    Ok(rows)
 }
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArticleRow> {

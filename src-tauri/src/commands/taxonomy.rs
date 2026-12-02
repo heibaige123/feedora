@@ -7,33 +7,37 @@ use crate::state::AppState;
 
 #[tauri::command]
 #[specta::specta]
-pub fn groups_list(state: State<'_, AppState>) -> AppResult<Vec<CategorySummary>> {
+pub async fn groups_list(state: State<'_, AppState>) -> AppResult<Vec<CategorySummary>> {
     state.core.list_categories()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn groups_create(state: State<'_, AppState>, name: String) -> AppResult<CategorySummary> {
+pub async fn groups_create(state: State<'_, AppState>, name: String) -> AppResult<CategorySummary> {
     state.core.create_category(&name)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn groups_rename(state: State<'_, AppState>, group_id: String, name: String) -> AppResult<()> {
+pub async fn groups_rename(
+    state: State<'_, AppState>,
+    group_id: String,
+    name: String,
+) -> AppResult<()> {
     ensure_id(&group_id, "group id")?;
     state.core.rename_category(&group_id, &name)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn groups_remove(state: State<'_, AppState>, group_id: String) -> AppResult<()> {
+pub async fn groups_remove(state: State<'_, AppState>, group_id: String) -> AppResult<()> {
     ensure_id(&group_id, "group id")?;
     state.core.delete_category(&group_id)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn feeds_set_group(
+pub async fn feeds_set_group(
     state: State<'_, AppState>,
     feed_id: String,
     group_id: Option<String>,
@@ -47,7 +51,7 @@ pub fn feeds_set_group(
 
 #[tauri::command]
 #[specta::specta]
-pub fn groups_reorder(state: State<'_, AppState>, group_ids: Vec<String>) -> AppResult<()> {
+pub async fn groups_reorder(state: State<'_, AppState>, group_ids: Vec<String>) -> AppResult<()> {
     for group_id in &group_ids {
         ensure_id(group_id, "group id")?;
     }
@@ -56,7 +60,7 @@ pub fn groups_reorder(state: State<'_, AppState>, group_ids: Vec<String>) -> App
 
 #[tauri::command]
 #[specta::specta]
-pub fn feeds_reorder(state: State<'_, AppState>, feed_ids: Vec<String>) -> AppResult<()> {
+pub async fn feeds_reorder(state: State<'_, AppState>, feed_ids: Vec<String>) -> AppResult<()> {
     for feed_id in &feed_ids {
         ensure_id(feed_id, "feed id")?;
     }
@@ -65,13 +69,13 @@ pub fn feeds_reorder(state: State<'_, AppState>, feed_ids: Vec<String>) -> AppRe
 
 #[tauri::command]
 #[specta::specta]
-pub fn tags_list(state: State<'_, AppState>) -> AppResult<Vec<TagSummary>> {
+pub async fn tags_list(state: State<'_, AppState>) -> AppResult<Vec<TagSummary>> {
     state.core.list_tags()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn feeds_set_tags(
+pub async fn feeds_set_tags(
     state: State<'_, AppState>,
     feed_id: String,
     tags: Vec<String>,
@@ -82,14 +86,18 @@ pub fn feeds_set_tags(
 
 #[tauri::command]
 #[specta::specta]
-pub fn tags_rename(state: State<'_, AppState>, tag_id: String, name: String) -> AppResult<()> {
+pub async fn tags_rename(
+    state: State<'_, AppState>,
+    tag_id: String,
+    name: String,
+) -> AppResult<()> {
     ensure_id(&tag_id, "tag id")?;
     state.core.rename_tag(&tag_id, &name)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn tags_remove(state: State<'_, AppState>, tag_id: String) -> AppResult<()> {
+pub async fn tags_remove(state: State<'_, AppState>, tag_id: String) -> AppResult<()> {
     ensure_id(&tag_id, "tag id")?;
     state.core.delete_tag(&tag_id)
 }

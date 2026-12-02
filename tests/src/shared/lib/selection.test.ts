@@ -9,7 +9,7 @@ describe('selectionQuery', () => {
         view,
         feedId: null,
         categoryId: null,
-        tagId: null,
+        tagIds: [],
         ungrouped: false,
         limit: null,
         offset: null,
@@ -22,7 +22,7 @@ describe('selectionQuery', () => {
       view: 'all',
       feedId: 'f1',
       categoryId: null,
-      tagId: null,
+      tagIds: [],
     });
   });
 
@@ -35,9 +35,9 @@ describe('selectionQuery', () => {
       view: 'unread',
       categoryId: 'c1',
     });
-    expect(selectionQuery({ kind: 'tag', tagId: 't1' }, true)).toMatchObject({
+    expect(selectionQuery({ kind: 'tags', tagIds: ['t1', 't2'] }, true)).toMatchObject({
       view: 'unread',
-      tagId: 't1',
+      tagIds: ['t1', 't2'],
     });
   });
 
@@ -52,9 +52,21 @@ describe('selectionQuery', () => {
       ungrouped: true,
       feedId: null,
       categoryId: null,
-      tagId: null,
+      tagIds: [],
     });
     expect(selectionQuery({ kind: 'ungrouped' }, true).view).toBe('unread');
+  });
+
+  it('compares tag selections as an ordered id set', () => {
+    expect(
+      sameSelection({ kind: 'tags', tagIds: ['t1', 't2'] }, { kind: 'tags', tagIds: ['t1', 't2'] }),
+    ).toBe(true);
+    expect(
+      sameSelection({ kind: 'tags', tagIds: ['t1'] }, { kind: 'tags', tagIds: ['t1', 't2'] }),
+    ).toBe(false);
+    expect(
+      sameSelection({ kind: 'tags', tagIds: ['t1', 't2'] }, { kind: 'tags', tagIds: ['t2', 't1'] }),
+    ).toBe(false);
   });
 
   it('compares uncategorized selections by kind', () => {
@@ -65,12 +77,12 @@ describe('selectionQuery', () => {
   it('maps a category and a tag, never combining both', () => {
     expect(selectionQuery({ kind: 'category', categoryId: 'c1' })).toMatchObject({
       categoryId: 'c1',
-      tagId: null,
+      tagIds: [],
       feedId: null,
     });
-    expect(selectionQuery({ kind: 'tag', tagId: 't1' })).toMatchObject({
+    expect(selectionQuery({ kind: 'tags', tagIds: ['t1'] })).toMatchObject({
       categoryId: null,
-      tagId: 't1',
+      tagIds: ['t1'],
       feedId: null,
     });
   });
@@ -109,27 +121,27 @@ describe('markAllScope', () => {
     expect(markAllScope({ kind: 'feed', feedId: 'f1' })).toEqual({
       feedId: 'f1',
       categoryId: null,
-      tagId: null,
+      tagIds: [],
     });
     expect(markAllScope({ kind: 'category', categoryId: 'c1' })).toEqual({
       feedId: null,
       categoryId: 'c1',
-      tagId: null,
+      tagIds: [],
     });
-    expect(markAllScope({ kind: 'tag', tagId: 't1' })).toEqual({
+    expect(markAllScope({ kind: 'tags', tagIds: ['t1', 't2'] })).toEqual({
       feedId: null,
       categoryId: null,
-      tagId: 't1',
+      tagIds: ['t1', 't2'],
     });
     expect(markAllScope({ kind: 'view', view: 'all' })).toEqual({
       feedId: null,
       categoryId: null,
-      tagId: null,
+      tagIds: [],
     });
     expect(markAllScope({ kind: 'ungrouped' })).toEqual({
       feedId: null,
       categoryId: null,
-      tagId: null,
+      tagIds: [],
     });
   });
 });

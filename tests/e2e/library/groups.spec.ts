@@ -1,17 +1,34 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
 import { openApp } from '../support/harness';
 
-test('creating a group adds a group header to the sidebar', async ({ page }) => {
+test('creating a group in the feed dialog adds a group header to the sidebar', async ({ page }) => {
   await openApp(page, baseFixtures);
   const sidebar = page.getByRole('complementary');
 
-  await sidebar.getByRole('button', { name: 'New group' }).click();
-  await page.getByRole('textbox', { name: 'Group name' }).fill('Reading list');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await sidebar.getByRole('button', { name: /^Source One/ }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Group & tags' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Source One' });
+  await dialog.getByRole('button', { name: /^Group/ }).click();
+
+  const input = page.getByRole('dialog', { name: 'Group' }).getByRole('textbox', {
+    name: 'New group name',
+  });
+  await input.fill('Reading list');
+  await input.press('Enter');
+  await dialog.getByRole('button', { name: 'Save' }).click();
 
   await expect(sidebar.getByRole('button', { name: /^Reading list/ })).toBeVisible();
+});
+
+test('the feeds header carries no new-group button', async ({ page }) => {
+  await openApp(page, baseFixtures);
+
+  const sidebar = page.getByRole('complementary');
+  await expect(sidebar.getByRole('button', { name: 'New group' })).toHaveCount(0);
+  await expect(sidebar.getByRole('heading', { name: 'Feeds' })).toBeVisible();
 });
 
 test('assigning a feed to a group raises the group unread count', async ({ page }) => {
@@ -31,27 +48,72 @@ test('assigning a feed to a group raises the group unread count', async ({ page 
   await expect(sidebar.getByRole('button', { name: /^Tech/ })).toContainText('3');
 });
 
-test('tagging a feed adds a tag chip that filters by tag', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  const sidebar = page.getByRole('complementary');
-
-  await sidebar.getByRole('button', { name: /^Source One/ }).click({ button: 'right' });
+async function tagFeed(page: Page, feed: string, tag: string): Promise<void> {
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: new RegExp(`^${feed}`) })
+    .click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Group & tags' }).click();
-
-  const dialog = page.getByRole('dialog', { name: 'Source One' });
+  const dialog = page.getByRole('dialog', { name: feed });
   await dialog.getByRole('button', { name: /^Tags/ }).click();
   const input = page.getByRole('dialog', { name: 'Tags' }).getByRole('textbox', {
     name: 'New tag name',
   });
-  await input.fill('Frontend');
+  await input.fill(tag);
   await input.press('Enter');
   await dialog.getByRole('button', { name: 'Save' }).click();
+}
 
-  const chip = sidebar.getByRole('button', { name: 'Frontend', exact: true });
-  await expect(chip).toBeVisible();
-  await chip.click();
+test('the tags row opens a picker that filters, and Clear returns to all', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  const sidebar = page.getByRole('complementary');
 
+  await tagFeed(page, 'Source One', 'Frontend');
+
+  const row = sidebar.getByRole('button', { name: 'Tags' });
+  await row.click();
+  const picker = page.getByRole('dialog', { name: 'Tags' });
+  await picker.getByRole('button', { name: /^Frontend/ }).click();
+
+  await expect(picker.getByRole('button', { name: /^Frontend/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('#Frontend');
+
+  await picker.getByRole('button', { name: 'Clear tag filter' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All articles');
+});
+
+test('several tags widen the list to their union', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  const sidebar = page.getByRole('complementary');
+
+  await tagFeed(page, 'Source Two', 'Web');
+
+  await sidebar.getByRole('button', { name: 'Tags' }).click();
+  const picker = page.getByRole('dialog', { name: 'Tags' });
+  await picker.getByRole('button', { name: /^Rust/ }).click();
+  await picker.getByRole('button', { name: /^Web/ }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('#Rust #Web');
+  await expect(page.locator('ul[aria-label="Articles"] > li')).toHaveCount(3);
+  await expect(sidebar.getByRole('button', { name: 'Tags' })).toContainText('2');
+
+  await picker.getByRole('button', { name: /^Rust/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('#Web');
+  await expect(page.locator('ul[aria-label="Articles"] > li')).toHaveCount(1);
+});
+
+test('the pencil on a tag row opens the rename dialog', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('complementary').getByRole('button', { name: 'Tags' }).click();
+
+  const picker = page.getByRole('dialog', { name: 'Tags' });
+  await picker.getByRole('button', { name: 'Rename tag Rust' }).click();
+
+  const rename = page.getByRole('dialog', { name: 'Rename tag' });
+  await expect(rename.getByRole('textbox', { name: 'Tag name' })).toHaveValue('Rust');
 });
 
 test('clicking a group header filters the group and toggles its feeds', async ({ page }) => {

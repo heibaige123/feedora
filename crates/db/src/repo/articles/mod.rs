@@ -3,7 +3,7 @@ mod write;
 
 use serde::Serialize;
 
-pub use read::{counts, exists, get, list};
+pub use read::{counts, exists, get, list, per_feed_unread};
 pub use write::{has_extracted_content, insert_or_get, prune_orphans, save_content};
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -53,7 +53,7 @@ pub struct ListFilter {
     pub starred_only: bool,
     pub feed_id: Option<String>,
     pub category_id: Option<String>,
-    pub tag_id: Option<String>,
+    pub tag_ids: Vec<String>,
     pub ungrouped_only: bool,
     pub limit: i64,
     pub offset: i64,
@@ -65,11 +65,12 @@ pub struct Counts {
     pub unread: i32,
     pub starred: i32,
     pub total: i32,
-    pub per_feed: Vec<FeedCount>,
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
+/// Library-wide unread per feed. Kept out of `Counts` on purpose: the article list
+/// needs only the three scalars, and shipping this over IPC cost a full scan the UI
+/// never read.
+#[derive(Debug, Clone)]
 pub struct FeedCount {
     pub feed_id: String,
     pub unread: i32,

@@ -15,26 +15,28 @@ import { useI18n } from '@/shared/i18n';
 import type { CategorySummary, FeedSummary, TagSummary } from '@/shared/api/bindings';
 
 export function GroupNameDialog({
-  prompt,
+  group,
   onOpenChange,
   onSubmit,
 }: {
-  prompt: { name: string; group: CategorySummary | null } | null;
+  group: CategorySummary | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (name: string, group: CategorySummary | null) => void;
+  onSubmit: (group: CategorySummary, name: string) => void;
 }): ReactElement {
   const { t } = useI18n();
 
   return (
     <NameDialog
-      open={prompt !== null}
-      initialName={prompt?.name ?? ''}
-      title={prompt?.group ? t('groupName.rename') : t('groupName.new')}
+      open={group !== null}
+      initialName={group?.name ?? ''}
+      title={t('groupName.rename')}
       description={t('groupName.description')}
       placeholder={t('groupName.placeholder')}
       inputLabel={t('nameDialog.groupNameLabel')}
       onOpenChange={onOpenChange}
-      onSubmit={(name) => onSubmit(name, prompt?.group ?? null)}
+      onSubmit={(name) => {
+        if (group) onSubmit(group, name);
+      }}
     />
   );
 }

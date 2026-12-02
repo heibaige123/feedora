@@ -14,7 +14,6 @@ export const commands = {
 	feedsRefreshAll: (options?: InvokeOptions) => __TAURI_INVOKE<RefreshResult[]>("feeds_refresh_all", undefined, options),
 	feedsRemove: (feedId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("feeds_remove", { feedId }, options),
 	feedsIcon: (feedId: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("feeds_icon", { feedId }, options),
-	feedsSetPaused: (feedId: string, paused: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("feeds_set_paused", { feedId, paused }, options),
 	groupsList: (options?: InvokeOptions) => __TAURI_INVOKE<CategorySummary[]>("groups_list", undefined, options),
 	groupsCreate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<CategorySummary>("groups_create", { name }, options),
 	groupsRename: (groupId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("groups_rename", { groupId, name }, options),
@@ -33,7 +32,7 @@ export const commands = {
 	articleGet: (articleId: string, options?: InvokeOptions) => __TAURI_INVOKE<ArticleDetail>("article_get", { articleId }, options),
 	articleSetRead: (articleId: string, read: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_read", { articleId, read }, options),
 	articleSetStarred: (articleId: string, starred: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_starred", { articleId, starred }, options),
-	articlesMarkAllRead: (feedId: string | null, categoryId: string | null, tagId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("articles_mark_all_read", { feedId, categoryId, tagId }, options),
+	articlesMarkAllRead: (feedId: string | null, categoryId: string | null, tagIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<number>("articles_mark_all_read", { feedId, categoryId, tagIds }, options),
 	previewOpen: (url: string, bounds: PreviewBounds, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_open", { url, bounds }, options),
 	previewSetBounds: (bounds: PreviewBounds, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_set_bounds", { bounds }, options),
 	previewSetVisible: (visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_set_visible", { visible }, options),
@@ -85,7 +84,7 @@ export type ArticleQuery = {
 	view: ArticleView,
 	feedId: string | null,
 	categoryId: string | null,
-	tagId: string | null,
+	tagIds?: string[],
 	ungrouped?: boolean,
 	limit: number | null,
 	offset: number | null,
@@ -126,17 +125,11 @@ export type Counts = {
 	unread: number,
 	starred: number,
 	total: number,
-	perFeed: FeedCount[],
 };
 
 export type DiscoverResult = {
 	normalizedUrl: string,
 	candidates: Candidate[],
-};
-
-export type FeedCount = {
-	feedId: string,
-	unread: number,
 };
 
 export type FeedRow = {
@@ -149,7 +142,6 @@ export type FeedRow = {
 	iconUrl: string | null,
 	feedType: string,
 	categoryId: string | null,
-	isPaused: boolean,
 	fetchIntervalMinutes: number,
 	etag: string | null,
 	lastModified: string | null,
@@ -191,7 +183,7 @@ export type RefreshResult = {
 	errorMessage: string | null,
 };
 
-export type RefreshStatus = "ok" | "not_modified" | "error" | "paused";
+export type RefreshStatus = "ok" | "not_modified" | "error";
 
 export type TagRef = {
 	id: string,

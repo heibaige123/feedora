@@ -1,15 +1,13 @@
 use feedora_core::types::{AddResult, DiscoverResult, FeedSummary, RefreshResult};
-use feedora_shared::{AppError, AppResult};
+use feedora_shared::AppResult;
 use tauri::State;
 
 use crate::commands::ensure_id;
 use crate::state::AppState;
 
-const MAX_URL_LEN: usize = 2048;
-
 #[tauri::command]
 #[specta::specta]
-pub fn feeds_list(state: State<'_, AppState>) -> AppResult<Vec<FeedSummary>> {
+pub async fn feeds_list(state: State<'_, AppState>) -> AppResult<Vec<FeedSummary>> {
     state.core.list_feeds()
 }
 
@@ -45,7 +43,7 @@ pub async fn feeds_refresh_all(state: State<'_, AppState>) -> AppResult<Vec<Refr
 
 #[tauri::command]
 #[specta::specta]
-pub fn feeds_remove(state: State<'_, AppState>, feed_id: String) -> AppResult<()> {
+pub async fn feeds_remove(state: State<'_, AppState>, feed_id: String) -> AppResult<()> {
     ensure_id(&feed_id, "feed id")?;
     state.core.remove_feed(&feed_id)
 }
@@ -57,26 +55,6 @@ pub async fn feeds_icon(state: State<'_, AppState>, feed_id: String) -> AppResul
     state.core.feed_icon(&feed_id).await
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn feeds_set_paused(
-    state: State<'_, AppState>,
-    feed_id: String,
-    paused: bool,
-) -> AppResult<()> {
-    ensure_id(&feed_id, "feed id")?;
-    state.core.set_paused(&feed_id, paused)
-}
-
 pub fn validate_url(input: &str) -> AppResult<String> {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return Err(AppError::invalid_input("Enter a feed URL"));
-    }
-    if trimmed.chars().count() > MAX_URL_LEN {
-        return Err(AppError::invalid_input(
-            "Address is too long — check for pasted junk",
-        ));
-    }
-    Ok(trimmed.to_string())
+    Ok(feedora_core::validate_input(input)?.to_string())
 }

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use feedora_article::{sanitize_body, to_plain_text, word_count};
 use feedora_db::repo::{self, NewArticle, NewEntry};
 use feedora_feed::ParsedFeed;
@@ -19,7 +21,15 @@ struct Prepared {
 impl Core {
     pub fn ingest(&self, feed_id: &str, parsed: &ParsedFeed) -> AppResult<i32> {
         let fetched_at = now_utc_iso();
-        let prepared = prepare_entries(feed_id, parsed, &fetched_at);
+        // Ask which keys are already stored before preparing anything: sanitising and
+        // text extraction are the expensive half, and a routine refresh inserts none.
+        let existing = self
+            .db
+            .with_conn(|conn| repo::entries::keys(conn, feed_id))?;
+        let prepared = prepare_entries(feed_id, parsed, &fetched_at, &existing);
+        if prepared.is_empty() {
+            return Ok(0);
+        }
 
         self.db.with_conn(|conn| {
             let tx = conn.unchecked_transaction().map_err(|source| {
@@ -66,13 +76,21 @@ impl Core {
     }
 }
 
-fn prepare_entries(feed_id: &str, parsed: &ParsedFeed, fetched_at: &str) -> Vec<Prepared> {
+fn prepare_entries(
+    feed_id: &str,
+    parsed: &ParsedFeed,
+    fetched_at: &str,
+    existing: &HashSet<String>,
+) -> Vec<Prepared> {
     let mut ordered: Vec<_> = parsed.entries.iter().collect();
     ordered.sort_by(|left, right| right.published_at.cmp(&left.published_at));
 
     ordered
         .into_iter()
+        // The cap keeps the newest slice of the feed; skipping happens inside it, so a
+        // feed that already stored those entries never walks further back in history.
         .take(MAX_ENTRIES)
+        .filter(|entry| !existing.contains(&entry.entry_key))
         .map(|entry| {
             let content_html = entry
                 .content_html
@@ -160,12 +178,21 @@ mod tests {
             entry("new", Some("2026-01-01T00:00:00.000Z")),
             entry("undated", None),
         ]);
-        let prepared = prepare_entries("f1", &parsed, "2026-12-01T00:00:00.000Z");
+        let prepared = prepare_entries("f1", &parsed, "2026-12-01T00:00:00.000Z", &HashSet::new());
         let titles: Vec<&str> = prepared
             .iter()
             .map(|item| item.article.title.as_str())
             .collect();
         assert_eq!(titles, vec!["new", "old", "undated"]);
+    }
+
+    #[test]
+    fn prepare_entries_skips_keys_that_already_exist() {
+        let parsed = feed(vec![entry("new", None), entry("seen", None)]);
+        let existing = HashSet::from(["g:seen".to_string()]);
+        let prepared = prepare_entries("f1", &parsed, "2026-12-01T00:00:00.000Z", &existing);
+        assert_eq!(prepared.len(), 1);
+        assert_eq!(prepared[0].article.title, "new");
     }
 
     #[test]
@@ -176,7 +203,7 @@ mod tests {
                 .collect(),
         );
         assert_eq!(
-            prepare_entries("f1", &parsed, "2026-12-01T00:00:00.000Z").len(),
+            prepare_entries("f1", &parsed, "2026-12-01T00:00:00.000Z", &HashSet::new()).len(),
             MAX_ENTRIES
         );
     }

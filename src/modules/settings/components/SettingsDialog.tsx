@@ -1,4 +1,5 @@
 import IconBook from '~icons/mingcute/book-6-line';
+import IconCopyright from '~icons/mingcute/copyright-line';
 import IconInfo from '~icons/mingcute/information-line';
 import IconPalette from '~icons/mingcute/palette-line';
 import IconRefresh from '~icons/mingcute/refresh-1-line';
@@ -7,6 +8,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { OverlayScroll } from '@/shared/components/OverlayScroll';
+import { LicensesPanel } from './LicensesPanel';
 import { AboutPanel, AppearancePanel, DataPanel, ReadingPanel } from './panels';
 import { RefreshPanel } from './RefreshPanel';
 import { useI18n } from '@/shared/i18n';
@@ -38,6 +40,7 @@ const SECTION_LABEL = {
   refresh: 'settings.nav.refresh',
   data: 'settings.nav.data',
   about: 'settings.nav.about',
+  licenses: 'settings.nav.licenses',
 } as const;
 
 type SettingsSection = keyof typeof SECTION_LABEL;
@@ -48,6 +51,7 @@ const SECTIONS = [
   { id: 'refresh', icon: IconRefresh },
   { id: 'data', icon: IconStorage },
   { id: 'about', icon: IconInfo },
+  { id: 'licenses', icon: IconCopyright },
 ] as const satisfies readonly { id: SettingsSection; icon: unknown }[];
 
 interface SettingsDialogProps {
@@ -94,7 +98,7 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          'grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] gap-0 overflow-hidden p-0',
+          'grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0',
           'max-md:inset-0 max-md:h-dvh max-md:max-w-none max-md:translate-0 max-md:rounded-none max-md:ring-0',
           // The upstream `sm:max-w-sm` only loses to a later variant of the same name.
           'sm:max-w-none',
@@ -113,7 +117,7 @@ export function SettingsDialog({
         <div className="flex min-h-0 flex-col md:flex-row">
           <nav
             aria-label={t('settings.navLabel')}
-            className="grid shrink-0 grid-cols-5 border-b border-border bg-muted/30 px-1 py-2 md:flex md:w-[152px] md:flex-col md:gap-0.5 md:border-r md:border-b-0 md:p-2"
+            className="grid shrink-0 grid-cols-6 border-b border-border bg-muted/30 px-1 py-2 md:flex md:w-[152px] md:flex-col md:gap-0.5 md:border-r md:border-b-0 md:p-2"
           >
             {SECTIONS.map(({ id, icon: Icon }) => (
               <Button
@@ -137,8 +141,8 @@ export function SettingsDialog({
           </nav>
 
           <OverlayScroll
-            className="min-h-0 min-w-0 md:flex-1"
-            contentClassName="px-4 py-4 md:h-[min(66vh,520px)] md:px-5"
+            className="min-h-0 min-w-0 md:h-[min(66vh,520px)] md:flex-1"
+            contentClassName="px-4 pt-4 pb-6 md:px-5"
           >
             {section === 'appearance' ? (
               <AppearancePanel
@@ -174,23 +178,8 @@ export function SettingsDialog({
               />
             ) : null}
             {section === 'about' ? <AboutPanel appInfo={appInfo} /> : null}
+            {section === 'licenses' ? <LicensesPanel /> : null}
           </OverlayScroll>
-        </div>
-
-        <Separator />
-
-        <div className="flex flex-col items-stretch gap-2 px-4 py-3 pt-3 md:flex-row md:items-center md:px-5">
-          <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground md:truncate">
-            {t('settings.footer')}
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            className="shrink-0 max-md:h-10 md:w-auto"
-            onClick={() => onOpenChange(false)}
-          >
-            {t('common.done')}
-          </Button>
         </div>
       </DialogContent>
     </Dialog>

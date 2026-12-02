@@ -15,6 +15,7 @@ use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
+pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};
 pub use types::{
     AddResult, ArticleListResult, ArticleQuery, ArticleView, Candidate, CategorySummary,
     DiscoverResult, FeedSummary, RefreshResult, RefreshStatus, TagRef, TagSummary,
@@ -45,38 +46,55 @@ impl Core {
     }
 
     pub fn list_feeds(&self) -> AppResult<Vec<FeedSummary>> {
-        let (feeds, tags) = self
-            .db
-            .with_conn(|conn| Ok((repo::feeds::list(conn)?, repo::tags::links(conn)?)))?;
-        let unread = self.unread_by_feed()?;
+        let (feeds, links, unread) = self.db.with_conn(|conn| {
+            Ok((
+                repo::feeds::list(conn)?,
+                repo::tags::links(conn)?,
+                repo::articles::per_feed_unread(conn)?,
+            ))
+        })?;
+        let unread: HashMap<String, i32> = unread
+            .into_iter()
+            .map(|count| (count.feed_id, count.unread))
+            .collect();
+        let mut tags_by_feed: HashMap<String, Vec<TagRef>> = HashMap::new();
+        for (feed_id, tag) in links {
+            tags_by_feed.entry(feed_id).or_default().push(TagRef {
+                id: tag.id,
+                name: tag.name,
+            });
+        }
 
         Ok(feeds
             .into_iter()
             .map(|feed| FeedSummary {
-                unread: unread.get(feed.id.as_str()).copied().unwrap_or(0),
-                tags: tags_for(&tags, &feed.id),
+                unread: unread.get(&feed.id).copied().unwrap_or(0),
+                tags: tags_by_feed.remove(&feed.id).unwrap_or_default(),
                 feed,
             })
             .collect())
     }
 
     pub(crate) fn summary(&self, feed: repo::FeedRow) -> AppResult<FeedSummary> {
-        let unread = self.unread_by_feed()?;
-        let tags = self.db.with_conn(repo::tags::links)?;
-        Ok(FeedSummary {
-            unread: unread.get(feed.id.as_str()).copied().unwrap_or(0),
-            tags: tags_for(&tags, &feed.id),
-            feed,
-        })
-    }
-
-    fn unread_by_feed(&self) -> AppResult<HashMap<String, i32>> {
-        let counts = self.db.with_conn(repo::articles::counts)?;
-        Ok(counts
-            .per_feed
+        let (unread, links) = self.db.with_conn(|conn| {
+            Ok((
+                repo::articles::per_feed_unread(conn)?,
+                repo::tags::links(conn)?,
+            ))
+        })?;
+        let unread = unread
+            .iter()
+            .find(|count| count.feed_id == feed.id)
+            .map_or(0, |count| count.unread);
+        let tags = links
             .into_iter()
-            .map(|count| (count.feed_id, count.unread))
-            .collect())
+            .filter(|(feed_id, _)| *feed_id == feed.id)
+            .map(|(_, tag)| TagRef {
+                id: tag.id,
+                name: tag.name,
+            })
+            .collect();
+        Ok(FeedSummary { unread, tags, feed })
     }
 
     pub fn remove_feed(&self, feed_id: &str) -> AppResult<()> {
@@ -98,23 +116,13 @@ impl Core {
         Ok(())
     }
 
-    pub fn set_paused(&self, feed_id: &str, paused: bool) -> AppResult<()> {
-        let changed = self
-            .db
-            .with_conn(|conn| repo::feeds::set_paused(conn, feed_id, paused, &now_utc_iso()))?;
-        if changed == 0 {
-            return Err(AppError::not_found("This feed no longer exists"));
-        }
-        Ok(())
-    }
-
     pub fn list_articles(&self, query: &ArticleQuery) -> AppResult<ArticleListResult> {
         let filter = repo::ListFilter {
             unread_only: query.view.unread_only(),
             starred_only: query.view.starred_only(),
             feed_id: query.feed_id.clone(),
             category_id: query.category_id.clone(),
-            tag_id: query.tag_id.clone(),
+            tag_ids: query.tag_ids.clone(),
             ungrouped_only: query.ungrouped,
             limit: i64::from(query.limit.unwrap_or(100).clamp(1, 200)),
             offset: i64::from(query.offset.unwrap_or(0).max(0)),
@@ -170,9 +178,11 @@ impl Core {
             )
         })?;
 
-        self.db
-            .with_conn(|conn| repo::articles::get(conn, article_id))?
-            .ok_or_else(|| AppError::not_found("This article no longer exists"))
+        let mut detail = detail;
+        detail.content_html = Some(clean);
+        detail.content_source = Some("readability".to_string());
+        detail.word_count = Some(words);
+        Ok(detail)
     }
 
     pub fn set_read(&self, article_id: &str, is_read: bool) -> AppResult<()> {
@@ -199,7 +209,7 @@ impl Core {
         &self,
         feed_id: Option<&str>,
         category_id: Option<&str>,
-        tag_id: Option<&str>,
+        tag_ids: &[String],
     ) -> AppResult<usize> {
         self.db.with_conn(|conn| {
             repo::reading::mark_all_read(
@@ -207,7 +217,7 @@ impl Core {
                 repo::reading::MarkAllScope {
                     feed_id,
                     category_id,
-                    tag_id,
+                    tag_ids,
                 },
                 &now_utc_iso(),
             )
@@ -222,17 +232,10 @@ impl Core {
     pub fn counts(&self) -> AppResult<feedora_db::repo::articles::Counts> {
         self.db.with_conn(repo::articles::counts)
     }
-}
 
-fn tags_for(links: &[(String, repo::TagRow)], feed_id: &str) -> Vec<TagRef> {
-    links
-        .iter()
-        .filter(|(linked_feed, _)| linked_feed == feed_id)
-        .map(|(_, tag)| TagRef {
-            id: tag.id.clone(),
-            name: tag.name.clone(),
-        })
-        .collect()
+    pub fn per_feed_unread(&self) -> AppResult<Vec<repo::articles::FeedCount>> {
+        self.db.with_conn(repo::articles::per_feed_unread)
+    }
 }
 
 pub fn ensure_external_url(input: &str) -> AppResult<String> {

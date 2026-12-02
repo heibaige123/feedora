@@ -74,8 +74,13 @@ test('default three-pane layout has no WCAG A/AA violations', async ({ page }) =
 test('settings dialog has no WCAG A/AA violations', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
 
+  expectClean(await scan(page));
+
+  await dialog.getByRole('button', { name: 'Licenses' }).click();
+  await expect(dialog.getByText('Apache-2.0 OR MIT').first()).toBeVisible();
   expectClean(await scan(page));
 });
 

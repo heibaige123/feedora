@@ -1,5 +1,6 @@
 import IconEdit from '~icons/mingcute/edit-2-line';
 import IconDelete from '~icons/mingcute/delete-2-line';
+import { memo } from 'react';
 import type { DragEventHandler, ReactElement } from 'react';
 
 import { FeedIcon } from '@/modules/feeds';
@@ -20,24 +21,26 @@ import type { FeedSummary } from '@/shared/api/bindings';
 const ITEM = 'sidebar-row h-auto w-full justify-start gap-2 px-2 py-1.5 text-sm font-normal';
 const ITEM_ACTIVE = 'bg-accent hover:bg-accent';
 
+export interface FeedRowDragProps {
+  onDragStart: DragEventHandler<HTMLLIElement>;
+  onDragEnd: DragEventHandler<HTMLLIElement>;
+  onDragOver: DragEventHandler<HTMLLIElement>;
+  onDrop: DragEventHandler<HTMLLIElement>;
+}
+
 interface SidebarFeedRowProps {
   feed: FeedSummary;
   active: boolean;
   error: string | undefined;
   dragging: boolean;
   dropTarget: boolean;
-  dragProps: {
-    onDragStart: DragEventHandler<HTMLLIElement>;
-    onDragEnd: DragEventHandler<HTMLLIElement>;
-    onDragOver: DragEventHandler<HTMLLIElement>;
-    onDrop: DragEventHandler<HTMLLIElement>;
-  };
-  onSelect: () => void;
-  onEdit: () => void;
-  onRemove: () => void;
+  dragProps: FeedRowDragProps;
+  onSelect: (feed: FeedSummary) => void;
+  onEdit: (feed: FeedSummary) => void;
+  onRemove: (feed: FeedSummary) => void;
 }
 
-export function SidebarFeedRow({
+function SidebarFeedRowView({
   feed,
   active,
   error,
@@ -70,8 +73,8 @@ export function SidebarFeedRow({
           type="button"
           variant="ghost"
           aria-current={active ? 'page' : undefined}
-          onClick={onSelect}
-          className={cn(ITEM, active && ITEM_ACTIVE, feed.isPaused && 'opacity-60')}
+          onClick={() => onSelect(feed)}
+          className={cn(ITEM, active && ITEM_ACTIVE)}
         >
           <FeedIcon
             feedId={feed.id}
@@ -100,12 +103,12 @@ export function SidebarFeedRow({
       </ContextMenuTrigger>
 
       <ContextMenuContent className="w-44">
-        <ContextMenuItem onClick={onEdit}>
+        <ContextMenuItem onClick={() => onEdit(feed)}>
           <IconEdit aria-hidden className="size-[15px]" />
           {t('sidebar.feedMenu.group')}
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onClick={onRemove}>
+        <ContextMenuItem variant="destructive" onClick={() => onRemove(feed)}>
           <IconDelete aria-hidden className="size-[15px]" />
           {t('sidebar.feedMenu.remove')}
         </ContextMenuItem>
@@ -113,3 +116,5 @@ export function SidebarFeedRow({
     </ContextMenu>
   );
 }
+
+export const SidebarFeedRow = memo(SidebarFeedRowView);
