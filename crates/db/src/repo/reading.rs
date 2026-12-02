@@ -1,0 +1,314 @@
+use feedora_shared::AppResult;
+use rusqlite::{Connection, params};
+
+use super::db_error;
+
+pub fn set_read(conn: &Connection, article_id: &str, is_read: bool, now: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO reading_states (article_id, is_read, read_at, updated_at)
+         VALUES (?1, ?2, CASE WHEN ?2 = 1 THEN ?3 END, ?3)
+         ON CONFLICT(article_id) DO UPDATE SET
+             is_read = excluded.is_read,
+             read_at = CASE WHEN excluded.is_read = 1 THEN excluded.updated_at ELSE NULL END,
+             updated_at = excluded.updated_at",
+        params![article_id, i64::from(is_read), now],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
+pub fn set_starred(conn: &Connection, article_id: &str, starred: bool, now: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO reading_states (article_id, is_starred, starred_at, updated_at)
+         VALUES (?1, ?2, CASE WHEN ?2 = 1 THEN ?3 END, ?3)
+         ON CONFLICT(article_id) DO UPDATE SET
+             is_starred = excluded.is_starred,
+             starred_at = CASE WHEN excluded.is_starred = 1 THEN excluded.updated_at ELSE NULL END,
+             updated_at = excluded.updated_at",
+        params![article_id, i64::from(starred), now],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MarkAllScope<'a> {
+    pub feed_id: Option<&'a str>,
+    pub category_id: Option<&'a str>,
+    pub tag_id: Option<&'a str>,
+}
+
+impl MarkAllScope<'_> {
+    fn is_all(&self) -> bool {
+        self.feed_id.is_none() && self.category_id.is_none() && self.tag_id.is_none()
+    }
+}
+
+pub fn mark_all_read(conn: &Connection, scope: MarkAllScope<'_>, now: &str) -> AppResult<usize> {
+    let changed = conn
+        .execute(
+            "INSERT INTO reading_states (article_id, is_read, read_at, updated_at)
+             SELECT a.id, 1, ?4, ?4
+             FROM articles a
+             WHERE ?5 = 1
+                OR (?1 IS NOT NULL AND EXISTS (
+                      SELECT 1 FROM feed_entries fe1
+                       WHERE fe1.article_id = a.id AND fe1.feed_id = ?1))
+                OR (?2 IS NOT NULL AND EXISTS (
+                      SELECT 1 FROM feed_entries fe2 JOIN feeds f2 ON f2.id = fe2.feed_id
+                       WHERE fe2.article_id = a.id AND f2.category_id = ?2))
+                OR (?3 IS NOT NULL AND EXISTS (
+                      SELECT 1 FROM feed_entries fe3
+                        JOIN feed_tag_links l3 ON l3.feed_id = fe3.feed_id
+                       WHERE fe3.article_id = a.id AND l3.tag_id = ?3))
+             ON CONFLICT(article_id) DO UPDATE SET
+                 is_read = 1,
+                 read_at = COALESCE(reading_states.read_at, excluded.read_at),
+                 updated_at = excluded.updated_at
+             WHERE reading_states.is_read = 0",
+            params![
+                scope.feed_id,
+                scope.category_id,
+                scope.tag_id,
+                now,
+                i64::from(scope.is_all()),
+            ],
+        )
+        .map_err(db_error)?;
+    Ok(changed)
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::OptionalExtension;
+
+    use super::*;
+    use crate::repo::{NewArticle, test_db};
+
+    fn seed_articles(db: &crate::Database) {
+        db.with_conn(|conn| {
+            crate::repo::feeds::insert(
+                conn,
+                &crate::repo::NewFeed {
+                    id: "f1".into(),
+                    url: "https://e.com/rss".into(),
+                    url_normalized: "https://e.com/rss".into(),
+                    site_url: None,
+                    title: "Source".into(),
+                    description: None,
+                    icon_url: None,
+                    feed_type: "rss".into(),
+                    created_at: "2026-11-30T00:00:00.000Z".into(),
+                },
+            )?;
+            for (id, hash) in [("a1", "h1"), ("a2", "h2")] {
+                crate::repo::articles::insert_or_get(
+                    conn,
+                    &NewArticle {
+                        id: id.into(),
+                        url: None,
+                        canonical_url_hash: Some(hash.into()),
+                        title: id.into(),
+                        author: None,
+                        summary: None,
+                        image_url: None,
+                        site_name: None,
+                        published_at: None,
+                        first_seen_at: "2026-11-30T00:00:00.000Z".into(),
+                    },
+                )?;
+                crate::repo::entries::insert(
+                    conn,
+                    &crate::repo::NewEntry {
+                        id: format!("e-{id}"),
+                        feed_id: "f1".into(),
+                        article_id: id.into(),
+                        entry_key: format!("g:{id}"),
+                        guid: None,
+                        url: None,
+                        title: id.into(),
+                        summary: None,
+                        author: None,
+                        published_at: None,
+                        fetched_at: "2026-11-30T00:00:00.000Z".into(),
+                        created_at: "2026-11-30T00:00:00.000Z".into(),
+                    },
+                )?;
+            }
+            Ok(())
+        })
+        .expect("seed");
+    }
+
+    #[test]
+    fn read_and_star_are_independent() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            set_read(conn, "a1", true, "2026-11-30T01:00:00.000Z")?;
+            set_starred(conn, "a1", true, "2026-11-30T01:00:00.000Z")?;
+            let counts = crate::repo::articles::counts(conn)?;
+            assert_eq!(counts.unread, 1, "only a2 remains unread");
+            assert_eq!(counts.starred, 1);
+
+            set_read(conn, "a1", false, "2026-11-30T02:00:00.000Z")?;
+            assert_eq!(crate::repo::articles::counts(conn)?.unread, 2);
+            assert_eq!(crate::repo::articles::counts(conn)?.starred, 1);
+            Ok(())
+        })
+        .expect("repository operation");
+    }
+
+    #[test]
+    fn mark_all_read_can_be_scoped_to_feed() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            let f1 = MarkAllScope {
+                feed_id: Some("f1"),
+                ..MarkAllScope::default()
+            };
+            assert_eq!(mark_all_read(conn, f1, "2026-11-30T01:00:00.000Z")?, 2);
+            assert_eq!(mark_all_read(conn, f1, "2026-11-30T02:00:00.000Z")?, 0);
+            Ok(())
+        })
+        .expect("repository operation");
+    }
+
+    fn seed_scoped(db: &crate::Database) {
+        seed_articles(db);
+        db.with_conn(|conn| {
+            crate::repo::categories::insert(conn, "c1", "Tech", "2026-11-30T00:00:00.000Z")?;
+            crate::repo::feeds::insert(
+                conn,
+                &crate::repo::NewFeed {
+                    id: "f2".into(),
+                    url: "https://f2.com/rss".into(),
+                    url_normalized: "https://f2.com/rss".into(),
+                    site_url: None,
+                    title: "Source Two".into(),
+                    description: None,
+                    icon_url: None,
+                    feed_type: "rss".into(),
+                    created_at: "2026-11-30T00:00:00.000Z".into(),
+                },
+            )?;
+            crate::repo::categories::set_feed_category(
+                conn,
+                "f2",
+                Some("c1"),
+                "2026-11-30T00:00:00.000Z",
+            )?;
+            crate::repo::tags::ensure(conn, "t1", "Rust", "2026-11-30T00:00:00.000Z")?;
+            crate::repo::tags::set_feed_tags(
+                conn,
+                "f1",
+                &["t1".to_string()],
+                "2026-11-30T00:00:00.000Z",
+            )?;
+            crate::repo::articles::insert_or_get(
+                conn,
+                &NewArticle {
+                    id: "a3".into(),
+                    url: None,
+                    canonical_url_hash: Some("h3".into()),
+                    title: "a3".into(),
+                    author: None,
+                    summary: None,
+                    image_url: None,
+                    site_name: None,
+                    published_at: None,
+                    first_seen_at: "2026-11-30T00:00:00.000Z".into(),
+                },
+            )?;
+            crate::repo::entries::insert(
+                conn,
+                &crate::repo::NewEntry {
+                    id: "e-a3".into(),
+                    feed_id: "f2".into(),
+                    article_id: "a3".into(),
+                    entry_key: "g:a3".into(),
+                    guid: None,
+                    url: None,
+                    title: "a3".into(),
+                    summary: None,
+                    author: None,
+                    published_at: None,
+                    fetched_at: "2026-11-30T00:00:00.000Z".into(),
+                    created_at: "2026-11-30T00:00:00.000Z".into(),
+                },
+            )?;
+            Ok(())
+        })
+        .expect("seed scoped");
+    }
+
+    fn unread_of(db: &crate::Database, article_id: &str) -> bool {
+        db.with_conn(|conn| {
+            let read: Option<i64> = conn
+                .query_row(
+                    "SELECT is_read FROM reading_states WHERE article_id = ?1",
+                    params![article_id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(db_error)?;
+            Ok(read.unwrap_or(0) == 0)
+        })
+        .expect("read state")
+    }
+
+    #[test]
+    fn mark_all_read_scoped_to_category_leaves_other_feeds_unread() {
+        let db = test_db();
+        seed_scoped(&db);
+        db.with_conn(|conn| {
+            let scope = MarkAllScope {
+                category_id: Some("c1"),
+                ..MarkAllScope::default()
+            };
+            assert_eq!(mark_all_read(conn, scope, "2026-11-30T01:00:00.000Z")?, 1);
+            Ok(())
+        })
+        .expect("repository operation");
+        assert!(unread_of(&db, "a1"), "articles outside c1 must stay unread");
+        assert!(!unread_of(&db, "a3"), "articles in c1 should be read");
+    }
+
+    #[test]
+    fn mark_all_read_scoped_to_tag_leaves_other_feeds_unread() {
+        let db = test_db();
+        seed_scoped(&db);
+        db.with_conn(|conn| {
+            let scope = MarkAllScope {
+                tag_id: Some("t1"),
+                ..MarkAllScope::default()
+            };
+            assert_eq!(mark_all_read(conn, scope, "2026-11-30T01:00:00.000Z")?, 2);
+            Ok(())
+        })
+        .expect("repository operation");
+        assert!(!unread_of(&db, "a1"));
+        assert!(unread_of(&db, "a3"), "feeds without t1 must stay unread");
+    }
+
+    #[test]
+    fn mark_all_read_without_scope_covers_the_whole_library() {
+        let db = test_db();
+        seed_scoped(&db);
+        db.with_conn(|conn| {
+            assert_eq!(
+                mark_all_read(conn, MarkAllScope::default(), "2026-11-30T01:00:00.000Z")?,
+                3
+            );
+            Ok(())
+        })
+        .expect("repository operation");
+        assert_eq!(
+            db.with_conn(crate::repo::articles::counts)
+                .expect("counts")
+                .unread,
+            0
+        );
+    }
+}

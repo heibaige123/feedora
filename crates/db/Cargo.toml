@@ -1,0 +1,17 @@
+[package]
+name = "feedora-db"
+description = "SQLite layer: connections, migrations, repositories (the only crate allowed to write SQL)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+feedora-shared = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+specta = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

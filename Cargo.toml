@@ -1,0 +1,57 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/heibaige123/feedora"
+homepage = "https://github.com/heibaige123/feedora"
+
+[workspace.dependencies]
+feedora-shared = { path = "crates/shared" }
+feedora-db = { path = "crates/db" }
+feedora-feed = { path = "crates/feed" }
+feedora-article = { path = "crates/article" }
+feedora-core = { path = "crates/core" }
+
+rusqlite = { version = "0.43", features = ["bundled"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "parsing", "macros"] }
+url = "2"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+
+feed-rs = "3.1"
+reqwest = { version = "0.13", default-features = false, features = [
+  "rustls",
+  "webpki-roots",
+  "gzip",
+  "brotli",
+  "http2",
+] }
+encoding_rs = "0.8"
+reqwest-ssrf-guard = "0.2"
+unicode-segmentation = "1"
+quick-xml = "0.42"
+ammonia = "4.2"
+dom_smoothie = "0.20"
+scraper = { version = "0.29", default-features = false }
+ego-tree = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros"] }
+
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+
+# Pinned below 2.13: tauri-plugin-wdio-webdriver depends on gtk 0.18, and
+# gtk-sys cannot link both 0.18 and 0.19.
+tauri = { version = "=2.12.7", features = ["unstable", "specta"] }
+tauri-build = { version = "2", features = [] }
+tauri-plugin-opener = "2"

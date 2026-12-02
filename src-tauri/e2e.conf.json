@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "app.feedora.e2e",
+  "app": {
+    "security": {
+      "capabilities": ["default", "e2e"]
+    }
+  }
+}

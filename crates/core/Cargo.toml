@@ -1,0 +1,21 @@
+[package]
+name = "feedora-core"
+description = "Business logic: subscriptions, refresh, dedupe, backoff, and read state (no SQL)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+feedora-article = { workspace = true }
+feedora-db = { workspace = true }
+feedora-feed = { workspace = true }
+feedora-shared = { workspace = true }
+quick-xml.workspace = true
+serde = { workspace = true }
+specta = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+rusqlite = { workspace = true }
+tokio = { workspace = true }

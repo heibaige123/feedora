@@ -1,0 +1,306 @@
+use std::collections::HashMap;
+
+use feedora_db::repo::{self, NewFeed};
+use feedora_shared::{AppError, AppResult, new_id, normalize_http_url, now_utc_iso};
+use quick_xml::Reader;
+use quick_xml::events::Event;
+
+use crate::Core;
+use crate::types::ImportSummary;
+
+const TAG_NS: &str = "xmlns:feedora=\"https://feedora.app/ns/opml\"";
+
+impl Core {
+    pub fn export_opml(&self) -> AppResult<String> {
+        let (categories, feeds) = self
+            .db
+            .with_conn(|conn| Ok((repo::categories::list(conn)?, repo::feeds::list(conn)?)))?;
+
+        let mut out = String::with_capacity(4096);
+        out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+        out.push_str(&format!("<opml version=\"2.0\" {TAG_NS}>\n"));
+        out.push_str("  <head>\n    <title>Feedora subscriptions</title>\n");
+        out.push_str(&format!(
+            "    <dateCreated>{}</dateCreated>\n",
+            now_utc_iso()
+        ));
+        out.push_str("  </head>\n  <body>\n");
+
+        for category in &categories {
+            out.push_str(&format!(
+                "    <outline text=\"{}\">\n",
+                escape(&category.name)
+            ));
+            for feed in feeds
+                .iter()
+                .filter(|f| f.category_id.as_deref() == Some(&category.id))
+            {
+                out.push_str(&self.feed_outline(feed, "      ")?);
+            }
+            out.push_str("    </outline>\n");
+        }
+        for feed in feeds.iter().filter(|f| f.category_id.is_none()) {
+            out.push_str(&self.feed_outline(feed, "    ")?);
+        }
+
+        out.push_str("  </body>\n</opml>\n");
+        Ok(out)
+    }
+
+    fn feed_outline(&self, feed: &repo::FeedRow, indent: &str) -> AppResult<String> {
+        let tags = self.feed_tags(&feed.id)?;
+        let tag_attr = if tags.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " feedora:tags=\"{}\"",
+                escape(
+                    &tags
+                        .iter()
+                        .map(|t| t.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+            )
+        };
+        let html = feed
+            .site_url
+            .as_deref()
+            .map(|url| format!(" htmlUrl=\"{}\"", escape(url)))
+            .unwrap_or_default();
+        Ok(format!(
+            "{indent}<outline type=\"rss\" text=\"{title}\" title=\"{title}\" xmlUrl=\"{url}\"{html}{tag_attr}/>\n",
+            title = escape(&feed.title),
+            url = escape(&feed.url_normalized),
+        ))
+    }
+
+    pub fn import_opml(&self, xml: &str) -> AppResult<ImportSummary> {
+        let entries = parse_opml(xml)?;
+        if entries.is_empty() {
+            return Err(AppError::invalid_input(
+                "This OPML file has no subscriptions to import",
+            ));
+        }
+
+        let now = now_utc_iso();
+        let existing: HashMap<String, ()> = self
+            .db
+            .with_conn(repo::feeds::list)?
+            .into_iter()
+            .map(|feed| (feed.url_normalized, ()))
+            .collect();
+
+        let mut imported = 0i32;
+        let mut skipped = 0i32;
+        let mut groups_created = 0i32;
+        let mut seen: Vec<String> = Vec::new();
+
+        for group in entries.iter().filter_map(|entry| entry.group.clone()) {
+            if group.is_empty() {
+                continue;
+            }
+            let created = self.db.with_conn(|conn| {
+                if repo::categories::find_by_name(conn, &group)?.is_some() {
+                    return Ok(false);
+                }
+                repo::categories::insert(conn, &new_id(), &group, &now)?;
+                Ok(true)
+            })?;
+            if created {
+                groups_created += 1;
+            }
+        }
+
+        for entry in &entries {
+            let Some(normalized) = normalize_http_url(&entry.url) else {
+                skipped += 1;
+                continue;
+            };
+            if existing.contains_key(&normalized) || seen.contains(&normalized) {
+                skipped += 1;
+                continue;
+            }
+            seen.push(normalized.clone());
+
+            let feed_id = new_id();
+            let inserted = self.db.with_conn(|conn| {
+                repo::feeds::insert(
+                    conn,
+                    &NewFeed {
+                        id: feed_id.clone(),
+                        url: entry.url.clone(),
+                        url_normalized: normalized.clone(),
+                        site_url: None,
+                        title: entry.title.clone(),
+                        description: None,
+                        icon_url: None,
+                        feed_type: "unknown".to_string(),
+                        created_at: now.clone(),
+                    },
+                )?;
+                if let Some(group) = entry.group.as_deref().filter(|name| !name.is_empty())
+                    && let Some(category) = repo::categories::find_by_name(conn, group)?
+                {
+                    repo::categories::set_feed_category(conn, &feed_id, Some(&category.id), &now)?;
+                }
+                Ok(())
+            });
+
+            match inserted {
+                Ok(()) => imported += 1,
+                Err(_) => skipped += 1,
+            }
+        }
+
+        Ok(ImportSummary {
+            imported,
+            skipped,
+            groups_created,
+        })
+    }
+}
+
+struct ParsedOutline {
+    url: String,
+    title: String,
+    group: Option<String>,
+}
+
+fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(true);
+
+    let mut entries = Vec::new();
+    let mut current_group: Option<String> = None;
+    let mut depth = 0usize;
+    let mut group_depth: Option<usize> = None;
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(element)) => {
+                let name = element.name().as_ref().to_string();
+                if name != "outline" {
+                    continue;
+                }
+                depth += 1;
+                let attributes = read_attributes(&element);
+                if let Some(url) = attributes.get("xmlUrl") {
+                    if !url.trim().is_empty() {
+                        entries.push(ParsedOutline {
+                            url: url.trim().to_string(),
+                            title: attributes
+                                .get("title")
+                                .or_else(|| attributes.get("text"))
+                                .cloned()
+                                .filter(|value| !value.trim().is_empty())
+                                .unwrap_or_else(|| url.clone()),
+                            group: current_group.clone(),
+                        });
+                    }
+                } else if group_depth.is_none() {
+                    let label = attributes
+                        .get("title")
+                        .or_else(|| attributes.get("text"))
+                        .cloned()
+                        .unwrap_or_default();
+                    let label = label.trim().to_string();
+                    if !label.is_empty() {
+                        current_group = Some(label);
+                        group_depth = Some(depth);
+                    }
+                }
+            }
+            Ok(Event::Empty(element)) => {
+                if element.name().as_ref() != "outline" {
+                    continue;
+                }
+                let attributes = read_attributes(&element);
+                if let Some(url) = attributes.get("xmlUrl")
+                    && !url.trim().is_empty()
+                {
+                    entries.push(ParsedOutline {
+                        url: url.trim().to_string(),
+                        title: attributes
+                            .get("title")
+                            .or_else(|| attributes.get("text"))
+                            .cloned()
+                            .filter(|value| !value.trim().is_empty())
+                            .unwrap_or_else(|| url.clone()),
+                        group: current_group.clone(),
+                    });
+                }
+            }
+            Ok(Event::End(element)) => {
+                if element.name().as_ref() == "outline" {
+                    if group_depth == Some(depth) {
+                        current_group = None;
+                        group_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(error) => {
+                return Err(AppError::parse("This file is not valid OPML").with_source(error));
+            }
+            _ => {}
+        }
+    }
+
+    Ok(entries)
+}
+
+fn read_attributes(element: &quick_xml::events::BytesStart<'_>) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for attribute in element.attributes().flatten() {
+        let key = attribute.key.as_ref().to_string();
+        let raw = attribute.value.to_string();
+        let value = quick_xml::escape::unescape(&raw)
+            .map(|value| value.to_string())
+            .unwrap_or(raw);
+        map.insert(key, value);
+    }
+    map
+}
+
+fn escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escape_covers_attribute_breakers() {
+        assert_eq!(escape("a&b<c>\"d\""), "a&amp;b&lt;c&gt;&quot;d&quot;");
+    }
+
+    #[test]
+    fn parses_groups_and_flat_feeds() {
+        let xml = r#"<?xml version="1.0"?>
+<opml version="2.0"><body>
+  <outline text="Tech">
+    <outline type="rss" text="Source One" xmlUrl="https://a.example/rss"/>
+  </outline>
+  <outline type="rss" title="Source Two" xmlUrl="https://b.example/feed"/>
+</body></opml>"#;
+        let entries = parse_opml(xml).expect("parse");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].group.as_deref(), Some("Tech"));
+        assert_eq!(entries[0].title, "Source One");
+        assert_eq!(entries[1].group, None);
+        assert_eq!(entries[1].title, "Source Two");
+    }
+
+    #[test]
+    fn ignores_outlines_without_xml_url() {
+        let xml = r#"<opml><body><outline text="group only"/></body></opml>"#;
+        assert!(parse_opml(xml).expect("parse").is_empty());
+    }
+}

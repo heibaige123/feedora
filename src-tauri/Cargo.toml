@@ -1,0 +1,40 @@
+[package]
+name = "feedora-app"
+description = "Feedora desktop and mobile shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "feedora_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[features]
+e2e = ["dep:tauri-plugin-wdio-webdriver"]
+
+[dependencies]
+feedora-core.workspace = true
+feedora-db.workspace = true
+feedora-shared.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+tauri-specta.workspace = true
+tauri.workspace = true
+tauri-plugin-opener.workspace = true
+tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+specta-typescript.workspace = true
+
+[[test]]
+name = "request_validation"
+path = "../tests/src-tauri/request_validation.rs"
+
+[[test]]
+name = "bindings"
+path = "../tests/src-tauri/bindings.rs"

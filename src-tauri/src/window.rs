@@ -1,0 +1,84 @@
+#[cfg(target_os = "macos")]
+use tauri::utils::TitleBarStyle;
+#[cfg(target_os = "macos")]
+use tauri::utils::config::LogicalPosition;
+use tauri::utils::config::WindowConfig;
+use tauri::webview::WebviewWindowBuilder;
+use tauri::{AppHandle, WebviewUrl, WebviewWindow};
+use tauri_plugin_opener::open_url;
+
+// wry measures y from the top of a container whose height excludes the buttons,
+// so 24 matches AppKit's default top inset; each +1 moves the lights down 1pt.
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHT: LogicalPosition = LogicalPosition { x: 18.0, y: 24.0 };
+
+#[cfg(target_os = "macos")]
+fn hide_title_bar(config: WindowConfig) -> WindowConfig {
+    WindowConfig {
+        title_bar_style: TitleBarStyle::Overlay,
+        hidden_title: true,
+        traffic_light_position: Some(TRAFFIC_LIGHT),
+        ..config
+    }
+}
+
+fn is_app_url(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" | "blob" | "data" | "about" | "asset" => true,
+        "http" | "https" => is_dev_server(url),
+        _ => false,
+    }
+}
+
+fn is_dev_server(url: &tauri::Url) -> bool {
+    url.host_str() == Some("localhost") && url.port() == Some(1420)
+}
+
+pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let config = WindowConfig {
+        label: "main".to_string(),
+        title: "Feedora".to_string(),
+        width: 1280.0,
+        height: 820.0,
+        min_width: Some(360.0),
+        min_height: Some(520.0),
+        url: WebviewUrl::App("index.html".into()),
+        ..Default::default()
+    };
+    #[cfg(target_os = "macos")]
+    let config = hide_title_bar(config);
+
+    WebviewWindowBuilder::from_config(app, &config)?
+        // wry reports subframe navigations here too, so external links clicked in
+        // the article iframe are rejected and handed to the platform opener.
+        .on_navigation(|url| {
+            if is_app_url(url) {
+                return true;
+            }
+            if matches!(url.scheme(), "http" | "https") {
+                let _ = open_url(url.as_str(), None::<&str>);
+            }
+            false
+        })
+        .build()
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macos_hides_the_system_title_bar() {
+        let config = hide_title_bar(WindowConfig::default());
+
+        assert_eq!(config.title_bar_style, TitleBarStyle::Overlay);
+        assert!(config.hidden_title);
+    }
+
+    #[test]
+    fn macos_insets_the_traffic_lights() {
+        let config = hide_title_bar(WindowConfig::default());
+
+        assert_eq!(config.traffic_light_position, Some(TRAFFIC_LIGHT));
+    }
+}

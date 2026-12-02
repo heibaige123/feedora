@@ -1,0 +1,16 @@
+[package]
+name = "feedora-article"
+description = "Article pipeline: sanitizes untrusted HTML, extracts plain text, counts words, and extracts readable content"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+feedora-shared = { workspace = true }
+ammonia = { workspace = true }
+dom_smoothie = { workspace = true }
+ego-tree = { workspace = true }
+scraper = { workspace = true }
+tracing = { workspace = true }
+unicode-segmentation = { workspace = true }

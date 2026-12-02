@@ -1,0 +1,266 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+
+  --background: #f7f6f3;
+  --foreground: #1c1b19;
+  --card: #ffffff;
+  --card-foreground: #1c1b19;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b19;
+  --primary: #a55c2b;
+  --primary-foreground: #fffaf5;
+  --secondary: #f1eee8;
+  --secondary-foreground: #1c1b19;
+  --muted: #f1eee8;
+  --muted-foreground: #66615a;
+  --accent: #f4e8dc;
+  --accent-foreground: #8a4a20;
+  --destructive: #b3261e;
+  --border: #e4e0d8;
+  --input: #e4e0d8;
+  --ring: #a55c2b;
+  --radius: 0.625rem;
+
+  --scrollbar-thumb: rgb(0 0 0 / 0.1);
+  --scrollbar-thumb-hover: rgb(161 161 161 / 0.8);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+
+    --background: #171614;
+    --foreground: #ece8e1;
+    --card: #201f1c;
+    --card-foreground: #ece8e1;
+    --popover: #201f1c;
+    --popover-foreground: #ece8e1;
+    --primary: #d99a63;
+    --primary-foreground: #1b1712;
+    --secondary: #2a2824;
+    --secondary-foreground: #ece8e1;
+    --muted: #2a2824;
+    --muted-foreground: #a09a90;
+    --accent: #35281f;
+    --accent-foreground: #e8b98f;
+    --destructive: #f2b8b5;
+    --border: #34312c;
+    --input: #34312c;
+    --ring: #d99a63;
+
+    --scrollbar-thumb: rgb(255 255 255 / 0.1);
+    --scrollbar-thumb-hover: rgb(161 161 161 / 0.5);
+  }
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --background: #171614;
+  --foreground: #ece8e1;
+  --card: #201f1c;
+  --card-foreground: #ece8e1;
+  --popover: #201f1c;
+  --popover-foreground: #ece8e1;
+  --primary: #d99a63;
+  --primary-foreground: #1b1712;
+  --secondary: #2a2824;
+  --secondary-foreground: #ece8e1;
+  --muted: #2a2824;
+  --muted-foreground: #a09a90;
+  --accent: #35281f;
+  --accent-foreground: #e8b98f;
+  --destructive: #f2b8b5;
+  --border: #34312c;
+  --input: #34312c;
+  --ring: #d99a63;
+
+  --scrollbar-thumb: rgb(255 255 255 / 0.1);
+  --scrollbar-thumb-hover: rgb(161 161 161 / 0.5);
+}
+
+html.light {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground;
+
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: var(--scrollbar-thumb);
+  }
+
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+}
+
+/* Unlayered on purpose: the library's own rules are unlayered, so declarations
+   inside @layer would lose to its initial values. */
+.overlay-scroll .os-scrollbar {
+  --os-size: 6px;
+  --os-padding-perpendicular: 0;
+  --os-padding-axis: 0;
+  --os-track-bg: none;
+  --os-track-border: none;
+  --os-handle-border-radius: 999px;
+  --os-handle-min-size: 32px;
+  --os-handle-perpendicular-size: 100%;
+  --os-handle-bg: var(--scrollbar-thumb);
+  --os-handle-bg-hover: var(--scrollbar-thumb-hover);
+  --os-handle-bg-active: var(--scrollbar-thumb-hover);
+}
+
+[data-density='compact'] .article-row {
+  padding-top: 0.375rem;
+  padding-bottom: 0.5rem;
+}
+
+.titlebar-inset {
+  padding-left: 0.75rem;
+}
+
+[data-platform='macos'] .titlebar-inset {
+  padding-left: 5.5rem;
+}
+
+@media (min-width: 768px) {
+  [data-platform='macos'] .titlebar-inset-when-sidebar-hidden {
+    padding-left: 0.75rem;
+  }
+}
+
+@media (min-width: 1080px) {
+  [data-platform='macos'] .titlebar-inset-when-overlay {
+    padding-left: 0.75rem;
+  }
+}
+
+.link-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  max-width: min(75ch, 60vw);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-all;
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.1),
+    0 1px 4px rgb(0 0 0 / 0.08);
+  pointer-events: none;
+}
+
+.sidebar-row:active {
+  translate: none;
+}
+
+.settings-nav-row {
+  transition: none;
+}
+
+.settings-nav-row:active {
+  translate: none;
+}
+
+@media (max-width: 767px) {
+  .touch-bar [data-slot='button'] {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+
+/* shadcn ships hover:bg-primary/80, which lightens the clay below AA contrast;
+   darken it instead. */
+[data-slot='button'][class*='hover:bg-primary/']:hover {
+  background-color: color-mix(in srgb, var(--primary) 92%, var(--foreground));
+}
+
+/* The shell is not selectable; the article iframe is a separate document. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable='false']) {
+  -webkit-user-select: text;
+  user-select: text;
+}

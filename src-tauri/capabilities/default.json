@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal permissions: core:default + opener:default (external links go to the system browser) + window:allow-start-dragging (the custom title bar drags the window after macOS hides the system one). The web preview uses a child webview created by Rust commands, so no webview creation permission is needed. Add each new permission explicitly; never grant a whole set.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "opener:default"]
+}

@@ -1,0 +1,55 @@
+# PRODUCT.md — Feedora
+
+> Product facts, not visual decisions. See `DESIGN.md` and `src/styles.css` for the visual world.
+> Created 2026-11-30 (impeccable init).
+
+## One line
+
+Collect what you want to read into a quiet local reader: no nudges, no recommendations, no uploads.
+
+## Users and scenarios
+
+- **Primary user**: myself. Opened during commutes or before bed, scanning unread titles, picking 3–5 for a careful read.
+- **Rhythm**: not "scrolling" — 2–4 opens a day, 5–30 minutes each.
+- **Environment**: desktop (Mac split screen, window often only 1024–1280px wide); mobile (one hand, standing).
+- **Technical background**: can find RSS addresses and accepts sample feeds in empty states, but will not configure more than 2 layers.
+
+## Jobs to be done (by priority)
+
+1. **Add a feed and confirm it actually fetches something** (the biggest current break).
+2. Glance at what is new and decide which pieces are worth reading.
+3. Read one article quietly, without interruption, popups, or navigation away.
+4. Mark read/starred so reading can resume next time.
+5. Keep data on my machine, with a way to export it.
+
+## Non-goals
+
+Social, comments, recommendation algorithms, cloud sync, podcast/video playback, server-side fetch proxies, AI inside the app.
+
+## Hard constraints
+
+- **Local-first**: no account, no telemetry; cached content stays readable offline.
+- **One UI on both ends**: desktop and mobile share the same React code + the same Rust core (Tauri 2).
+- **Fetching and parsing in Rust**: no network requests from the WebView (CORS and security).
+- **Article bodies are untrusted**: sanitized, then rendered in an `iframe sandbox` that runs no scripts.
+- **Keyboard first (desktop)**: common actions need no mouse.
+
+## Confirmed interaction decisions (2026-11-30)
+
+| Decision | Conclusion | Impact |
+| --- | --- | --- |
+| First-run screen | **Three-pane skeleton visible immediately**, list in empty state, "+" at the top of the sidebar | No onboarding wizard; empty-state copy must teach the first step |
+| Add feed entry | **Modal dialog** with auto-discovery and candidate selection | Needs a dialog state machine (input → discover → candidates → confirm → result) |
+| Narrow-window fallback (<1080px) | **Collapse the reader; clicking an article opens full-width reading**, with back to the list | Desktop and mobile share one breakpoint model; the list must carry the "selected" state |
+
+## What is missing right now (honest list)
+
+- The backend has no `feeds_discover` / `feeds_add`, so the frontend has no working add flow — this is the top priority.
+- List and reader only have empty states, no data.
+- No runtime feedback channels such as "refresh progress" or "failed feed markers".
+
+## What "good" means
+
+- From a URL to "seeing the first article" in ≤ 3 interactions and ≤ 5 seconds (excluding network).
+- A failed add must say whether it was **a bad address, a network error, or not a feed**, and suggest the next step.
+- Adding 10 feeds in a row must not require re-learning the same dialog.

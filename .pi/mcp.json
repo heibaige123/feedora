@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "description": "Up-to-date, version-specific library docs and code examples (React, Tauri, Tailwind, shadcn/ui, Rust crates)."
+    }
+  }
+}
