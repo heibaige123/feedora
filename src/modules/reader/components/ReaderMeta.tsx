@@ -1,15 +1,15 @@
 import type { ReactElement } from 'react';
 
-import type { ArticleDetail } from '@/shared/api/bindings';
+import type { ArticleRow } from '@/shared/api/bindings';
 import { formatDateTime } from '@/shared/lib/format';
 import { useI18n } from '@/shared/i18n';
 
 export function ReaderMeta({
-  detail,
+  meta,
   minutes,
   error,
 }: {
-  detail: ArticleDetail;
+  meta: ArticleRow;
   minutes: number | null;
   error: string | null;
 }): ReactElement {
@@ -19,7 +19,7 @@ export function ReaderMeta({
     <p className="truncate text-xs text-muted-foreground">
       {error ? <span className="text-destructive select-text">{error}</span> : null}
       <span className="hidden sm:inline">
-        {detail.feedTitle ?? detail.siteName ?? t('reader.unknownFeed')}
+        {meta.feedTitle ?? meta.siteName ?? t('reader.unknownFeed')}
       </span>
       {minutes !== null ? (
         <>
@@ -33,7 +33,7 @@ export function ReaderMeta({
         {' · '}
       </span>
       <span className="hidden sm:inline">
-        {formatDateTime(detail.publishedAt ?? detail.firstSeenAt, locale)}
+        {formatDateTime(meta.publishedAt ?? meta.firstSeenAt, locale)}
       </span>
     </p>
   );

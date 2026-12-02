@@ -12,9 +12,10 @@ export default defineConfig({
       compiler: 'jsx',
       jsx: 'react',
       autoInstall: false,
-      // The shell thickens the glyph a step beyond MingCute's own weight.
-      iconCustomizer: (_collection, _icon, props) => {
-        props['data-icon'] = 'mingcute';
+      // Tagging the collection lets styles.css thicken MingCute's filled-outline
+      // glyphs without touching stroke-based sets (tabler and friends).
+      iconCustomizer: (collection, _icon, props) => {
+        props['data-icon'] = collection;
       },
     }),
   ],

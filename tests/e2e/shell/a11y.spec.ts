@@ -3,7 +3,25 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
+import type { Fixtures } from '../support/fixtures';
 import { openApp } from '../support/harness';
+
+const CHAPTER_PARAGRAPH =
+  'A paragraph long enough to make the article scroll inside the reader pane. ';
+
+const chapterFixtures: Fixtures = {
+  ...baseFixtures,
+  details: {
+    ...baseFixtures.details,
+    a1: {
+      ...baseFixtures.details['a1']!,
+      contentHtml: Array.from(
+        { length: 6 },
+        (_value, index) => `<h2>Section ${index + 1}</h2><p>${CHAPTER_PARAGRAPH.repeat(6)}</p>`,
+      ).join(''),
+    },
+  },
+};
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -67,6 +85,14 @@ test('dark mode has no WCAG A/AA violations', async ({ page }) => {
   });
   await openApp(page, baseFixtures);
   await expect(page.locator('html')).toHaveClass(/dark/);
+
+  expectClean(await scan(page));
+});
+
+test('an article with chapters has no WCAG A/AA violations', async ({ page }) => {
+  await openApp(page, chapterFixtures);
+  await page.getByRole('button', { name: /First post/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Article sections' })).toBeVisible();
 
   expectClean(await scan(page));
 });

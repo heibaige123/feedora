@@ -6,21 +6,17 @@ import { useI18n } from '@/shared/i18n';
 export function ReaderEmpty({
   hasFeeds,
   listEmpty,
-  loading,
 }: {
   hasFeeds: boolean;
   listEmpty: boolean;
-  loading: boolean;
 }): ReactElement {
   const { t } = useI18n();
 
   const title = !hasFeeds
     ? t('reader.emptyTitleNoFeeds')
-    : loading
-      ? t('reader.loading')
-      : listEmpty
-        ? t('reader.emptyTitleEmptyView')
-        : t('reader.emptyTitle');
+    : listEmpty
+      ? t('reader.emptyTitleEmptyView')
+      : t('reader.emptyTitle');
 
   return (
     <>
@@ -38,7 +34,7 @@ export function ReaderEmpty({
           <p className="text-xs text-muted-foreground">
             {!hasFeeds
               ? t('reader.emptyHintNoFeeds')
-              : listEmpty && !loading
+              : listEmpty
                 ? t('reader.emptyHintEmptyView')
                 : t('reader.emptyHint')}
           </p>

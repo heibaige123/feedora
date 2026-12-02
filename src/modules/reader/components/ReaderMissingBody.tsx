@@ -1,5 +1,5 @@
-import IconPreview from '~icons/mingcute/app-window-line';
-import IconExternal from '~icons/mingcute/external-link-line';
+import IconPreview from '~icons/tabler/browser';
+import IconExternal from '~icons/tabler/external-link';
 import type { ReactElement } from 'react';
 
 import { OverlayScroll } from '@/shared/components/OverlayScroll';

@@ -12,11 +12,14 @@ import type { ReactElement } from 'react';
 import { ArticleItem } from './ArticleListItem';
 import { FeedIcon } from '@/modules/feeds';
 import { OverlayScroll } from '@/shared/components/OverlayScroll';
+import { useSlowFlag } from '@/shared/hooks/useSlowFlag';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import type { AppError, ArticleRow, FeedSummary } from '@/shared/api/bindings';
+
+const SKELETON_DELAY_MS = 150;
 
 interface ArticleListProps {
   title: string;
@@ -72,6 +75,9 @@ export function ArticleList({
   onDismissError,
 }: ArticleListProps): ReactElement {
   const { t } = useI18n();
+  // A scope switch resolves locally in a few milliseconds; the rows stay until the
+  // new list lands, so the skeleton only shows up when the query is actually slow.
+  const showSkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
 
   return (
     <section
@@ -158,7 +164,7 @@ export function ArticleList({
 
       {error ? <ErrorBanner error={error} onDismiss={onDismissError} /> : null}
 
-      {loading ? (
+      {showSkeleton ? (
         <ListSkeleton />
       ) : articles.length === 0 ? (
         <EmptyState hasFeeds={hasFeeds} onAddFeed={onAddFeed} />
@@ -235,7 +241,7 @@ function ListSkeleton(): ReactElement {
     <div
       aria-busy="true"
       aria-label={t('articles.loadingList')}
-      className="flex flex-col gap-4 p-4"
+      className="flex min-h-0 flex-1 flex-col justify-center gap-4 p-4"
     >
       {[0, 1, 2, 3, 4].map((row) => (
         <div key={row} className="flex flex-col gap-2">

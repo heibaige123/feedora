@@ -30,6 +30,10 @@ test('switching articles swaps the body immediately and shows a skeleton', async
 
   await expect(reader.getByRole('status')).toBeVisible();
   await expect(reader.locator('iframe')).toHaveCount(0);
+  const heights = await reader
+    .locator('[data-slot="skeleton"]')
+    .evaluateAll((bars) => bars.map((bar) => Math.round(bar.getBoundingClientRect().height)));
+  expect(heights.filter((height) => height <= 16).length).toBeGreaterThanOrEqual(12);
   await expect(reader.frameLocator('iframe').getByText('Body')).toBeVisible();
 });
 
@@ -142,6 +146,28 @@ test('the code copy button writes the whole block to the clipboard', async ({ pa
     .toContain('func Baz() string {');
 });
 
+test('switching scope never flashes a loading copy in the reader', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { articles_list: 600 };
+  });
+
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Source Two/ })
+    .click();
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await expect(reader.getByText('No article selected')).toBeVisible();
+  await expect(reader.getByText('Opening…')).toHaveCount(0);
+
+  await expect(
+    page.getByRole('region', { name: 'Article list' }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await expect(reader.getByText('No article selected')).toBeVisible();
+  await expect(reader.getByText('Opening…')).toHaveCount(0);
+});
+
 test('opening mode Browser goes straight to the in-app web preview', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('feedora.preferences.v1', JSON.stringify({ openMode: 'browser' }));
@@ -218,4 +244,57 @@ test('inline code is one step smaller; code blocks stay 13px', async ({ page }) 
       block: 13,
       inlineBackground: expect.not.stringMatching(/rgba\(0, 0, 0, 0\)/),
     });
+});
+
+test('reopening a loaded article skips the refetch', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: /First post/ }).click();
+  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
+  await page.getByRole('button', { name: /Second post/ }).click();
+  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
+
+  const before = (await callsOf(page)).filter((call) => call.cmd === 'article_get').length;
+  await page.getByRole('button', { name: /First post/ }).click();
+  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
+  await expect
+    .poll(async () => (await callsOf(page)).filter((call) => call.cmd === 'article_get').length)
+    .toBe(before);
+});
+
+test('read and star updates do not reload the article body', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: /First post/ }).click();
+  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
+
+  const frame = page.frames().find((candidate) => candidate !== page.mainFrame());
+  if (!frame) throw new Error('reader iframe not found');
+  await frame.evaluate(() => {
+    document.body.dataset.marker = 'kept';
+  });
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await reader.getByRole('button', { name: 'Star' }).click();
+  await expect(reader.getByRole('button', { name: 'Unstar' })).toBeVisible();
+  await reader.getByRole('button', { name: 'Mark as unread' }).click();
+  await expect(reader.getByRole('button', { name: 'Mark as read' })).toBeVisible();
+
+  const marker = await page
+    .frames()
+    .find((candidate) => candidate !== page.mainFrame())
+    ?.evaluate(() => document.body.dataset.marker);
+  expect(marker).toBe('kept');
+});
+
+test('the toolbar stays while the selected body loads', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { article_get: 600 };
+  });
+  await page.getByRole('button', { name: /Third post/ }).click();
+
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await expect(reader.getByRole('button', { name: 'Star' })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Star' })).toBeDisabled();
+  await expect(reader.getByRole('status')).toBeVisible();
+  await expect(page.frameLocator('iframe').getByText('Body')).toBeVisible();
 });

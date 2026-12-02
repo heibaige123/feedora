@@ -51,6 +51,78 @@ test('long titles take three lines and replace the summary with the author', asy
   await expect(row).toContainText('Grace Hopper');
 });
 
+test('a fast scope switch keeps the rows and never paints the skeleton', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { articles_list: 100 };
+  });
+
+  const frames = page.evaluate(async () => {
+    const seen = { skeleton: 0, blank: 0 };
+    const start = performance.now();
+    await new Promise<void>((resolve) => {
+      const tick = (): void => {
+        if (document.querySelector('#article-list [aria-busy="true"]')) seen.skeleton += 1;
+        if (document.querySelectorAll('#article-list li').length === 0) seen.blank += 1;
+        if (performance.now() - start < 260) requestAnimationFrame(tick);
+        else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+    return seen;
+  });
+
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Source Two/ })
+    .click();
+
+  const sampled = await frames;
+  expect(sampled.skeleton).toBe(0);
+  expect(sampled.blank).toBe(0);
+  await expect(
+    page.getByRole('region', { name: 'Article list' }).getByRole('listitem'),
+  ).toHaveCount(1);
+});
+
+test('the loading skeleton sits in the middle of the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, baseFixtures);
+  await page.evaluate(() => {
+    window.__E2E__!.delays = { articles_list: 600 };
+  });
+
+  await page
+    .getByRole('complementary')
+    .getByRole('button', { name: /^Source One/ })
+    .click();
+
+  const list = page.getByRole('region', { name: 'Article list' });
+  const skeleton = list.getByLabel('Loading articles');
+  await expect(skeleton).toBeVisible();
+
+  const geometry = await skeleton.evaluate((el) => {
+    const rows = [...el.children].map((child) => child.getBoundingClientRect());
+    const own = el.getBoundingClientRect();
+    const top = Math.min(...rows.map((row) => row.top));
+    const bottom = Math.max(...rows.map((row) => row.bottom));
+    return {
+      above: top - own.top,
+      below: own.bottom - bottom,
+      contentCenter: (top + bottom) / 2,
+      boxCenter: (own.top + own.bottom) / 2,
+    };
+  });
+
+  expect(geometry.above).toBeGreaterThan(20);
+  expect(Math.abs(geometry.above - geometry.below)).toBeLessThanOrEqual(2);
+  expect(Math.abs(geometry.contentCenter - geometry.boxCenter)).toBeLessThanOrEqual(2);
+
+  await expect(skeleton).toHaveCount(0);
+  await expect(list.getByRole('listitem').first()).toBeVisible();
+});
+
 test('short titles keep a one-line summary', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const articles = [...baseFixtures.articles];

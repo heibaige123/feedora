@@ -1,14 +1,6 @@
-import IconPreview from '~icons/mingcute/app-window-line';
-import IconArrowLeft from '~icons/mingcute/arrow-left-line';
-import IconExternal from '~icons/mingcute/external-link-line';
-import IconCircleFill from '~icons/mingcute/round-fill';
-import IconCircle from '~icons/mingcute/round-line';
-import IconStarFill from '~icons/mingcute/star-fill';
-import IconStarLine from '~icons/mingcute/star-line';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { Button } from '@/shared/ui/button';
 import {
   buildDocument,
   useBlobUrl,
@@ -17,9 +9,10 @@ import {
 } from '@/modules/reader/lib/readerDocument';
 import { ImageLightbox } from './ImageLightbox';
 import { MissingBody } from './ReaderMissingBody';
+import { ReaderBody } from './ReaderBody';
 import { ReaderEmpty } from './ReaderEmpty';
+import { ReaderHeader } from './ReaderHeader';
 import { ReaderSkeleton, ReaderSkeletonBody } from './ReaderSkeleton';
-import { ReaderMeta } from './ReaderMeta';
 import { attachCodeCopy } from '@/modules/reader/lib/readerCopy';
 import { attachLinkTip } from '@/modules/reader/lib/readerLinkTip';
 import { attachImageZoom, type ReaderImage } from '@/modules/reader/lib/readerImages';
@@ -34,16 +27,15 @@ import {
   setPreviewBounds,
   setPreviewVisible,
 } from '@/modules/reader/lib/preview';
-import type { ArticleDetail } from '@/shared/api/bindings';
+import type { ArticleDetail, ArticleRow } from '@/shared/api/bindings';
 import { useI18n } from '@/shared/i18n';
-import { cn } from '@/shared/lib/utils';
 import type { OpenMode } from '@/shared/stores/preferences';
 
 export interface ReaderProps {
   detail: ArticleDetail | null;
+  row: ArticleRow | null;
   options: ReaderOptions;
   openMode: OpenMode;
-  loading: boolean;
   detailLoading: boolean;
   covered: boolean;
   hasFeeds: boolean;
@@ -55,9 +47,9 @@ export interface ReaderProps {
 
 export function Reader({
   detail,
+  row,
   options,
   openMode,
-  loading,
   detailLoading,
   covered,
   hasFeeds,
@@ -74,15 +66,40 @@ export function Reader({
   const [zoomedImage, setZoomedImage] = useState<ReaderImage | null>(null);
   const closeZoom = useCallback(() => setZoomedImage(null), []);
   const openZoom = useCallback((image: ReaderImage) => setZoomedImage(image), []);
+  // isRead/isStarred change the detail object but not the document; keeping them
+  // out of these deps is what stops "mark as read" from reloading the iframe.
   const doc = useMemo(
     () => (detail ? buildDocument(detail, theme, options, locale) : null),
-    [detail, theme, options, locale],
+    [
+      detail?.contentHtml,
+      detail?.summary,
+      detail?.title,
+      detail?.author,
+      detail?.siteName,
+      detail?.feedTitle,
+      detail?.publishedAt,
+      detail?.firstSeenAt,
+      detail?.url,
+      theme.background,
+      theme.dark,
+      options.codeWrap,
+      options.showCodeLanguage,
+      options.highlight,
+      locale,
+    ],
   );
   const src = useBlobUrl(doc);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const previewUrl = detail?.url ?? null;
   const minutes = readingMinutes(detail?.wordCount ?? null);
+  const togglePreview = useCallback(() => {
+    setPreviewError(null);
+    setPreviewOn((current) => !current);
+  }, []);
+  const openOriginal = useCallback(() => {
+    if (previewUrl) void openExternal(previewUrl);
+  }, [previewUrl]);
 
   const coveredRef = useRef(covered);
   useEffect(() => {
@@ -163,86 +180,22 @@ export function Reader({
     <>
       <section
         aria-label={t('reader.sectionLabel')}
-        className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background"
       >
         {detail ? (
           <>
-            <header
-              data-tauri-drag-region="deep"
-              className="titlebar-inset titlebar-inset-when-overlay touch-bar flex h-11 shrink-0 items-center gap-1 border-b border-border pr-3"
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('reader.back')}
-                title={t('reader.back')}
-                className="min-[1080px]:hidden"
-                onClick={onClose}
-              >
-                <IconArrowLeft aria-hidden className="size-[16px]" />
-              </Button>
-              <div className="min-w-0 flex-1 px-1">
-                <ReaderMeta detail={detail} minutes={minutes} error={previewError} />
-              </div>
-              <Button
-                type="button"
-                variant={detail.isStarred ? 'secondary' : 'ghost'}
-                size="icon-sm"
-                aria-label={detail.isStarred ? t('reader.unstar') : t('reader.star')}
-                aria-pressed={detail.isStarred}
-                title={detail.isStarred ? t('reader.unstar') : t('reader.star')}
-                onClick={onToggleStar}
-              >
-                {detail.isStarred ? (
-                  <IconStarFill aria-hidden className="size-[16px] text-primary" />
-                ) : (
-                  <IconStarLine aria-hidden className="size-[16px]" />
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={detail.isRead ? t('articles.markUnread') : t('articles.markRead')}
-                title={detail.isRead ? t('articles.markUnread') : t('articles.markRead')}
-                onClick={onToggleRead}
-              >
-                {detail.isRead ? (
-                  <IconCircle aria-hidden className="size-[16px]" />
-                ) : (
-                  <IconCircleFill aria-hidden className="size-[16px]" />
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant={previewOn ? 'secondary' : 'ghost'}
-                size="icon-sm"
-                aria-label={previewOn ? t('reader.previewClose') : t('reader.preview')}
-                aria-pressed={previewOn}
-                title={previewOn ? t('reader.previewClose') : t('reader.preview')}
-                className={cn(!detail.url && 'invisible')}
-                onClick={() => {
-                  setPreviewError(null);
-                  setPreviewOn((current) => !current);
-                }}
-              >
-                <IconPreview aria-hidden className="size-[16px]" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('reader.openExternal')}
-                title={t('reader.openExternal')}
-                className={cn(!detail.url && 'invisible')}
-                onClick={() => {
-                  if (detail.url) void openExternal(detail.url);
-                }}
-              >
-                <IconExternal aria-hidden className="size-[16px]" />
-              </Button>
-            </header>
+            <ReaderHeader
+              detail={detail}
+              row={row ?? detail}
+              minutes={minutes}
+              previewOn={previewOn}
+              previewError={previewError}
+              onClose={onClose}
+              onToggleStar={onToggleStar}
+              onToggleRead={onToggleRead}
+              onTogglePreview={togglePreview}
+              onOpenExternal={openOriginal}
+            />
 
             {previewOn && detail.url ? (
               <div className="relative min-h-0 flex-1">
@@ -252,31 +205,39 @@ export function Reader({
                 </p>
               </div>
             ) : src ? (
-              <div className="relative min-h-0 flex-1">
-                <iframe
-                  ref={frameRef}
-                  title={t('reader.iframeTitle', { title: detail.title })}
-                  src={src}
-                  sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                  onLoad={() => setReadySrc(src)}
-                  className="h-full w-full border-0"
-                />
-                {readySrc === src ? null : (
-                  <div aria-hidden className="pointer-events-none absolute inset-0">
-                    <ReaderSkeletonBody />
-                  </div>
-                )}
-              </div>
+              <ReaderBody
+                frameRef={frameRef}
+                src={src}
+                ready={readySrc === src}
+                title={detail.title}
+                onLoad={() => setReadySrc(src)}
+              />
             ) : detailLoading ? (
               <ReaderSkeletonBody />
             ) : (
               <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
             )}
           </>
+        ) : detailLoading && row ? (
+          <>
+            <ReaderHeader
+              detail={null}
+              row={row}
+              minutes={null}
+              previewOn={false}
+              previewError={null}
+              onClose={onClose}
+              onToggleStar={onToggleStar}
+              onToggleRead={onToggleRead}
+              onTogglePreview={togglePreview}
+              onOpenExternal={openOriginal}
+            />
+            <ReaderSkeletonBody />
+          </>
         ) : detailLoading ? (
           <ReaderSkeleton />
         ) : (
-          <ReaderEmpty hasFeeds={hasFeeds} listEmpty={listEmpty} loading={loading} />
+          <ReaderEmpty hasFeeds={hasFeeds} listEmpty={listEmpty} />
         )}
       </section>
       {zoomedImage ? (

@@ -320,6 +320,15 @@ to percentages once at mount and back on release.
 - **Reading column.** 44rem max-width, centered, `28px 32px 96px` padding — measured at 17px body size,
   that is ~43 CJK or ~89 Latin characters per line. The column does not widen with the window; extra
   width becomes margin.
+- **Reading progress.** A 2px clay bar across the reader's top edge fills with the body document's scroll
+  ratio; it is `aria-hidden` and `pointer-events-none` so the header stays a drag region. A 48px rail floats
+  over the right margin: a 16px ring plus the percentage at the top, then one 24px row per body heading
+  (never the article title). The active row's dash grows to 16px of clay, the rest stay 10px of soft ink at
+  70% (3:1 on paper) and lift on hover. 24px rows are the WCAG 2.5.8 target floor; when they overflow the
+  pane the rail scrolls, and wheel events over it are forwarded to the body at the list's scroll bounds, so
+  a pointer parked at the right edge still scrolls the article. Section names are a hover/focus pill, never
+  persistent: at any realistic pane width a standing label would sit on the text. Clicking a row scrolls
+  the section 12px below the top (smooth, respecting reduced motion).
 - **Spacing rhythm.** 4px base. Sidebar nav rows use `px-2 py-1.5` (8/6px); article rows use
   `px-4 pt-2.5 pb-3` (16/10/12px); panel padding is 16–20px; gaps inside a row are 8px, between rows 0.
 - **Density.** Two modes, persisted as `<html data-density>`. Comfortable rows use `pt-2.5 pb-3` (≈85px with
@@ -516,6 +525,14 @@ transparent on the block's own fill so the top edge does not read as a lighter b
 hand-written 4-color-plus palette (comment/string/number/keyword/title/attr), not a highlight.js theme
 file: paper-family greys and Ember/Emerald/Amber at the same 55%-ish lightness as the shell accent.
 
+### Loading Skeletons
+
+Bars mirror the content they stand in for and keep its rhythm: 12px bars on a 12px gap, 24px between
+paragraphs, one bar per text line, filled with Rule at 70%. They are **content-sized, never stretched**
+to fill the panel — a `flex-1` line turns the reader into a stack of 30px slabs the moment the window is
+maximised. The block is top-aligned like the article it replaces, and the list's shorter bars reuse the
+same fill so both columns read as one material.
+
 ## Do's and Don'ts
 
 Concrete guardrails taken from the incumbent implementation.
@@ -525,13 +542,15 @@ Concrete guardrails taken from the incumbent implementation.
 - **Do** keep one accent fill per viewport, and let it be the clay wash or a single primary button.
 - **Do** express selection as `{colors.clay-soft}`, with `aria-current` for the semantics.
 - **Do** draw every border at 1px in `{colors.rule}`, and give each edge exactly one owner.
-- **Do** set icons with a size class (`className="size-[16px]"`), 12–20px, MingCute line icons in the
-  application shell; shadcn primitives keep lucide. 16px is the default for toolbar, sidebar-row, menu and
+- **Do** set icons with a size class (`className="size-[16px]"`), 12–20px, line icons from Iconify in the
+  application shell — MingCute by default, `tabler`/`lucide` when their glyph says the thing better;
+  shadcn primitives keep lucide. 16px is the default for toolbar, sidebar-row, menu and
   dialog glyphs; 12–15px only inside dense status lines, 20px only in empty-state discs.
 - **Do** remember that MingCute's "line" icons are filled outline shapes, not strokes: they cannot be
   thickened with `stroke-width`, so weight comes from size (13px → 16px) plus one hairline stroke
   (`[data-icon='mingcute'] path`, 0.6 unit on the 24px grid) applied by `iconCustomizer` in
-  `vite.config.ts`. Do not add the fill variants just to look heavier.
+  `vite.config.ts`, which tags every svg with its collection name. Stroke-based sets keep their own
+  stroke and must not pick up that hairline. Do not add the fill variants just to look heavier.
 - **Do** use `tabular-nums` on any number that updates, and `truncate` + `title` on any row label.
 - **Do** give every column a 44px bar in every state, and `data-tauri-drag-region="deep"` on it.
 - **Do** keep 11px for meta and 13px for content; reach for weight and ink/soft-ink before adding a size.

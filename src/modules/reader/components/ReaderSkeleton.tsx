@@ -9,6 +9,7 @@ const PARAGRAPHS = [
   ['w-full', 'w-11/12', 'w-full', 'w-4/5', 'w-full'],
   ['w-full', 'w-10/12', 'w-full', 'w-3/4', 'w-2/3'],
   ['w-full', 'w-11/12', 'w-4/5', 'w-full', 'w-1/2'],
+  ['w-full', 'w-10/12', 'w-full', 'w-11/12', 'w-3/4'],
 ] as const;
 
 export function ReaderSkeletonBody(): ReactElement {
@@ -20,15 +21,15 @@ export function ReaderSkeletonBody(): ReactElement {
       aria-label={t('reader.loading')}
       className="flex size-full justify-center overflow-hidden bg-background px-8"
     >
-      <div className="flex size-full max-w-[44rem] flex-col justify-center py-10">
+      <div className="flex size-full max-w-[44rem] flex-col py-10">
         <Skeleton className={`h-8 w-11/12 shrink-0 ${TONE}`} />
         <Skeleton className={`mt-3 h-8 w-2/3 shrink-0 ${TONE}`} />
         <Skeleton className={`mt-5 h-3 w-2/5 shrink-0 ${TONE}`} />
-        <div className="mt-8 flex min-h-0 flex-1 flex-col gap-3">
-          {PARAGRAPHS.map((lines, index) => (
-            <div key={index} className="flex min-h-0 flex-1 flex-col justify-between gap-3">
-              {lines.map((width) => (
-                <Skeleton key={width} className={`min-h-2.5 flex-1 ${width} ${TONE}`} />
+        <div className="mt-8 flex flex-col gap-6">
+          {PARAGRAPHS.map((lines, paragraph) => (
+            <div key={paragraph} className="flex flex-col gap-3">
+              {lines.map((width, line) => (
+                <Skeleton key={line} className={`h-3 shrink-0 ${width} ${TONE}`} />
               ))}
             </div>
           ))}

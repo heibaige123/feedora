@@ -44,6 +44,9 @@ Social, comments, recommendation algorithms, cloud sync, podcast/video playback,
 | Article list header | **Feed avatar + name on the left; refresh feed, unread only, and mark all read on the right** | Mark all read is scoped to the current feed/group/tag/view and never spills into the rest of the library; refresh only appears for a single feed |
 | Opening an article | **The body area switches to a skeleton immediately**; the previous article's body never stays on screen while `article_get` runs | Clicks feel instant even on large bodies; stale out-of-order responses are ignored |
 | Article rows | **Three-line title; when it fills all three lines the summary is replaced by the author** | Long titles stay scannable without pushing the row taller or truncating at two lines |
+| Reopening an article | **The last 20 details stay cached, so reopening is synchronous: no skeleton, no `article_get`** | Re-reading something from the list never flashes the reader; mark-read/star patch the header and list without rebuilding the body |
+| Reading progress | **A 2px bar at the reader's top edge, plus a right-edge rail with a ring + percentage and one tick per body heading** | A long piece answers "how much is left" and "jump to a section" without leaving the reader; section names appear on hover/focus only, so they never sit on the text |
+| Switching a subscription / view | **The list keeps the previous rows until the new page lands; the skeleton only appears once the query has run for 150ms. The reader never shows an "Opening…" copy — its empty state keeps one stable line** | A local query resolves inside a frame, so painting the skeleton or a loading title there is a two-frame flash on every switch |
 
 ## What is missing right now (honest list)
 

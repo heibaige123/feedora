@@ -224,6 +224,9 @@ importers:
       '@iconify-json/mingcute':
         specifier: 1.2.10
         version: 1.2.10
+      '@iconify-json/tabler':
+        specifier: 1.2.48
+        version: 1.2.48
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
@@ -671,6 +674,9 @@ packages:
 
   '@iconify-json/mingcute@1.2.10':
     resolution: {integrity: sha512-TK1iGbnEpR8vcM3VMbKxWT2V3+PN1EYorh0HV4V5Fi4mF+2i/PRG4IJi84Sdu2jIMAqeYghN1wiAUOu8R7EPCg==}
+
+  '@iconify-json/tabler@1.2.48':
+    resolution: {integrity: sha512-ch46eIJ82lWPNML3IKjBlxRwJI1iHyllP/zJFphANyBsS2EWDntL+pRe7G0Cn7/46wJ0zgZiJqp84o/WHF3Eug==}
 
   '@iconify/types@2.0.0':
     resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
@@ -4399,6 +4405,10 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@iconify-json/mingcute@1.2.10':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/tabler@1.2.48':
     dependencies:
       '@iconify/types': 2.0.0
 

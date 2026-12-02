@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { transformCodeBlocks } from './codeBlocks';
 import type { ReaderOptions } from './codeBlocks';
@@ -42,7 +42,9 @@ export function useReaderTheme(): ReaderTheme {
 export function useBlobUrl(doc: string | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Layout effect: the iframe has to mount in the same commit as the document,
+  // otherwise every article renders one painted frame of the body skeleton.
+  useLayoutEffect(() => {
     if (!doc) {
       setUrl(null);
       return () => {};

@@ -89,6 +89,8 @@ export const zhUi = {
   'reader.unknownFeed': '未知来源',
   'reader.codeCopy': '复制代码',
   'reader.codeCopied': '已复制',
+  'reader.sections': '文章章节',
+  'reader.progress': '阅读进度 {percent}%',
 
   'time.unknown': '时间未知',
   'time.justNow': '刚刚',
@@ -130,7 +132,7 @@ export const zhUi = {
   'settings.reading.openMode.title': '打开方式',
   'settings.reading.openMode': '打开文章',
   'settings.reading.openMode.hint':
-    '「浏览器」用应用内嵌的 webview 打开原站页面；交系统浏览器走地球按钮',
+    '「浏览器」用应用内嵌的 webview 打开原站页面；工具栏的跳出箭头把它交给系统浏览器',
   'settings.reading.openMode.reader': '阅读视图',
   'settings.reading.openMode.browser': '浏览器',
   'settings.reading.code.title': '代码块',

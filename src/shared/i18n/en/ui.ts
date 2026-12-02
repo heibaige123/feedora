@@ -94,6 +94,8 @@ export const enUi: Record<MessageKey, string> = {
   'reader.unknownFeed': 'Unknown source',
   'reader.codeCopy': 'Copy code',
   'reader.codeCopied': 'Copied',
+  'reader.sections': 'Article sections',
+  'reader.progress': 'Reading progress {percent}%',
 
   'time.unknown': 'Unknown time',
   'time.justNow': 'just now',
@@ -136,7 +138,7 @@ export const enUi: Record<MessageKey, string> = {
   'settings.reading.openMode.title': 'Opening',
   'settings.reading.openMode': 'Open article in',
   'settings.reading.openMode.hint':
-    '“Browser” opens the original page in the built-in webview; the globe button sends it to your system browser',
+    '“Browser” opens the original page in the built-in webview; the arrow-out button in the toolbar hands it to your system browser',
   'settings.reading.openMode.reader': 'Reader',
   'settings.reading.openMode.browser': 'Browser',
   'settings.reading.code.title': 'Code blocks',

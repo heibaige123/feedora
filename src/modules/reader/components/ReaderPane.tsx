@@ -23,8 +23,8 @@ export function ReaderPane({ library, options, openMode, covered }: ReaderPanePr
     <ReaderColumn
       selected={library.selectedId !== null}
       detail={library.detail}
+      row={selectedArticle}
       options={options}
-      loading={library.loading}
       detailLoading={library.detailLoading}
       openMode={openMode}
       covered={covered}

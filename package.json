@@ -53,6 +53,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@iconify-json/mingcute": "1.2.10",
+    "@iconify-json/tabler": "1.2.48",
     "@playwright/test": "1.65.1",
     "@svgr/core": "8.1.0",
     "@svgr/plugin-jsx": "8.1.0",
