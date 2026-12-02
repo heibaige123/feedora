@@ -5,7 +5,11 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 const TONE = 'bg-border/70';
 
-const PARAGRAPH_WIDTHS = ['w-full', 'w-11/12', 'w-full', 'w-4/5', 'w-full', 'w-2/3'] as const;
+const PARAGRAPHS = [
+  ['w-full', 'w-11/12', 'w-full', 'w-4/5', 'w-full'],
+  ['w-full', 'w-10/12', 'w-full', 'w-3/4', 'w-2/3'],
+  ['w-full', 'w-11/12', 'w-4/5', 'w-full', 'w-1/2'],
+] as const;
 
 export function ReaderSkeletonBody(): ReactElement {
   const { t } = useI18n();
@@ -14,15 +18,19 @@ export function ReaderSkeletonBody(): ReactElement {
     <div
       role="status"
       aria-label={t('reader.loading')}
-      className="h-full w-full overflow-hidden bg-background"
+      className="flex h-full w-full justify-center overflow-hidden bg-background px-8"
     >
-      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-3 px-8 pt-7">
-        <Skeleton className={`h-7 w-11/12 ${TONE}`} />
-        <Skeleton className={`h-7 w-2/3 ${TONE}`} />
-        <Skeleton className={`mt-2 h-3 w-2/5 ${TONE}`} />
-        <div className="mt-6 flex flex-col gap-3">
-          {PARAGRAPH_WIDTHS.map((width) => (
-            <Skeleton key={width} className={`h-3.5 ${width} ${TONE}`} />
+      <div className="flex h-full w-full max-w-[44rem] flex-col justify-center py-10">
+        <Skeleton className={`h-8 w-11/12 shrink-0 ${TONE}`} />
+        <Skeleton className={`mt-3 h-8 w-2/3 shrink-0 ${TONE}`} />
+        <Skeleton className={`mt-5 h-3 w-2/5 shrink-0 ${TONE}`} />
+        <div className="mt-8 flex min-h-0 flex-1 flex-col gap-3">
+          {PARAGRAPHS.map((lines, index) => (
+            <div key={index} className="flex min-h-0 flex-1 flex-col justify-between gap-3">
+              {lines.map((width) => (
+                <Skeleton key={width} className={`min-h-2.5 flex-1 ${width} ${TONE}`} />
+              ))}
+            </div>
           ))}
         </div>
       </div>
