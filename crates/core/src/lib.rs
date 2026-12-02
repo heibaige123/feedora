@@ -122,7 +122,12 @@ impl Core {
         let items = self
             .db
             .with_conn(|conn| repo::articles::list(conn, &filter))?;
-        let counts = self.db.with_conn(repo::articles::counts)?;
+        // Pagination only appends rows: the counters are already on screen.
+        let counts = if filter.offset == 0 {
+            Some(self.db.with_conn(repo::articles::counts)?)
+        } else {
+            None
+        };
         Ok(ArticleListResult { items, counts })
     }
 

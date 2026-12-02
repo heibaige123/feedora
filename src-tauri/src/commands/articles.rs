@@ -119,6 +119,10 @@ pub fn preview_open(window: tauri::Window, url: String, bounds: PreviewBounds) -
     let rect = bounds.rect(&window);
 
     if let Some(existing) = preview_webview(&window) {
+        // The previous preview may still be open: reuse it, but point it at this URL.
+        existing.navigate(parsed).map_err(|source| {
+            AppError::internal("Could not open the web preview").with_source(source)
+        })?;
         return apply_bounds(&existing, rect);
     }
 

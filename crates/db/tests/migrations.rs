@@ -3,7 +3,7 @@
 use feedora_db::{Database, LATEST_VERSION, migrate_conn};
 use feedora_shared::{AppError, AppErrorCode};
 
-const BUSINESS_TABLES: [&str; 9] = [
+const BUSINESS_TABLES: [&str; 7] = [
     "categories",
     "feeds",
     "articles",
@@ -11,8 +11,6 @@ const BUSINESS_TABLES: [&str; 9] = [
     "reading_states",
     "article_contents",
     "feed_fetch_logs",
-    "app_settings",
-    "filter_rules",
 ];
 
 fn db_error(source: rusqlite::Error) -> AppError {
@@ -57,7 +55,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 4);
+    assert_eq!(LATEST_VERSION, 5);
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {
@@ -208,8 +206,8 @@ fn foreign_keys_are_enforced() {
         )
         .map_err(db_error)?;
         conn.execute(
-            "INSERT INTO feed_entries (id, feed_id, article_id, entry_key, title, fetched_at, created_at)
-             VALUES ('e1', 'f1', 'a1', 'guid:1', 'An article',
+            "INSERT INTO feed_entries (id, feed_id, article_id, entry_key, fetched_at, created_at)
+             VALUES ('e1', 'f1', 'a1', 'guid:1',
                      '2026-11-30T00:00:00.000Z', '2026-11-30T00:00:00.000Z')",
             [],
         )
@@ -284,4 +282,28 @@ fn orphan_articles_are_pruned_when_a_v3_database_upgrades() {
         Ok(())
     })
     .expect("read back");
+}
+
+#[test]
+fn snapshot_writes_a_readable_copy() {
+    let db = migrated_db();
+    let target = std::env::temp_dir().join(format!(
+        "feedora-snapshot-{}-{}.db",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system time before UNIX epoch")
+            .as_nanos()
+    ));
+
+    db.snapshot(&target).expect("write snapshot");
+
+    let copy = Database::open(&target).expect("open the copy");
+    assert_eq!(
+        copy.schema_version().expect("read schema version"),
+        LATEST_VERSION
+    );
+
+    drop(copy);
+    std::fs::remove_file(&target).expect("remove snapshot");
 }

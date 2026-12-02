@@ -89,6 +89,24 @@ baseFixtures.details.a1 = {
   wordCount: 20,
 };
 
+export const PARAGRAPH =
+  'A paragraph long enough to make the article scroll inside the reader pane. ';
+
+// Twenty sections: long enough that every outline/progress case has room to scroll.
+export const longBodyFixtures: Fixtures = {
+  ...baseFixtures,
+  details: {
+    ...baseFixtures.details,
+    a1: {
+      ...baseFixtures.details['a1'],
+      contentHtml: Array.from(
+        { length: 20 },
+        (_value, index) => `<h2>Section ${index + 1}</h2><p>${PARAGRAPH.repeat(6)}</p>`,
+      ).join(''),
+    },
+  },
+};
+
 export function manyArticles(count: number): ArticleRow[] {
   return Array.from({ length: count }, (_, index) =>
     article({ id: `p${index}`, title: `Post ${index + 1}` }, index),

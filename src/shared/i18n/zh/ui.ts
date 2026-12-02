@@ -67,6 +67,7 @@ export const zhUi = {
 
   'reader.sectionLabel': '阅读区',
   'reader.imagePreview': '图片预览',
+  'reader.imageZoomReset': '恢复原始大小',
   'reader.back': '返回列表',
   'reader.star': '收藏',
   'reader.unstar': '取消收藏',

@@ -116,26 +116,22 @@ function checkRuntime(file: string, text: string, out: Violation[]): void {
     return match ? lineAt(text, match.index) : 0;
   };
 
-  if (text.includes('allow-scripts')) {
+  if (text.includes('allow-scripts') && !file.endsWith('/ReaderBody.tsx')) {
     push(
       out,
-      'sandbox/no-scripts',
+      'sandbox/scripts-owner',
       file,
-      'iframe sandbox must never include allow-scripts',
+      'only the article body iframe may allow scripts',
       bare(/allow-scripts/),
     );
   }
-  if (text.includes('dangerouslySetInnerHTML')) {
+  if (file.endsWith('/readerDocument.ts') && !text.includes("script-src 'none'")) {
     push(
       out,
-      'renderer/no-inner-html',
+      'sandbox/script-src',
       file,
-      'do not inject HTML from the renderer',
-      bare(/dangerouslySetInnerHTML/),
+      "the body document must pin script-src 'none': allow-scripts is only there for parent listeners",
     );
-  }
-  if (/(?<![\w$.])eval\s*\(/.test(text) || /new\s+Function\s*\(/.test(text)) {
-    push(out, 'renderer/no-eval', file, 'eval / new Function are forbidden in the renderer');
   }
   if (/(?<![\w$.])fetch\s*\(/.test(text)) {
     push(

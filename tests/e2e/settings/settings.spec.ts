@@ -141,7 +141,9 @@ test('pressing a settings nav item changes only the background', async ({ page }
   expect(selected.color).toBe(unselected.color);
 });
 
-test('narrow screens switch settings to one column with a horizontal nav', async ({ page }) => {
+test('narrow screens turn settings into a full-screen sheet with a horizontal nav', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Open sidebar' }).click();
@@ -151,8 +153,12 @@ test('narrow screens switch settings to one column with a horizontal nav', async
   await expect(dialog.getByRole('heading', { name: 'Settings' })).toBeVisible();
 
   await expect
-    .poll(async () => Math.round((await dialog.boundingBox())?.width ?? 0))
-    .toBeGreaterThan(350);
+    .poll(async () => {
+      const rect = await dialog.boundingBox();
+      return [rect?.x, rect?.y, rect?.width, rect?.height].map((value) => Math.round(value ?? -1));
+    })
+    .toEqual([0, 0, 390, 844]);
+  expect(await dialog.evaluate((node) => getComputedStyle(node).borderRadius)).toBe('0px');
 
   const navY = await Promise.all(
     ['Appearance', 'Reading', 'Refresh', 'Data', 'About'].map(async (label) =>
@@ -169,4 +175,22 @@ test('narrow screens switch settings to one column with a horizontal nav', async
   const footer = await dialog.getByRole('button', { name: 'Done' }).boundingBox();
   expect((footer?.y ?? 0) + (footer?.height ?? 0)).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await page.setViewportSize({ width: 740, height: 660 });
+  await expect.poll(async () => Math.round((await dialog.boundingBox())?.width ?? 0)).toBe(740);
+});
+
+test('above the drawer breakpoint settings is a centred card again', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Settings' })).toBeVisible();
+
+  await expect.poll(async () => Math.round((await dialog.boundingBox())?.width ?? 0)).toBe(680);
+  const box = await dialog.boundingBox();
+  expect((box?.x ?? 0) > 0).toBe(true);
+  expect(Math.round(box?.height ?? 0)).toBeLessThan(720);
+  expect(await dialog.evaluate((node) => getComputedStyle(node).borderRadius)).not.toBe('0px');
 });

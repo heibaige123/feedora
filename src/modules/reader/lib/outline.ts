@@ -7,6 +7,21 @@ const MAX_LABEL = 160;
 
 const HEADING_SELECTOR = '.body h1, .body h2, .body h3, .body h4, .body h5, .body h6';
 
+const READING_LINE_MIN = 64;
+const READING_LINE_MAX = 360;
+// The rail marks the section the reader is *looking at*, not the last heading that
+// crossed the top edge: at 64px the highlight only moved once a heading had already
+// been read through, which reads as a dead rail.
+const READING_LINE_RATIO = 0.4;
+
+export function readingLine(clientHeight: number): number {
+  if (!Number.isFinite(clientHeight) || clientHeight <= 0) return READING_LINE_MIN;
+  return Math.min(
+    READING_LINE_MAX,
+    Math.max(READING_LINE_MIN, Math.round(clientHeight * READING_LINE_RATIO)),
+  );
+}
+
 export function progressRatio(
   scrollTop: number,
   scrollHeight: number,
@@ -18,10 +33,54 @@ export function progressRatio(
   return Math.min(1, Math.max(0, scrollTop / range));
 }
 
+export interface ScrollBox {
+  element: Element;
+  top: number;
+  scrollHeight: number;
+  clientHeight: number;
+}
+
+// The reading document scrolls on `html`, but a document that hands the scrolling
+// to `body` makes `scrollingElement.scrollTop` read a frozen 0. Whichever box
+// actually overflows owns the position.
+const overflowOf = (element: Element): number => element.scrollHeight - element.clientHeight;
+
+export function scrollingElementOf(scrolling: Element, body: Element | null): Element {
+  if (!body) return scrolling;
+  return overflowOf(body) > overflowOf(scrolling) ? body : scrolling;
+}
+
+export function scrollBoxOf(doc: Document): ScrollBox {
+  const scrolling = doc.scrollingElement ?? doc.documentElement;
+  const element = scrollingElementOf(scrolling, doc.body);
+  return {
+    element,
+    top: element.scrollTop,
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  };
+}
+
+export interface ScrollMark {
+  height: number;
+  offset: number;
+}
+
+export function scrollMarkOf(box: ScrollBox, minHeight = 32): ScrollMark {
+  const range = box.scrollHeight - box.clientHeight;
+  if (range <= 0) return { height: 0, offset: 0 };
+  const height = Math.max(
+    minHeight,
+    Math.round((box.clientHeight * box.clientHeight) / box.scrollHeight),
+  );
+  const offset = Math.round((box.top / range) * (box.clientHeight - height));
+  return { height, offset };
+}
+
 export function activeSectionIndex(
   tops: readonly number[],
   scrollTop: number,
-  offset = 64,
+  offset = READING_LINE_MIN,
 ): number {
   let active = -1;
   for (let index = 0; index < tops.length; index += 1) {

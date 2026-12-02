@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
   "jsPlugins": ["oxlint-tailwindcss"],
   "settings": {
     "tailwindcss": {
@@ -39,6 +40,16 @@
       }
     ],
     "no-empty": "error",
+    "no-eval": "error",
+    "no-new-func": "error",
+    "react/no-danger": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/set-state-in-effect": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/refs": "off",
+    "react/memo-dependencies": "off",
+    "react/no-array-index-key": "off",
+    "react-hooks/exhaustive-deps": "off",
     "no-lone-blocks": "error",
     "no-self-compare": "error",
     "no-unneeded-ternary": "error",
@@ -87,8 +98,11 @@
     "dist/**",
     "src-tauri/**",
     "node_modules/**",
+    "playwright-report/**",
+    "test-results/**",
     "src/shared/ui/**",
     "src/shared/api/bindings.ts",
-    ".agents/**"
+    ".agents/**",
+    ".claude/**"
   ]
 }

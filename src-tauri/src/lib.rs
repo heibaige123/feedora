@@ -86,7 +86,6 @@ pub fn run() {
     )]
     shell
         .invoke_handler(builder.invoke_handler())
-        .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
             platform::window::create(app.handle())?;

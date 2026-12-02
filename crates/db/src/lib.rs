@@ -93,6 +93,15 @@ impl Database {
         f(&conn)
     }
 
+    pub fn snapshot(&self, destination: &Path) -> AppResult<()> {
+        // VACUUM INTO writes one consistent file, so a live WAL needs no copying.
+        self.with_conn(|conn| {
+            conn.execute("VACUUM INTO ?1", [destination.to_string_lossy().as_ref()])
+                .map_err(db_error("Could not write the database snapshot"))?;
+            Ok(())
+        })
+    }
+
     fn lock(&self) -> AppResult<MutexGuard<'_, Connection>> {
         self.conn.lock().map_err(|_| {
             AppError::database("Database connection is in a bad state — restart the app")

@@ -118,12 +118,6 @@ mod tests {
             feed_id: feed_id.to_string(),
             article_id: article_id.to_string(),
             entry_key: id.to_string(),
-            guid: None,
-            url: None,
-            title: "Title".to_string(),
-            summary: None,
-            author: None,
-            published_at: None,
             fetched_at: NOW.to_string(),
             created_at: NOW.to_string(),
         }

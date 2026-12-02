@@ -6,10 +6,7 @@ const TRACKING_PARAMS: &[&str] = &[
     "igshid",
     "mc_cid",
     "mc_eid",
-    "ref",
-    "ref_src",
     "spm",
-    "source",
     "utm_campaign",
     "utm_content",
     "utm_medium",
@@ -111,6 +108,19 @@ mod tests {
         assert_eq!(
             canonical_url_hash("https://EXAMPLE.com/post?utm_source=x"),
             canonical_url_hash("https://example.com/post")
+        );
+    }
+
+    #[test]
+    fn source_and_ref_stay_because_sites_use_them_as_ids() {
+        assert_ne!(
+            canonical_url_hash("https://example.com/post?source=mail"),
+            canonical_url_hash("https://example.com/post?source=web"),
+            "different source values must not collapse into one article"
+        );
+        assert_ne!(
+            canonical_url_hash("https://example.com/post?ref=1"),
+            canonical_url_hash("https://example.com/post?ref=2")
         );
     }
 }

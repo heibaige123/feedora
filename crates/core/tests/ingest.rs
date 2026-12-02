@@ -89,7 +89,7 @@ fn ingest_is_idempotent_and_counts_unread() {
         })
         .expect("list");
     assert_eq!(result.items.len(), 2);
-    assert_eq!(result.counts.unread, 2);
+    assert_eq!(result.counts.as_ref().expect("counts").unread, 2);
     assert_eq!(result.items[0].title, "First post");
     assert_eq!(result.items[0].feed_title.as_deref(), Some("Test feed"));
 }
@@ -127,8 +127,8 @@ fn read_state_is_reflected_in_counts_and_filters() {
         })
         .expect("unread list");
     assert_eq!(unread.items.len(), 1);
-    assert_eq!(unread.counts.unread, 1);
-    assert_eq!(unread.counts.starred, 1);
+    assert_eq!(unread.counts.as_ref().expect("counts").unread, 1);
+    assert_eq!(unread.counts.as_ref().expect("counts").starred, 1);
 
     let starred = core
         .list_articles(&ArticleQuery {
@@ -156,7 +156,7 @@ fn read_state_is_reflected_in_counts_and_filters() {
         })
         .expect("unread list");
     assert_eq!(unread.items.len(), 2);
-    assert_eq!(unread.counts.starred, 1);
+    assert_eq!(unread.counts.as_ref().expect("counts").starred, 1);
 }
 
 #[test]
@@ -235,8 +235,8 @@ fn removing_a_feed_clears_its_articles() {
         after.items.is_empty(),
         "articles of a removed feed must disappear from every view"
     );
-    assert_eq!(after.counts.unread, 0);
-    assert_eq!(after.counts.total, 0);
+    assert_eq!(after.counts.as_ref().expect("counts").unread, 0);
+    assert_eq!(after.counts.as_ref().expect("counts").total, 0);
 }
 
 #[test]
@@ -257,5 +257,5 @@ fn removing_one_feed_keeps_articles_shared_with_another() {
         "another feed still references the article, so it must stay"
     );
     assert_eq!(after.items[0].feed_id.as_deref(), Some("f2"));
-    assert_eq!(after.counts.total, 2);
+    assert_eq!(after.counts.as_ref().expect("counts").total, 2);
 }

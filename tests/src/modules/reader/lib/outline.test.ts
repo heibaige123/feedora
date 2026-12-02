@@ -7,9 +7,13 @@ import {
   collectSections,
   describeSection,
   progressRatio,
+  readingLine,
   sameSections,
+  scrollMarkOf,
+  scrollingElementOf,
   sectionTop,
 } from '@/modules/reader/lib/outline';
+import type { ScrollBox } from '@/modules/reader/lib/outline';
 
 function makeDoc(html: string): Document {
   const doc = document.implementation.createHTMLDocument('outline');
@@ -34,6 +38,60 @@ describe('progressRatio', () => {
     expect(progressRatio(900, 1000, 800)).toBe(1);
     expect(progressRatio(Number.NaN, 1000, 800)).toBe(0);
     expect(progressRatio(10, Number.NaN, 800)).toBe(1);
+  });
+});
+
+describe('readingLine', () => {
+  it('sits in the lower part of the viewport', () => {
+    expect(readingLine(600)).toBe(240);
+    expect(readingLine(800)).toBe(320);
+  });
+
+  it('keeps a floor and a ceiling for tiny and huge panes', () => {
+    expect(readingLine(120)).toBe(64);
+    expect(readingLine(0)).toBe(64);
+    expect(readingLine(Number.NaN)).toBe(64);
+    expect(readingLine(4000)).toBe(360);
+  });
+});
+
+function scrollBox(top: number, scrollHeight: number, clientHeight: number): ScrollBox {
+  return { element: document.createElement('div'), top, scrollHeight, clientHeight };
+}
+
+function box(scrollHeight: number, clientHeight: number): HTMLElement {
+  const element = document.createElement('div');
+  Object.defineProperties(element, {
+    scrollHeight: { configurable: true, value: scrollHeight },
+    clientHeight: { configurable: true, value: clientHeight },
+  });
+  return element;
+}
+
+describe('scrollingElementOf', () => {
+  it('follows the box that actually overflows', () => {
+    const html = box(900, 900);
+    const body = box(6000, 900);
+    expect(scrollingElementOf(html, body)).toBe(body);
+  });
+
+  it('stays on the scrolling element when it is the one overflowing', () => {
+    const html = box(6000, 900);
+    const body = box(6000, 6000);
+    expect(scrollingElementOf(html, body)).toBe(html);
+    expect(scrollingElementOf(html, null)).toBe(html);
+  });
+});
+
+describe('scrollMarkOf', () => {
+  it('scales the thumb to the visible share and never below the floor', () => {
+    expect(scrollMarkOf(scrollBox(0, 4000, 800))).toEqual({ height: 160, offset: 0 });
+    expect(scrollMarkOf(scrollBox(3200, 4000, 800))).toEqual({ height: 160, offset: 640 });
+    expect(scrollMarkOf(scrollBox(0, 8000, 300), 32)).toEqual({ height: 32, offset: 0 });
+  });
+
+  it('draws nothing when the document fits', () => {
+    expect(scrollMarkOf(scrollBox(0, 800, 800))).toEqual({ height: 0, offset: 0 });
   });
 });
 

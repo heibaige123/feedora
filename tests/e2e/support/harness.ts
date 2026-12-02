@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 
 import type { Fixtures } from './fixtures';
 import { feedTemplate } from './fixtures';
@@ -22,6 +22,13 @@ export async function openApp(page: Page, fixtures: Fixtures): Promise<void> {
 export async function chooseOption(page: Page, label: string, option: string): Promise<void> {
   await page.getByRole('combobox', { name: label }).click();
   await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+export function bodyFrame(page: Page): Frame {
+  const frames = page.frames().filter((candidate) => candidate !== page.mainFrame());
+  const frame = frames.find((candidate) => candidate.url().startsWith('blob:')) ?? frames[0];
+  if (!frame) throw new Error('reader iframe not found');
+  return frame;
 }
 
 export function callsOf(page: Page): Promise<Call[]> {

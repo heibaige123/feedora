@@ -7,5 +7,15 @@
     "stylesheet": "./src/styles.css",
     "functions": ["cn", "cva"]
   },
-  "ignorePatterns": ["src/shared/ui/", "dist/", "src/shared/api/bindings.ts", ".agents/"]
+  "ignorePatterns": [
+    "src/shared/ui/",
+    "dist/",
+    "playwright-report/",
+    "test-results/",
+    "src/shared/api/bindings.ts",
+    "skills-lock.json",
+    "**/*.md",
+    ".agents/",
+    ".claude/"
+  ]
 }

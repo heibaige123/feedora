@@ -19,46 +19,51 @@ export function MissingBody({
   const { t, locale } = useI18n();
 
   return (
-    <OverlayScroll className="min-h-0 flex-1">
-      <div className="mx-auto w-full max-w-[44rem] px-8 pt-8 pb-20 select-text">
+    <OverlayScroll
+      className="min-h-0 flex-1"
+      contentClassName="flex min-h-full flex-col justify-center"
+    >
+      <div data-reader-summary="" className="mx-auto w-full max-w-[34rem] px-8 py-12 select-text">
         <h1 className="text-2xl leading-snug font-semibold tracking-tight">{detail.title}</h1>
         <p className="mt-2 text-xs text-muted-foreground">
           {detail.author ?? ''}
           {detail.author ? ' · ' : ''}
           {formatDateTime(detail.publishedAt ?? detail.firstSeenAt, locale)}
         </p>
-        <p className="mt-6 rounded-md border border-border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+        {detail.summary ? (
+          <p className="mt-6 text-[15px] leading-relaxed whitespace-pre-line">{detail.summary}</p>
+        ) : null}
+        <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
           {t('reader.missingBody')}
         </p>
-        {detail.summary ? (
-          <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line">{detail.summary}</p>
-        ) : null}
-        {detail.url ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-5 mr-2 gap-1.5"
-            onClick={onPreview}
-          >
-            <IconPreview aria-hidden className="size-[15px]" />
-            {t('reader.missingPreview')}
-          </Button>
-        ) : null}
-        {detail.url ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-5 gap-1.5"
-            onClick={() => {
-              if (detail.url) void openExternal(detail.url);
-            }}
-          >
-            <IconExternal aria-hidden className="size-[15px]" />
-            {t('reader.openExternal')}
-          </Button>
-        ) : null}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {detail.url ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={onPreview}
+            >
+              <IconPreview aria-hidden className="size-[15px]" />
+              {t('reader.missingPreview')}
+            </Button>
+          ) : null}
+          {detail.url ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                if (detail.url) void openExternal(detail.url);
+              }}
+            >
+              <IconExternal aria-hidden className="size-[15px]" />
+              {t('reader.openExternal')}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </OverlayScroll>
   );

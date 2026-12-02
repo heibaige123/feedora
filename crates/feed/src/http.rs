@@ -89,7 +89,7 @@ impl FeedClient {
         conditional: Option<&Conditional>,
         max_bytes: usize,
     ) -> AppResult<Fetched> {
-        let Some(response) = self.send(url, conditional).await? else {
+        let Some(mut response) = self.send(url, conditional).await? else {
             return Ok(Fetched::NotModified);
         };
         let status = response.status();
@@ -102,12 +102,17 @@ impl FeedClient {
             return Err(oversize(max_bytes));
         }
 
-        let body = response
-            .bytes()
+        // Chunked responses carry no Content-Length: the cap must stop the read,
+        // not check the buffer afterwards.
+        let mut body = Vec::with_capacity(64 * 1024);
+        while let Some(chunk) = response
+            .chunk()
             .await
-            .map_err(|source| network_error(url, &source))?;
-        if body.len() > max_bytes {
-            return Err(oversize(max_bytes));
+            .map_err(|source| network_error(url, &source))?
+        {
+            if append_capped(&mut body, &chunk, max_bytes) {
+                return Err(oversize(max_bytes));
+            }
         }
 
         Ok(Fetched::Ok(meta.finish(status.as_u16(), body.to_vec())))
@@ -225,6 +230,14 @@ impl ResponseMeta {
     }
 }
 
+fn append_capped(body: &mut Vec<u8>, chunk: &[u8], max_bytes: usize) -> bool {
+    if body.len() + chunk.len() > max_bytes {
+        return true;
+    }
+    body.extend_from_slice(chunk);
+    false
+}
+
 fn oversize(max_bytes: usize) -> AppError {
     let limit = if max_bytes >= 1024 * 1024 {
         format!("{} MB", max_bytes / (1024 * 1024))
@@ -273,6 +286,18 @@ fn status_error(url: &str, status: reqwest::StatusCode) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stops_a_body_that_crosses_the_cap() {
+        let mut body = Vec::new();
+        assert!(!append_capped(&mut body, b"abc", 4));
+        assert!(!append_capped(&mut body, b"d", 4));
+        assert!(append_capped(&mut body, b"e", 4), "the cap is inclusive");
+        assert_eq!(
+            body, b"abcd",
+            "a rejected chunk leaves the buffer untouched"
+        );
+    }
 
     #[test]
     fn reads_charset_from_content_type() {

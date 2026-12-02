@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
@@ -19,8 +19,13 @@ export interface RefreshActions {
 export function useRefresh({ reload, setError }: UseRefreshOptions): RefreshActions {
   const [refreshing, setRefreshing] = useState(false);
   const [feedErrors, setFeedErrors] = useState<Record<string, string>>({});
+  // The auto-refresh timer and the button share this call: without the guard a
+  // click during a scheduled run fetches every feed twice.
+  const running = useRef(false);
 
   const refreshAll = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
     setRefreshing(true);
     try {
       const results = await api.refreshAll();
@@ -35,12 +40,15 @@ export function useRefresh({ reload, setError }: UseRefreshOptions): RefreshActi
     } catch (cause) {
       setError(toAppError(cause));
     } finally {
+      running.current = false;
       setRefreshing(false);
     }
   }, [reload, setError]);
 
   const refreshFeed = useCallback(
     async (feedId: string) => {
+      if (running.current) return;
+      running.current = true;
       setRefreshing(true);
       try {
         const result = await api.refreshFeed(feedId);
@@ -57,6 +65,7 @@ export function useRefresh({ reload, setError }: UseRefreshOptions): RefreshActi
       } catch (cause) {
         setError(toAppError(cause));
       } finally {
+        running.current = false;
         setRefreshing(false);
       }
     },

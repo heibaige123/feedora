@@ -88,6 +88,22 @@ describe('buildDocument', () => {
     expect(doc).not.toContain('"onload="x');
   });
 
+  it('pins script-src none so the sandbox can allow scripts for parent listeners only', () => {
+    const doc = buildDocument(detail, theme, base, 'en');
+    expect(doc).toContain("default-src 'none'");
+    expect(doc).toContain("script-src 'none'");
+  });
+
+  it('keeps the native bar invisible and ships the mark the host drives', () => {
+    const doc = buildDocument(detail, theme, base, 'en');
+    expect(doc).toContain(
+      '::-webkit-scrollbar-thumb { border-radius: 999px; background-color: transparent; }',
+    );
+    expect(doc).toContain('::-webkit-scrollbar-track');
+    expect(doc).toContain('<div class="scroll-mark" aria-hidden></div>');
+    expect(doc).toContain('.scroll-mark {');
+  });
+
   it('applies wrapping only when asked', () => {
     expect(buildDocument(detail, theme, base, 'en')).toContain('white-space: pre');
     expect(buildDocument(detail, theme, { ...base, codeWrap: true }, 'en')).toContain(

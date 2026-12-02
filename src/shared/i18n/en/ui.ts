@@ -71,6 +71,7 @@ export const enUi: Record<MessageKey, string> = {
 
   'reader.sectionLabel': 'Reader',
   'reader.imagePreview': 'Image preview',
+  'reader.imageZoomReset': 'Reset zoom',
   'reader.back': 'Back to list',
   'reader.star': 'Star',
   'reader.unstar': 'Unstar',

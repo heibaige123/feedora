@@ -124,12 +124,6 @@ mod tests {
                         feed_id: "f1".into(),
                         article_id: id.into(),
                         entry_key: format!("g:{id}"),
-                        guid: None,
-                        url: None,
-                        title: id.into(),
-                        summary: None,
-                        author: None,
-                        published_at: None,
                         fetched_at: "2026-11-30T00:00:00.000Z".into(),
                         created_at: "2026-11-30T00:00:00.000Z".into(),
                     },
@@ -175,10 +169,6 @@ mod tests {
         .expect("repository operation");
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one fixture keeps the scoped setup readable"
-    )]
     fn seed_scoped(db: &crate::Database) {
         seed_articles(db);
         db.with_conn(|conn| {
@@ -232,12 +222,6 @@ mod tests {
                     feed_id: "f2".into(),
                     article_id: "a3".into(),
                     entry_key: "g:a3".into(),
-                    guid: None,
-                    url: None,
-                    title: "a3".into(),
-                    summary: None,
-                    author: None,
-                    published_at: None,
                     fetched_at: "2026-11-30T00:00:00.000Z".into(),
                     created_at: "2026-11-30T00:00:00.000Z".into(),
                 },

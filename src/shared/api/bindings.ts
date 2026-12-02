@@ -78,7 +78,7 @@ export type ArticleDetail = {
 
 export type ArticleListResult = {
 	items: ArticleRow[],
-	counts: Counts,
+	counts: Counts | null,
 };
 
 export type ArticleQuery = {

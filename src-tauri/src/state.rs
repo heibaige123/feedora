@@ -19,6 +19,17 @@ pub fn init(app: &tauri::AppHandle) -> AppResult<AppState> {
     let db_path = data_dir.join("feedora.db");
 
     let db = Arc::new(Database::open(&db_path)?);
+    let before = db.schema_version()?;
+    if before > 0 && before < feedora_db::LATEST_VERSION {
+        let copy = data_dir.join(format!("feedora.db.v{before}-pre-upgrade"));
+        match db.snapshot(&copy) {
+            Ok(()) => tracing::info!(path = %copy.display(), "saved a pre-upgrade copy"),
+            Err(error) => tracing::warn!(
+                error = %error.message,
+                "could not save a pre-upgrade copy; migrating anyway"
+            ),
+        }
+    }
     let schema_version = db.migrate()?;
     tracing::info!(
         db_path = %db_path.display(),

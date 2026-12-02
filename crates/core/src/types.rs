@@ -123,5 +123,5 @@ pub struct RefreshResult {
 #[serde(rename_all = "camelCase")]
 pub struct ArticleListResult {
     pub items: Vec<ArticleRow>,
-    pub counts: Counts,
+    pub counts: Option<Counts>,
 }

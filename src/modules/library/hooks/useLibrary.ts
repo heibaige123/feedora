@@ -42,7 +42,7 @@ export function useLibrary(): UseLibrary {
     const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
     if (requestId !== requestRef.current) return false;
     setArticles((current) => (offset === 0 ? result.items : [...current, ...result.items]));
-    setCounts(result.counts);
+    if (result.counts) setCounts(result.counts);
     setHasMore(result.items.length === api.PAGE_SIZE);
     return true;
   }, []);
@@ -82,7 +82,7 @@ export function useLibrary(): UseLibrary {
         if (cancelled) return;
         setFeeds(nextFeeds);
         setArticles(list.items);
-        setCounts(list.counts);
+        if (list.counts) setCounts(list.counts);
         setHasMore(list.items.length === api.PAGE_SIZE);
         setLastSyncedAt(new Date().toISOString());
       } catch (cause) {

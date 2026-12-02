@@ -8,12 +8,6 @@ pub struct NewEntry {
     pub feed_id: String,
     pub article_id: String,
     pub entry_key: String,
-    pub guid: Option<String>,
-    pub url: Option<String>,
-    pub title: String,
-    pub summary: Option<String>,
-    pub author: Option<String>,
-    pub published_at: Option<String>,
     pub fetched_at: String,
     pub created_at: String,
 }
@@ -22,20 +16,13 @@ pub fn insert(conn: &Connection, entry: &NewEntry) -> AppResult<bool> {
     let changed = conn
         .execute(
             "INSERT OR IGNORE INTO feed_entries
-                 (id, feed_id, article_id, entry_key, guid, url, title, summary, author,
-                  published_at, fetched_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 (id, feed_id, article_id, entry_key, fetched_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 entry.id,
                 entry.feed_id,
                 entry.article_id,
                 entry.entry_key,
-                entry.guid,
-                entry.url,
-                entry.title,
-                entry.summary,
-                entry.author,
-                entry.published_at,
                 entry.fetched_at,
                 entry.created_at,
             ],
@@ -102,12 +89,6 @@ mod tests {
             feed_id: "f1".into(),
             article_id: "a1".into(),
             entry_key: key.into(),
-            guid: None,
-            url: None,
-            title: "Article".into(),
-            summary: None,
-            author: None,
-            published_at: None,
             fetched_at: "2026-11-30T00:00:00.000Z".into(),
             created_at: "2026-11-30T00:00:00.000Z".into(),
         }

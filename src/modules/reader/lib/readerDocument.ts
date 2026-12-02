@@ -76,14 +76,28 @@ export function buildDocument(
   const base = detail.url ? `<base href="${escapeHtml(detail.url)}">` : '';
   const codeSurface = theme.dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.05)';
 
+  // The body iframe runs scripts so listeners attached from the parent can fire;
+  // this directive is what keeps an article's own scripts from running.
   return `<!doctype html>
 <html lang="${locale === 'zh' ? 'zh-CN' : 'en'}"><head><meta charset="utf-8">
 ${base}
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src http: https: data:; media-src https:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; img-src http: https: data:; media-src https:; style-src 'unsafe-inline'">
 <style>
   :root { color-scheme: light dark; }
   html { -webkit-text-size-adjust: 100%; }
+  /* The sheet wears no bar and no groove. The native scrollbar stays as a 6px
+     transparent strip so it can still be dragged, and WebKit keeps no promise of
+     repainting a ::-webkit-scrollbar-thumb when a class changes, so what you see
+     is the .scroll-mark element: the host sizes and fades it per frame. */
+  ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { border-radius: 999px; background-color: transparent; }
+  .scroll-mark {
+    position: fixed; top: 0; right: 0; width: 6px; border-radius: 999px;
+    background: rgba(127,127,127,.55); opacity: 0; pointer-events: none;
+    transition: opacity .18s ease-out;
+  }
   body {
     margin: 0; padding: 28px 32px 96px;
     font: 16px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -182,16 +196,12 @@ ${base}
   .body figcaption { font-size: 12px; color: ${theme.dark ? '#a1a1a6' : '#6b6b70'}; }
   .body table { border-collapse: collapse; width: 100%; font-size: 14px; display: block; overflow-x: auto; overscroll-behavior-x: contain; }
   .body th, .body td { border: 1px solid rgba(127,127,127,.3); padding: 6px 8px; text-align: left; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
-  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-  ::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(127,127,127,.4); }
-  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: rgba(127,127,127,.75); }
 </style></head>
 <body><div class="column">
   <h1 class="title">${escapeHtml(detail.title)}</h1>
   <p class="meta">${escapeHtml(meta)}${meta ? ' · ' : ''}${escapeHtml(when)}</p>
   <div class="body">${body}</div>
-</div></body></html>`;
+</div><div class="scroll-mark" aria-hidden></div></body></html>`;
 }
 
 function escapeHtml(input: string): string {

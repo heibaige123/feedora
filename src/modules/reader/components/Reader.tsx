@@ -66,11 +66,15 @@ export function Reader({
   const [zoomedImage, setZoomedImage] = useState<ReaderImage | null>(null);
   const closeZoom = useCallback(() => setZoomedImage(null), []);
   const openZoom = useCallback((image: ReaderImage) => setZoomedImage(image), []);
+  // A feed that only ships a summary has no document to build: it renders as a
+  // centered excerpt in the host instead of an iframe with a stub body.
+  const summaryOnly = detail !== null && !detail.contentHtml?.trim();
   // isRead/isStarred change the detail object but not the document; keeping them
   // out of these deps is what stops "mark as read" from reloading the iframe.
   const doc = useMemo(
-    () => (detail ? buildDocument(detail, theme, options, locale) : null),
+    () => (detail && !summaryOnly ? buildDocument(detail, theme, options, locale) : null),
     [
+      summaryOnly,
       detail?.contentHtml,
       detail?.summary,
       detail?.title,
@@ -204,6 +208,8 @@ export function Reader({
                   {t('reader.loadingPreview')}
                 </p>
               </div>
+            ) : summaryOnly ? (
+              <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
             ) : src ? (
               <ReaderBody
                 frameRef={frameRef}

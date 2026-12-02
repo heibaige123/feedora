@@ -32,18 +32,9 @@ pub fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<ImportS
 pub fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
     let destination: PathBuf =
         backups_dir(&state)?.join(format!("feedora-{}.db", timestamp_slug()));
-    let target = destination
-        .to_str()
-        .ok_or_else(|| AppError::io("Backup path is not valid UTF-8"))?
-        .to_string();
+    state.db.snapshot(&destination)?;
 
-    state.db.with_conn(|conn| {
-        conn.execute("VACUUM INTO ?1", [&target])
-            .map_err(|source| AppError::database("Backup failed").with_source(source))?;
-        Ok(())
-    })?;
-
-    Ok(target)
+    Ok(destination.to_string_lossy().to_string())
 }
 
 fn backups_dir(state: &AppState) -> AppResult<PathBuf> {
@@ -61,7 +52,7 @@ fn backups_dir(state: &AppState) -> AppResult<PathBuf> {
 fn timestamp_slug() -> String {
     let now = feedora_shared::now_utc_iso();
     let digits: String = now.chars().filter(|ch| ch.is_ascii_digit()).collect();
-    match (digits.get(0..8), digits.get(8..14)) {
+    match (digits.get(0..8), digits.get(8..17)) {
         (Some(date), Some(clock)) => format!("{date}-{clock}"),
         _ => "backup".to_string(),
     }
