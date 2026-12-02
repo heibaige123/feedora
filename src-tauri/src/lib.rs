@@ -1,17 +1,15 @@
 pub mod commands;
-pub mod events;
-pub mod menu;
+pub mod platform;
 pub mod state;
-pub mod window;
 
 use std::path::Path;
 
 use tauri::Manager;
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
-use events::OpenSettings;
+use platform::events::OpenSettings;
 
-const BINDINGS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src");
+const BINDINGS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/shared/api");
 
 pub fn builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
@@ -88,14 +86,14 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
-            window::create(app.handle())?;
+            platform::window::create(app.handle())?;
             let state = state::init(app.handle())?;
             app.manage(state);
-            menu::install(app.handle())?;
+            platform::menu::install(app.handle())?;
             Ok(())
         })
         .on_menu_event(|app, event| {
-            if event.id().as_ref() == menu::SETTINGS_MENU_ID
+            if event.id().as_ref() == platform::menu::SETTINGS_MENU_ID
                 && let Err(error) = OpenSettings.emit(app)
             {
                 tracing::warn!(%error, "failed to emit settings event");

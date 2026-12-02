@@ -1,0 +1,133 @@
+import { commands } from './bindings';
+import type {
+  AddResult,
+  ArticleDetail,
+  ArticleListResult,
+  CategorySummary,
+  DiscoverResult,
+  FeedSummary,
+  RefreshResult,
+  TagRef,
+  TagSummary,
+} from './bindings';
+
+import { selectionQuery } from '@/shared/lib/selection';
+import type { Selection } from '@/shared/lib/selection';
+
+export function listFeeds(): Promise<FeedSummary[]> {
+  return commands.feedsList();
+}
+
+export function discoverFeed(url: string): Promise<DiscoverResult> {
+  return commands.feedsDiscover(url);
+}
+
+export function addFeed(url: string): Promise<AddResult> {
+  return commands.feedsAdd(url);
+}
+
+export function refreshFeed(feedId: string): Promise<RefreshResult> {
+  return commands.feedsRefresh(feedId);
+}
+
+export function refreshAll(): Promise<RefreshResult[]> {
+  return commands.feedsRefreshAll();
+}
+
+export async function removeFeed(feedId: string): Promise<void> {
+  await commands.feedsRemove(feedId);
+}
+
+export async function setFeedPaused(feedId: string, paused: boolean): Promise<void> {
+  await commands.feedsSetPaused(feedId, paused);
+}
+
+export function feedIcon(feedId: string): Promise<string | null> {
+  return commands.feedsIcon(feedId);
+}
+
+export function listGroups(): Promise<CategorySummary[]> {
+  return commands.groupsList();
+}
+
+export function createGroup(name: string): Promise<CategorySummary> {
+  return commands.groupsCreate(name);
+}
+
+export async function renameGroup(groupId: string, name: string): Promise<void> {
+  await commands.groupsRename(groupId, name);
+}
+
+export async function removeGroup(groupId: string): Promise<void> {
+  await commands.groupsRemove(groupId);
+}
+
+export async function setFeedGroup(feedId: string, groupId: string | null): Promise<void> {
+  await commands.feedsSetGroup(feedId, groupId);
+}
+
+export async function reorderGroups(groupIds: string[]): Promise<void> {
+  await commands.groupsReorder(groupIds);
+}
+
+export async function reorderFeeds(feedIds: string[]): Promise<void> {
+  await commands.feedsReorder(feedIds);
+}
+
+export async function renameTag(tagId: string, name: string): Promise<void> {
+  await commands.tagsRename(tagId, name);
+}
+
+export function listTags(): Promise<TagSummary[]> {
+  return commands.tagsList();
+}
+
+export function setFeedTags(feedId: string, tags: string[]): Promise<TagRef[]> {
+  return commands.feedsSetTags(feedId, tags);
+}
+
+export interface FeedPlacement {
+  groupId: string | null;
+  tags: string[];
+}
+
+export async function placeFeed(feedId: string, placement?: FeedPlacement): Promise<void> {
+  if (!placement) return;
+  if (placement.groupId) await setFeedGroup(feedId, placement.groupId);
+  if (placement.tags.length > 0) await setFeedTags(feedId, placement.tags);
+}
+
+export async function removeTag(tagId: string): Promise<void> {
+  await commands.tagsRemove(tagId);
+}
+
+export const PAGE_SIZE = 100;
+
+export function listArticles(
+  selection: Selection,
+  offset = 0,
+  limit = PAGE_SIZE,
+  unreadOnly = false,
+): Promise<ArticleListResult> {
+  return commands.articlesList({ ...selectionQuery(selection, unreadOnly), limit, offset });
+}
+
+export function getArticle(articleId: string): Promise<ArticleDetail> {
+  return commands.articleGet(articleId);
+}
+
+export async function setArticleRead(articleId: string, read: boolean): Promise<void> {
+  await commands.articleSetRead(articleId, read);
+}
+
+export async function setArticleStarred(articleId: string, starred: boolean): Promise<void> {
+  await commands.articleSetStarred(articleId, starred);
+}
+
+export function markAllRead(
+  feedId: string | null,
+  categoryId: string | null,
+  tagId: string | null,
+): Promise<number> {
+  return commands.articlesMarkAllRead(feedId, categoryId, tagId);
+}

@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/bindings.ts");
+const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/shared/api/bindings.ts");
 
 fn generate() -> String {
     let dir = std::env::temp_dir().join(format!("feedora-bindings-{}", std::process::id()));
@@ -23,9 +23,9 @@ fn committed_bindings_match_rust_definitions() {
         return;
     }
 
-    let committed = fs::read_to_string(COMMITTED).expect("read src/bindings.ts");
+    let committed = fs::read_to_string(COMMITTED).expect("read src/shared/api/bindings.ts");
     assert_eq!(
         committed, generated,
-        "src/bindings.ts does not match the Rust definitions; run UPDATE_BINDINGS=1 cargo test -p feedora-app --test bindings to regenerate"
+        "src/shared/api/bindings.ts does not match the Rust definitions; run UPDATE_BINDINGS=1 cargo test -p feedora-app --test bindings to regenerate"
     );
 }

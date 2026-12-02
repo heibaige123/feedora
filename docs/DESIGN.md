@@ -284,7 +284,7 @@ identically on a plane, so the system font stack is a hard constraint, not a per
 ## Layout
 
 Three columns laid out by `react-resizable-panels` (`Group` / `Panel` / `Separator`). The numbers
-themselves live in one place, `src/lib/layout.ts`; preferences store pixels, and the group converts them
+themselves live in one place, `src/shared/lib/layout.ts`; preferences store pixels, and the group converts them
 to percentages once at mount and back on release.
 
 - **Columns.** Sidebar 256px by default, draggable 256–300px (it can only grow; Folo's geometry). The
@@ -530,7 +530,7 @@ Concrete guardrails taken from the incumbent implementation.
   dialog glyphs; 12–15px only inside dense status lines, 20px only in empty-state discs.
 - **Do** remember that MingCute's "line" icons are filled outline shapes, not strokes: they cannot be
   thickened with `stroke-width`, so weight comes from size (13px → 16px) plus one hairline stroke
-  (`[data-icon='mingcute'] path`, 0.5–1 unit on the 24px grid) applied by `iconCustomizer` in
+  (`[data-icon='mingcute'] path`, 0.6 unit on the 24px grid) applied by `iconCustomizer` in
   `vite.config.ts`. Do not add the fill variants just to look heavier.
 - **Do** use `tabular-nums` on any number that updates, and `truncate` + `title` on any row label.
 - **Do** give every column a 44px bar in every state, and `data-tauri-drag-region="deep"` on it.

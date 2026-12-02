@@ -71,10 +71,10 @@ pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 
 ```
 crates/        Rust core: shared ← {db, feed, article} ← core ← {agent, src-tauri}
-src/           React UI (components, features, stores, i18n)
-src-tauri/     Tauri shell: commands, events, capabilities, window setup
+src/           React UI (app / features / shared, see docs/ARCHITECTURE.md)
+src-tauri/     Tauri shell: commands, platform (window/menu/events), capabilities
 tests/         frontend unit tests, shell integration tests, E2E suites
-docs/          DESIGN.md (visual system) and PRODUCT.md (product facts)
+docs/          ARCHITECTURE.md (layout), DESIGN.md (visual system), PRODUCT.md (product facts)
 .agents/       project-local agent skills (vendored, see docs/THIRD_PARTY.md)
 ```
 
@@ -88,11 +88,11 @@ docs/          DESIGN.md (visual system) and PRODUCT.md (product facts)
   validation.
 - Article bodies render in a sandboxed `iframe` without `allow-scripts`; external
   links are handed to the platform opener through the host window.
-- IPC types are generated from Rust by tauri-specta into `src/bindings.ts`.
+- IPC types are generated from Rust by tauri-specta into `src/shared/api/bindings.ts`.
 
 ## Internationalization
 
-The Chinese dictionary (`src/i18n/zh/ui.ts`) is the single source of UI keys; the
+The Chinese dictionary (`src/shared/i18n/zh/ui.ts`) is the single source of UI keys; the
 English dictionary follows it through `Record<keyof typeof zhUi, string>`, so a
 missing translation fails type checking. Error messages stay in English and are
 shown verbatim.

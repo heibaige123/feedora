@@ -3,5 +3,5 @@
   "singleQuote": true,
   "trailingComma": "all",
   "arrowParens": "always",
-  "ignorePatterns": ["src/components/ui/", "dist/", "src/bindings.ts", ".agents/"]
+  "ignorePatterns": ["src/shared/ui/", "dist/", "src/shared/api/bindings.ts", ".agents/"]
 }
