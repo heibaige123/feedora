@@ -4,7 +4,7 @@ export const SIDEBAR_WIDTH_MAX = 300;
 
 export const LIST_WIDTH_DEFAULT = 380;
 export const LIST_WIDTH_MIN = 300;
-export const LIST_WIDTH_MAX = 600;
+const LIST_WIDTH_MAX = 600;
 
 export const READER_MIN_WIDTH = 360;
 

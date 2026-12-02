@@ -4,7 +4,7 @@ import type {
   CategorySummary,
   FeedSummary,
   TagSummary,
-} from '@/shared/api/bindings';
+} from '../../../src/shared/api/bindings';
 
 export interface Fixtures {
   feeds: FeedSummary[];

@@ -9,7 +9,7 @@ interface UseRefreshOptions {
   setError: (error: AppError) => void;
 }
 
-export interface RefreshActions {
+interface RefreshActions {
   refreshing: boolean;
   feedErrors: Record<string, string>;
   refreshAll: () => Promise<void>;

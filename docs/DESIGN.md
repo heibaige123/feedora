@@ -307,3 +307,23 @@ material.
 - Make the reading column wider than 44rem, or let the list column flex with window width.
 - Put management affordances on hover in the sidebar; they belong in the context menu (and Shift+F10).
 - Quote palette values from code comments as current — `src/styles.css` is the source of truth.
+
+## The mark
+
+`brand/` holds the identity; nothing else in the app draws it. The mark is **the feed sign in the same
+materials**: two even ink arcs and one clay period, on a sheet of paper. The clay dot is not decoration — it is
+the app's own unread dot, promoted to a brand element, which is why it is allowed to be the one accent here.
+
+- **Grid.** 256 for the symbol, 1024 for the icon: dot radius 24, arc stroke 24, gap 16, so the mark's ink box is
+  128 and the app tile is 820 with a 184 radius. Arcs are 90° ring sectors, not beziers.
+- **Icon.** A cream (`--background`) tile with a 14 % hairline of `--foreground` holding its edge — the same
+  trick the app uses on parchment discs. The tile is transparent outside its radius; iOS/Android masks come from
+  `pnpm tauri icon brand/svg/app-icon.svg`, never hand-edited.
+- **Reversed.** `#171614` tile, paper arcs, unchanged clay dot; the clay never changes hue between themes.
+- **Small size.** Below 24 px (favicon, menubar) use `brand/svg/mark-small.svg`: the arcs thicken to 30 and the
+  gaps tighten to 11, because the standard rhythm greys out.
+- **Wordmark.** `feedora`, geometric monoline, drawn as outlines (no font licence, no re-typing). It pairs with
+  the symbol at a fixed 42-unit gap and a 4-unit baseline drop; the lockup is never re-spaced by hand.
+
+Usage rules, clear space, minimum sizes and the don'ts live in `brand/README.md`; the static icon set in
+`src-tauri/icons/` and `public/` is derived from those masters.

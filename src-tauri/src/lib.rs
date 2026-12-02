@@ -9,6 +9,8 @@ use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
 use platform::events::OpenSettings;
 
+// Only the debug build writes bindings; a release build would flag this as dead code.
+#[cfg(debug_assertions)]
 const BINDINGS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/shared/api");
 
 pub fn builder() -> Builder<tauri::Wry> {

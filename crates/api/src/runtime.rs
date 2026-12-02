@@ -74,11 +74,6 @@ impl ApiServer {
         self.files.endpoint_path()
     }
 
-    /// Asks for the listener without waiting — helpful for a UI toggle or a test.
-    pub fn request_start(&self) -> AppResult<()> {
-        self.files.touch_wake()
-    }
-
     pub async fn run(self) {
         let mut last_wake = self.files.wake_marker();
         let mut running: Option<Running> = None;

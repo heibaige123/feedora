@@ -9,7 +9,7 @@ let runtime: HighlightFn | null = null;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
-export function isHighlightReady(): boolean {
+function isHighlightReady(): boolean {
   return runtime !== null;
 }
 

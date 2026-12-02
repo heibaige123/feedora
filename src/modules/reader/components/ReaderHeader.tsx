@@ -13,7 +13,7 @@ import { cn } from '@/shared/lib/utils';
 import type { ArticleDetail, ArticleRow } from '@/shared/api/bindings';
 import { ReaderMeta } from './ReaderMeta';
 
-export interface ReaderHeaderProps {
+interface ReaderHeaderProps {
   detail: ArticleDetail | null;
   row: ArticleRow;
   minutes: number | null;

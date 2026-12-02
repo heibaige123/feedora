@@ -14,7 +14,7 @@ import {
 } from '../lib/outline';
 import type { ReaderSection } from '../lib/outline';
 
-export interface ReaderOutlineState {
+interface ReaderOutlineState {
   sections: ReaderSection[];
   activeIndex: number;
   progress: number;

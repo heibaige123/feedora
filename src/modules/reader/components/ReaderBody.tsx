@@ -7,7 +7,7 @@ import { ReaderSkeletonBody } from './ReaderSkeleton';
 import { useReaderOutline } from '../hooks/useReaderOutline';
 import { useI18n } from '@/shared/i18n';
 
-export interface ReaderBodyProps {
+interface ReaderBodyProps {
   frameRef: RefObject<HTMLIFrameElement | null>;
   src: string;
   ready: boolean;

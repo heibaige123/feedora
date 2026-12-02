@@ -8,7 +8,7 @@ import type { ArticleDetail } from '@/shared/api/bindings';
 
 export type { ReaderOptions } from './codeBlocks';
 
-export interface ReaderTheme {
+interface ReaderTheme {
   background: string;
   dark: boolean;
 }

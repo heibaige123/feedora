@@ -1327,7 +1327,6 @@ dependencies = [
  "reqwest",
  "reqwest-ssrf-guard",
  "scraper",
- "tokio",
  "tracing",
  "url",
 ]

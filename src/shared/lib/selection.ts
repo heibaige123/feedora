@@ -7,7 +7,7 @@ export type Selection =
   | { kind: 'tags'; tagIds: string[] }
   | { kind: 'ungrouped' };
 
-export interface MarkAllScope {
+interface MarkAllScope {
   feedId: string | null;
   categoryId: string | null;
   tagIds: string[];

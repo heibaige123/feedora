@@ -36,7 +36,7 @@ function indentClass(level: number): string {
   return 'pl-2';
 }
 
-export interface ReaderOutlineProps {
+interface ReaderOutlineProps {
   sections: readonly ReaderSection[];
   activeIndex: number;
   progress: number;

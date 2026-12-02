@@ -96,10 +96,6 @@ export async function placeFeed(feedId: string, placement?: FeedPlacement): Prom
   await Promise.all(writes);
 }
 
-export async function removeTag(tagId: string): Promise<void> {
-  await commands.tagsRemove(tagId);
-}
-
 export const PAGE_SIZE = 100;
 
 export function listArticles(

@@ -50,7 +50,7 @@ interface ArticleListProps {
   onDismissError: () => void;
 }
 
-export function ArticleListView({
+function ArticleListView({
   title,
   subtitle,
   feed,

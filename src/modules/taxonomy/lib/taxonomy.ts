@@ -1,6 +1,6 @@
 import type { CategorySummary, TagSummary } from '@/shared/api/bindings';
 
-export function normalizeName(raw: string): string {
+function normalizeName(raw: string): string {
   return raw.trim();
 }
 
@@ -14,7 +14,7 @@ export function findGroupByName(groups: CategorySummary[], raw: string): Categor
   return groups.find((group) => sameName(group.name, name)) ?? null;
 }
 
-export interface TagOption {
+interface TagOption {
   name: string;
   selected: boolean;
 }

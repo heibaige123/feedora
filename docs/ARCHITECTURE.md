@@ -12,6 +12,8 @@ src/        React UI:              app → modules → shared
 tests/      unit, shell integration, E2E
 scripts/    repo tooling (coverage, rule checks)
 docs/       hand-written documentation
+brand/      logo masters, generated icon sets, guidelines
+public/     Vite static assets (favicons)
 ```
 
 ## 2. Frontend: `src/`

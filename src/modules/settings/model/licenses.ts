@@ -1,12 +1,12 @@
-export type LicenseGroupId = 'app' | 'shell' | 'interface' | 'fetch' | 'data';
+type LicenseGroupId = 'app' | 'shell' | 'interface' | 'fetch' | 'data';
 
-export interface LicenseEntry {
+interface LicenseEntry {
   readonly name: string;
   readonly license: string;
   readonly url: string;
 }
 
-export interface LicenseGroup {
+interface LicenseGroup {
   readonly id: LicenseGroupId;
   readonly entries: readonly LicenseEntry[];
 }

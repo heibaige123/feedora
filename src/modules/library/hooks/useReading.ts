@@ -32,7 +32,7 @@ export interface ReadTarget {
   isRead: boolean;
 }
 
-export interface ReadingActions {
+interface ReadingActions {
   patchRead: (articleId: string, feedId: string | null, read: boolean) => void;
   toggleRead: (target: ReadTarget) => Promise<void>;
   toggleStar: (target: StarTarget) => Promise<void>;

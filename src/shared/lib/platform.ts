@@ -1,4 +1,4 @@
-export type Platform = 'macos' | 'windows' | 'linux' | 'ios' | 'android';
+type Platform = 'macos' | 'windows' | 'linux' | 'ios' | 'android';
 
 export function detectPlatform(userAgent: string): Platform {
   if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';

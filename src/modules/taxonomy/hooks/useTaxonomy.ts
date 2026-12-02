@@ -9,7 +9,7 @@ interface UseTaxonomyOptions {
   setError: (error: AppError) => void;
 }
 
-export interface Taxonomy {
+interface Taxonomy {
   groups: CategorySummary[];
   tags: TagSummary[];
   load: () => Promise<void>;

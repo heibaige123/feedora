@@ -28,6 +28,7 @@
     "lint:supply": "cargo deny check",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.ts",
     "test:e2e:report": "playwright show-report",
     "lint:rules": "node scripts/check-rules.ts"
   },

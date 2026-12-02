@@ -9,7 +9,7 @@ interface ArticleDetailOptions {
   setError: Dispatch<SetStateAction<AppError | null>>;
 }
 
-export interface ArticleDetailController {
+interface ArticleDetailController {
   selectedId: string | null;
   detail: ArticleDetail | null;
   detailLoading: boolean;

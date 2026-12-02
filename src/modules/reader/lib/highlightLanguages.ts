@@ -1,4 +1,4 @@
-export const LANGUAGE_NAMES = [
+const LANGUAGE_NAMES = [
   'bash',
   'c',
   'cpp',

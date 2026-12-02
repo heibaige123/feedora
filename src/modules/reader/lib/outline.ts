@@ -61,7 +61,7 @@ export function scrollBoxOf(doc: Document): ScrollBox {
   };
 }
 
-export interface ScrollMark {
+interface ScrollMark {
   height: number;
   offset: number;
 }

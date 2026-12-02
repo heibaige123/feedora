@@ -182,6 +182,14 @@ struct ParsedOutline {
     group: Option<String>,
 }
 
+/// Some exporters (MrRSS, older Reader clients) write `xmlUrl=""` on category outlines, so the
+/// key alone does not make an outline a feed — an empty value still means group.
+fn has_feed_url(attributes: &HashMap<String, String>) -> bool {
+    attributes
+        .get("xmlUrl")
+        .is_some_and(|url| !url.trim().is_empty())
+}
+
 fn outline_entry(
     attributes: &HashMap<String, String>,
     group: Option<String>,
@@ -220,7 +228,7 @@ fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
                 }
                 depth += 1;
                 let attributes = read_attributes(&element);
-                if attributes.contains_key("xmlUrl") {
+                if has_feed_url(&attributes) {
                     if let Some(entry) = outline_entry(&attributes, current_group.clone()) {
                         entries.push(entry);
                     }
@@ -242,7 +250,9 @@ fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
                     continue;
                 }
                 let attributes = read_attributes(&element);
-                if let Some(entry) = outline_entry(&attributes, current_group.clone()) {
+                if has_feed_url(&attributes)
+                    && let Some(entry) = outline_entry(&attributes, current_group.clone())
+                {
                     entries.push(entry);
                 }
             }
@@ -311,6 +321,20 @@ mod tests {
         assert_eq!(entries[0].title, "Source One");
         assert_eq!(entries[1].group, None);
         assert_eq!(entries[1].title, "Source Two");
+    }
+
+    #[test]
+    fn treats_empty_xml_url_as_group() {
+        let xml = r#"<opml version="1.0"><body>
+  <outline text="Tech" type="rss" xmlUrl="" htmlUrl="">
+    <outline text="Source One" type="rss" xmlUrl="https://a.example/rss"></outline>
+  </outline>
+  <outline text="Flat" type="rss" xmlUrl="https://b.example/feed"></outline>
+</body></opml>"#;
+        let entries = parse_opml(xml).expect("parse");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].group.as_deref(), Some("Tech"));
+        assert_eq!(entries[1].group, None);
     }
 
     #[test]
