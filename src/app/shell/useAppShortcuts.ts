@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { useShortcuts } from './useShortcuts';
 import { stepArticleId } from '@/shared/lib/selection';
-import type { UseLibrary } from '@/features/library';
+import type { UseLibrary } from '@/modules/library';
 
 type LibrarySlice = Pick<
   UseLibrary,

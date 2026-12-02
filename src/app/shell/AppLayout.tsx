@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { ColumnSeparator } from './ColumnSeparator';
-import { SidebarDrawer } from '@/features/library';
+import { SidebarDrawer } from '@/modules/library';
 import type { ListWidthControl } from './useListWidth';
 import type { SidebarWidthControl } from './useSidebarWidth';
 import { useI18n } from '@/shared/i18n';

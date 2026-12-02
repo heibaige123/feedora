@@ -71,7 +71,7 @@ pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 
 ```
 crates/        Rust core: shared ← {db, feed, article} ← core ← {agent, src-tauri}
-src/           React UI (app / features / shared, see docs/ARCHITECTURE.md)
+src/           React UI (app / modules / shared, see docs/ARCHITECTURE.md)
 src-tauri/     Tauri shell: commands, platform (window/menu/events), capabilities
 tests/         frontend unit tests, shell integration tests, E2E suites
 docs/          ARCHITECTURE.md (layout), DESIGN.md (visual system), PRODUCT.md (product facts)

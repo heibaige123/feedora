@@ -10,17 +10,17 @@ import { useListWidth } from '@/app/shell/useListWidth';
 import { useSettingsMenuCommand } from '@/app/shell/useSettingsMenu';
 import { useSidebarWidth } from '@/app/shell/useSidebarWidth';
 import { useViewportWidth } from '@/app/shell/useViewportWidth';
-import { AddFeedDialog, FeedEditDialog } from '@/features/feeds';
-import { ArticleList, Sidebar, useAutoRefresh, useLibrary } from '@/features/library';
-import { ReaderPane, type ReaderOptions } from '@/features/reader';
-import { SettingsDialog } from '@/features/settings';
+import { AddFeedDialog, FeedEditDialog } from '@/modules/feeds';
+import { ArticleList, Sidebar, useAutoRefresh, useLibrary } from '@/modules/library';
+import { ReaderPane, type ReaderOptions } from '@/modules/reader';
+import { SettingsDialog } from '@/modules/settings';
 import {
   GroupNameDialog,
   RemoveFeedDialog,
   RemoveGroupDialog,
   TagNameDialog,
-} from '@/features/taxonomy';
-import { useTransfer } from '@/features/transfer';
+} from '@/modules/taxonomy';
+import { useTransfer } from '@/modules/transfer';
 import type { AddResult, CategorySummary, FeedSummary, TagSummary } from '@/shared/api/bindings';
 import { SIDEBAR_DRAWER_MAX_WIDTH, THREE_PANE_MIN_WIDTH } from '@/shared/lib/layout';
 import type { Selection } from '@/shared/lib/selection';
