@@ -11,7 +11,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
-    "types": ["vite/client", "@wdio/globals/types", "unplugin-icons/types/react"],
+    "types": ["vite/client", "unplugin-icons/types/react"],
     "paths": {
       "@/*": ["./src/*"]
     }

@@ -38,7 +38,7 @@ Built with **Tauri 2** (desktop + mobile shell), **React 19** (web UI), and a
 | UI       | React 19, Vite, Tailwind CSS 4, Base UI primitives, shadcn/ui sources  |
 | Core     | Rust workspace (`shared`, `db`, `feed`, `article`, `core`, `agent`)    |
 | Storage  | SQLite via rusqlite (bundled), forward-only migrations                 |
-| Testing  | cargo test, vitest, Playwright (renderer E2E), WebdriverIO (real app)  |
+| Testing  | cargo test, vitest, Playwright (renderer E2E)                          |
 
 ## Requirements
 
@@ -60,9 +60,9 @@ Useful checks:
 
 ```bash
 pnpm check         # typecheck + lint + format check + unit tests
+pnpm lint:rules    # architecture/security/dependency constraints (also inside pnpm lint)
 pnpm test          # cargo test --workspace + vitest
 pnpm test:e2e      # Playwright against the Vite dev server (fake Tauri core)
-pnpm test:e2e:app  # WebdriverIO smoke test of the real app (macOS)
 pnpm test:coverage # cargo llvm-cov + vitest coverage
 pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 ```
