@@ -91,28 +91,47 @@ impl Core {
             .map(|feed| (feed.url_normalized, ()))
             .collect();
 
-        let mut imported = 0i32;
-        let mut skipped = 0i32;
-        let mut groups_created = 0i32;
-        let mut seen: Vec<String> = Vec::new();
+        let groups_created = self.import_groups(&entries, &now)?;
+        let (imported, skipped) = self.import_entries(&entries, &existing, &now);
 
+        Ok(ImportSummary {
+            imported,
+            skipped,
+            groups_created,
+        })
+    }
+
+    fn import_groups(&self, entries: &[ParsedOutline], now: &str) -> AppResult<i32> {
+        let mut created = 0i32;
         for group in entries.iter().filter_map(|entry| entry.group.clone()) {
             if group.is_empty() {
                 continue;
             }
-            let created = self.db.with_conn(|conn| {
+            let inserted = self.db.with_conn(|conn| {
                 if repo::categories::find_by_name(conn, &group)?.is_some() {
                     return Ok(false);
                 }
-                repo::categories::insert(conn, &new_id(), &group, &now)?;
+                repo::categories::insert(conn, &new_id(), &group, now)?;
                 Ok(true)
             })?;
-            if created {
-                groups_created += 1;
+            if inserted {
+                created += 1;
             }
         }
+        Ok(created)
+    }
 
-        for entry in &entries {
+    fn import_entries(
+        &self,
+        entries: &[ParsedOutline],
+        existing: &HashMap<String, ()>,
+        now: &str,
+    ) -> (i32, i32) {
+        let mut imported = 0i32;
+        let mut skipped = 0i32;
+        let mut seen: Vec<String> = Vec::new();
+
+        for entry in entries {
             let Some(normalized) = normalize_http_url(&entry.url) else {
                 skipped += 1;
                 continue;
@@ -136,13 +155,13 @@ impl Core {
                         description: None,
                         icon_url: None,
                         feed_type: "unknown".to_string(),
-                        created_at: now.clone(),
+                        created_at: now.to_string(),
                     },
                 )?;
                 if let Some(group) = entry.group.as_deref().filter(|name| !name.is_empty())
                     && let Some(category) = repo::categories::find_by_name(conn, group)?
                 {
-                    repo::categories::set_feed_category(conn, &feed_id, Some(&category.id), &now)?;
+                    repo::categories::set_feed_category(conn, &feed_id, Some(&category.id), now)?;
                 }
                 Ok(())
             });
@@ -153,11 +172,7 @@ impl Core {
             }
         }
 
-        Ok(ImportSummary {
-            imported,
-            skipped,
-            groups_created,
-        })
+        (imported, skipped)
     }
 }
 
@@ -165,6 +180,27 @@ struct ParsedOutline {
     url: String,
     title: String,
     group: Option<String>,
+}
+
+fn outline_entry(
+    attributes: &HashMap<String, String>,
+    group: Option<String>,
+) -> Option<ParsedOutline> {
+    let url = attributes.get("xmlUrl")?;
+    if url.trim().is_empty() {
+        return None;
+    }
+    let title = attributes
+        .get("title")
+        .or_else(|| attributes.get("text"))
+        .cloned()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| url.clone());
+    Some(ParsedOutline {
+        url: url.trim().to_string(),
+        title,
+        group,
+    })
 }
 
 fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
@@ -179,24 +215,14 @@ fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) => {
-                let name = element.name().as_ref().to_string();
-                if name != "outline" {
+                if element.name().as_ref() != "outline" {
                     continue;
                 }
                 depth += 1;
                 let attributes = read_attributes(&element);
-                if let Some(url) = attributes.get("xmlUrl") {
-                    if !url.trim().is_empty() {
-                        entries.push(ParsedOutline {
-                            url: url.trim().to_string(),
-                            title: attributes
-                                .get("title")
-                                .or_else(|| attributes.get("text"))
-                                .cloned()
-                                .filter(|value| !value.trim().is_empty())
-                                .unwrap_or_else(|| url.clone()),
-                            group: current_group.clone(),
-                        });
+                if attributes.contains_key("xmlUrl") {
+                    if let Some(entry) = outline_entry(&attributes, current_group.clone()) {
+                        entries.push(entry);
                     }
                 } else if group_depth.is_none() {
                     let label = attributes
@@ -216,19 +242,8 @@ fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
                     continue;
                 }
                 let attributes = read_attributes(&element);
-                if let Some(url) = attributes.get("xmlUrl")
-                    && !url.trim().is_empty()
-                {
-                    entries.push(ParsedOutline {
-                        url: url.trim().to_string(),
-                        title: attributes
-                            .get("title")
-                            .or_else(|| attributes.get("text"))
-                            .cloned()
-                            .filter(|value| !value.trim().is_empty())
-                            .unwrap_or_else(|| url.clone()),
-                        group: current_group.clone(),
-                    });
+                if let Some(entry) = outline_entry(&attributes, current_group.clone()) {
+                    entries.push(entry);
                 }
             }
             Ok(Event::End(element)) => {

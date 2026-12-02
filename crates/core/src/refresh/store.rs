@@ -48,7 +48,7 @@ impl Core {
                 let entry = NewEntry {
                     id: item.entry.id.clone(),
                     feed_id: item.entry.feed_id.clone(),
-                    article_id: article_id.clone(),
+                    article_id,
                     entry_key: item.entry.entry_key.clone(),
                     guid: item.entry.guid.clone(),
                     url: item.entry.url.clone(),
@@ -118,7 +118,7 @@ fn prepare_entries(feed_id: &str, parsed: &ParsedFeed, fetched_at: &str) -> Vec<
                 entry: NewEntry {
                     id: new_id(),
                     feed_id: feed_id.to_string(),
-                    article_id: article_id.clone(),
+                    article_id,
                     entry_key: entry.entry_key.clone(),
                     guid: entry.guid.clone(),
                     url: entry.url.clone(),

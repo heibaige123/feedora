@@ -175,6 +175,10 @@ mod tests {
         .expect("repository operation");
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one fixture keeps the scoped setup readable"
+    )]
     fn seed_scoped(db: &crate::Database) {
         seed_articles(db);
         db.with_conn(|conn| {

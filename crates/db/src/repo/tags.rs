@@ -178,7 +178,7 @@ mod tests {
             let rust = ensure(conn, "t1", "Rust", NOW)?;
             let web = ensure(conn, "t2", "Web", NOW)?;
 
-            set_feed_tags(conn, "f1", &[rust.id.clone(), web.id.clone()], NOW)?;
+            set_feed_tags(conn, "f1", &[rust.id, web.id.clone()], NOW)?;
             assert_eq!(links(conn)?.len(), 2);
 
             set_feed_tags(conn, "f1", std::slice::from_ref(&web.id), NOW)?;

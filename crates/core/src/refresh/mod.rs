@@ -10,6 +10,12 @@ use feedora_shared::{AppError, AppResult, now_utc_iso};
 use crate::Core;
 use crate::types::{RefreshResult, RefreshStatus};
 
+struct FetchLog {
+    log_id: i64,
+    began: Instant,
+    inserted: i32,
+}
+
 impl Core {
     pub async fn refresh(&self, feed_id: &str) -> AppResult<RefreshResult> {
         let feed = self
@@ -39,108 +45,137 @@ impl Core {
             last_modified: feed.last_modified.clone(),
         };
 
-        let outcome = self
+        match self
             .http
             .fetch(&feed.url_normalized, Some(&conditional))
-            .await;
-
-        match outcome {
-            Ok(Fetched::NotModified) => {
-                let now = now_utc_iso();
-                let next = crate::next_fetch_at(i64::from(feed.fetch_interval_minutes));
-                self.db.with_conn(|conn| {
-                    repo::feeds::record_not_modified(conn, feed_id, &now, &next)?;
-                    repo::logs::finish(
-                        conn,
-                        log_id,
-                        &now,
-                        &repo::logs::Finished {
-                            status: "not_modified",
-                            http_status: Some(304),
-                            duration_ms: elapsed_ms(began),
-                            items_found: 0,
-                            items_new: 0,
-                            bytes: None,
-                            error_code: None,
-                            error_message: None,
-                        },
-                    )
-                })?;
-                Ok(RefreshResult {
-                    feed_id: feed_id.to_string(),
-                    status: RefreshStatus::NotModified,
-                    new_articles: 0,
-                    total_entries: 0,
-                    duration_ms: elapsed_ms(began),
-                    error_message: None,
-                })
-            }
-            Ok(Fetched::Ok(response)) => {
-                let parsed = match feedora_feed::parse_feed(
-                    &response.body,
-                    response.content_type.as_deref(),
-                ) {
-                    Ok(parsed) => parsed,
-                    Err(error) => {
-                        self.record_failure(&feed, &error, log_id, began)?;
-                        return Ok(failure_result(feed_id, &error, began));
-                    }
-                };
-
-                let total_entries = parsed.entries.len() as i32;
-                let inserted = self.ingest(feed_id, &parsed)?;
-                let now = now_utc_iso();
-
-                self.db.with_conn(|conn| {
-                    repo::feeds::record_success(
-                        conn,
-                        &FeedFetchSuccess {
-                            feed_id: feed_id.to_string(),
-                            etag: response.etag.clone(),
-                            last_modified: response.last_modified.clone(),
-                            title: Some(parsed.title.clone()),
-                            site_url: parsed.site_url.clone(),
-                            description: parsed.description.clone(),
-                            icon_url: parsed.icon_url.clone(),
-                            feed_type: Some(parsed.kind.as_str().to_string()),
-                            fetched_at: now.clone(),
-                            next_fetch_at: crate::next_fetch_at(i64::from(
-                                feed.fetch_interval_minutes,
-                            )),
-                        },
-                    )?;
-                    repo::logs::finish(
-                        conn,
-                        log_id,
-                        &now,
-                        &repo::logs::Finished {
-                            status: "ok",
-                            http_status: Some(i32::from(response.status)),
-                            duration_ms: elapsed_ms(began),
-                            items_found: total_entries,
-                            items_new: inserted,
-                            bytes: Some(response.body.len() as i32),
-                            error_code: None,
-                            error_message: None,
-                        },
-                    )
-                })?;
-
-                Ok(RefreshResult {
-                    feed_id: feed_id.to_string(),
-                    status: RefreshStatus::Ok,
-                    new_articles: inserted,
-                    total_entries,
-                    duration_ms: elapsed_ms(began),
-                    error_message: None,
-                })
-            }
+            .await
+        {
+            Ok(Fetched::NotModified) => self.finish_not_modified(feed_id, &feed, log_id, began),
+            Ok(Fetched::Ok(response)) => self.finish_ok(feed_id, &feed, log_id, began, response),
             Err(error) => {
                 self.record_failure(&feed, &error, log_id, began)?;
                 Ok(failure_result(feed_id, &error, began))
             }
         }
     }
+
+    fn finish_not_modified(
+        &self,
+        feed_id: &str,
+        feed: &repo::FeedRow,
+        log_id: i64,
+        began: Instant,
+    ) -> AppResult<RefreshResult> {
+        let now = now_utc_iso();
+        let next = crate::next_fetch_at(i64::from(feed.fetch_interval_minutes));
+        self.db.with_conn(|conn| {
+            repo::feeds::record_not_modified(conn, feed_id, &now, &next)?;
+            repo::logs::finish(
+                conn,
+                log_id,
+                &now,
+                &repo::logs::Finished {
+                    status: "not_modified",
+                    http_status: Some(304),
+                    duration_ms: elapsed_ms(began),
+                    items_found: 0,
+                    items_new: 0,
+                    bytes: None,
+                    error_code: None,
+                    error_message: None,
+                },
+            )
+        })?;
+        Ok(RefreshResult {
+            feed_id: feed_id.to_string(),
+            status: RefreshStatus::NotModified,
+            new_articles: 0,
+            total_entries: 0,
+            duration_ms: elapsed_ms(began),
+            error_message: None,
+        })
+    }
+
+    fn finish_ok(
+        &self,
+        feed_id: &str,
+        feed: &repo::FeedRow,
+        log_id: i64,
+        began: Instant,
+        response: feedora_feed::FetchResponse,
+    ) -> AppResult<RefreshResult> {
+        let parsed =
+            match feedora_feed::parse_feed(&response.body, response.content_type.as_deref()) {
+                Ok(parsed) => parsed,
+                Err(error) => {
+                    self.record_failure(feed, &error, log_id, began)?;
+                    return Ok(failure_result(feed_id, &error, began));
+                }
+            };
+
+        let total_entries = parsed.entries.len() as i32;
+        let inserted = self.ingest(feed_id, &parsed)?;
+        let log = FetchLog {
+            log_id,
+            began,
+            inserted,
+        };
+        self.record_fetch(feed_id, feed, &response, &parsed, log)?;
+
+        Ok(RefreshResult {
+            feed_id: feed_id.to_string(),
+            status: RefreshStatus::Ok,
+            new_articles: inserted,
+            total_entries,
+            duration_ms: elapsed_ms(began),
+            error_message: None,
+        })
+    }
+
+    fn record_fetch(
+        &self,
+        feed_id: &str,
+        feed: &repo::FeedRow,
+        response: &feedora_feed::FetchResponse,
+        parsed: &feedora_feed::ParsedFeed,
+        log: FetchLog,
+    ) -> AppResult<()> {
+        let now = now_utc_iso();
+        let total_entries = parsed.entries.len() as i32;
+        self.db.with_conn(|conn| {
+            repo::feeds::record_success(
+                conn,
+                &FeedFetchSuccess {
+                    feed_id: feed_id.to_string(),
+                    etag: response.etag.clone(),
+                    last_modified: response.last_modified.clone(),
+                    title: Some(parsed.title.clone()),
+                    site_url: parsed.site_url.clone(),
+                    description: parsed.description.clone(),
+                    icon_url: parsed.icon_url.clone(),
+                    feed_type: Some(parsed.kind.as_str().to_string()),
+                    fetched_at: now.clone(),
+                    next_fetch_at: crate::next_fetch_at(i64::from(feed.fetch_interval_minutes)),
+                },
+            )?;
+            repo::logs::finish(
+                conn,
+                log.log_id,
+                &now,
+                &repo::logs::Finished {
+                    status: "ok",
+                    http_status: Some(i32::from(response.status)),
+                    duration_ms: elapsed_ms(log.began),
+                    items_found: total_entries,
+                    items_new: log.inserted,
+                    bytes: Some(response.body.len() as i32),
+                    error_code: None,
+                    error_message: None,
+                },
+            )
+        })
+    }
+
     pub async fn refresh_all(&self) -> AppResult<Vec<RefreshResult>> {
         let feeds = self.db.with_conn(repo::feeds::list)?;
         let mut results = Vec::with_capacity(feeds.len());

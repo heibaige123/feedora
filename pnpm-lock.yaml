@@ -182,7 +182,7 @@ importers:
         specifier: 2.12.5
         version: 2.12.5
       '@tauri-apps/plugin-opener':
-        specifier: ^2.7.3
+        specifier: 2.7.3
         version: 2.7.3
       class-variance-authority:
         specifier: 0.7.1

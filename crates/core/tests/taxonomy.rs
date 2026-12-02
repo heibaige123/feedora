@@ -128,7 +128,7 @@ fn reorder_rejects_stale_list_and_writes_order() {
         .expect_err("stale list should fail");
     assert_eq!(error.code, AppErrorCode::InvalidInput);
 
-    let mut reversed = all.clone();
+    let mut reversed = all;
     reversed.reverse();
     core.reorder_feeds(&reversed).expect("reorder");
     assert_eq!(feed_ids(&core), reversed);
@@ -139,7 +139,7 @@ fn reorder_groups_follows_given_order() {
     let core = setup();
     let first = core.create_category("One").expect("create group");
     let second = core.create_category("Two").expect("create group");
-    core.reorder_categories(&[second.id.clone(), first.id.clone()])
+    core.reorder_categories(&[second.id, first.id])
         .expect("reorder");
 
     let names: Vec<String> = core

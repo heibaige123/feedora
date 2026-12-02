@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use feedora_app_lib::commands::ensure_id;
 use feedora_app_lib::commands::feeds::validate_url;
 

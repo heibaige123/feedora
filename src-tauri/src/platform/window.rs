@@ -34,17 +34,22 @@ fn is_dev_server(url: &tauri::Url) -> bool {
     url.host_str() == Some("localhost") && url.port() == Some(1420)
 }
 
-pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let config = WindowConfig {
+fn window_config() -> WindowConfig {
+    WindowConfig {
         label: "main".to_string(),
         title: "Feedora".to_string(),
         width: 1280.0,
         height: 820.0,
         min_width: Some(360.0),
         min_height: Some(520.0),
+        maximized: true,
         url: WebviewUrl::App("index.html".into()),
         ..Default::default()
-    };
+    }
+}
+
+pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let config = window_config();
     #[cfg(target_os = "macos")]
     let config = hide_title_bar(config);
 
@@ -63,10 +68,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn opens_filling_the_screen() {
+        assert!(window_config().maximized);
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn macos_hides_the_system_title_bar() {
         let config = hide_title_bar(WindowConfig::default());
@@ -75,6 +86,7 @@ mod tests {
         assert!(config.hidden_title);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn macos_insets_the_traffic_lights() {
         let config = hide_title_bar(WindowConfig::default());

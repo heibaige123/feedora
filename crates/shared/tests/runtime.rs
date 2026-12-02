@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use feedora_shared::{AppErrorCode, canonical_url_hash, new_id, normalize_http_url, now_utc_iso};
 
 #[test]

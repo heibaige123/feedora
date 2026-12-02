@@ -49,8 +49,30 @@ specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 
-# Pinned below 2.13: tauri-plugin-wdio-webdriver depends on gtk 0.18, and
-# gtk-sys cannot link both 0.18 and 0.19.
+# Pinned to match @tauri-apps/api 2.12.5 and @tauri-apps/cli 2.12.6: `tauri build`
+# refuses when the Rust crate's minor and the JS side differ.
 tauri = { version = "=2.12.7", features = ["unstable", "specta"] }
 tauri-build = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused = { level = "deny", priority = -1 }
+
+[workspace.lints.clippy]
+no_effect = "deny"
+unnecessary_operation = "deny"
+useless_conversion = "deny"
+useless_vec = "deny"
+needless_return = "deny"
+let_and_return = "deny"
+redundant_clone = "deny"
+redundant_else = "deny"
+unused_async = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+too_many_lines = "deny"
+cognitive_complexity = "deny"

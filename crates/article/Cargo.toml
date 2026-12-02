@@ -14,3 +14,6 @@ ego-tree = { workspace = true }
 scraper = { workspace = true }
 tracing = { workspace = true }
 unicode-segmentation = { workspace = true }
+
+[lints]
+workspace = true

@@ -32,16 +32,16 @@ pnpm install
 pnpm dev              # tauri dev (Vite HMR + Rust hot restart)
 pnpm build            # tauri build (current platform)
 pnpm typecheck        # two projects: tsconfig.json (browser) + tsconfig.node.json (Node-side config files)
-pnpm lint             # oxlint --type-aware + cargo clippy -D warnings
+pnpm lint             # oxlint --type-aware + cargo clippy -D warnings + Rust file-size + hard architecture rules
 pnpm lint:fix
+pnpm lint:rules       # scripts/check-rules.ts alone (layers, SQL, icons, i18n, CSP, deps)
 pnpm format           # oxfmt + cargo fmt
 pnpm format:check
 pnpm test             # cargo test --workspace + vitest
 pnpm test:coverage    # cargo llvm-cov (separate toolchain + target/llvm-cov; first run compiles everything)
 pnpm lint:supply      # cargo deny (licenses / banned TLS backends / dependency sources; needs network for the advisory DB, not in check)
 pnpm test:e2e         # playwright (runs the UI in a browser with a fake Tauri core, seconds; includes a11y scans)
-pnpm test:e2e:app     # real app smoke (compile + launch GUI + WebdriverIO, ~5 minutes)
-pnpm check            # typecheck + lint + format:check + test + boundary checks
+pnpm check            # typecheck + lint + format:check + test
 ```
 
 Run `pnpm check` before committing. **Never claim a check passed unless you actually ran it.**
@@ -69,9 +69,9 @@ Every new dependency must answer these before being added:
 3. Can it be replaced by <200 lines of our own (concurrency limits, backoff, URL normalization, globs)?
 4. Maintenance status (recent releases, issue response).
 
-Locked toolchain (do not replace): **Rust + Tauri 2 + React 19 + Vite + Tailwind 4 + Base UI + MingCute/unplugin-icons + oxlint/oxfmt + rustfmt/clippy + vitest/cargo test**. No Electron, React Native, Expo, ESLint, Prettier, turbo, NativeWind.
+Locked toolchain (do not replace): **Rust + Tauri 2 + React 19 + Vite + Tailwind 4 + Base UI + MingCute/Tabler via unplugin-icons + oxlint/oxfmt + rustfmt/clippy + vitest/cargo test**. No Electron, React Native, Expo, ESLint, Prettier, turbo, NativeWind.
 
-Icons have two layers (ADR A29): **business icons always use MingCute**, `import IconStar from '~icons/mingcute/star-line'` (`-line` outline / `-fill` filled), sizes written as `className="size-[15px]"` — `size={15}` is lucide's API and only an invalid attribute on an SVG component, while shadcn Button's `[&_svg:not([class*='size-'])]:size-4` would still stretch it to 16px. **`src/shared/ui/**` keeps using lucide-react**: that is shadcn's generated output and the icons are part of upstream.
+Icons have two layers (ADR A29): **business icons come from Iconify through unplugin-icons, MingCute by default**, `import IconStar from '~icons/mingcute/star-line'` (`-line` outline / `-fill` filled). When no MingCute glyph says what the control does, take another stroke-based set instead of bending a metaphor: `import IconPreview from '~icons/tabler/browser'` (tabler and lucide sit on the same 24px grid and stroke weight; avoid mixing in filled sets such as material-symbols). Each set needs its own exact-pinned devDependency (`@iconify-json/<set>`) because `autoInstall` is off; `iconCustomizer` tags every svg with its collection as `data-icon`, which is what lets `styles.css` thicken only MingCute's filled-outline glyphs. Sizes are written as `className="size-[15px]"` — `size={15}` is lucide's API and only an invalid attribute on an SVG component, while shadcn Button's `[&_svg:not([class*='size-'])]:size-4` would still stretch it to 16px. **`src/shared/ui/**` keeps using lucide-react**: that is shadcn's generated output and the icons are part of upstream.
 
 The UI primitive layer is fixed: **shadcn/ui source distribution + Base UI primitives**. Initialization is `shadcn init -b base` (`-b` accepts base / radix / aria; we only use base).
 
@@ -95,7 +95,15 @@ The UI primitive layer is fixed: **shadcn/ui source distribution + Base UI primi
 **Rust**
 - `#![deny(unsafe_code)]` (`crates/*`); errors use `thiserror` with `AppError { code, user_message, source }`; no `unwrap()` outside tests, no unexplained `expect()`.
 - Explicit types on public APIs; `clippy -D warnings` must be clean.
-- Soft limits: 400 lines per file, 60 lines per function; split modules when exceeded.
+- Limits are enforced, not advice. `clippy.toml` sets `too-many-lines-threshold = 60` (and
+  `cognitive-complexity-threshold = 15`); the root `Cargo.toml` `[workspace.lints]` denies `too_many_lines`,
+  `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented` and the dead-code groups, and every crate opts in
+  with `[lints] workspace = true`. Clippy has **no file-level lint**, so `scripts/check-rust-file-size.ts`
+  (400 lines) runs inside `pnpm lint`. Tests are exempt through `allow-*-in-tests` in `clippy.toml`; integration
+  tests (`crates/*/tests/*.rs`) start with `#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]`
+  because that switch only covers `#[cfg(test)]` modules and `#[test]` functions. A genuinely long test helper
+  carries a local `#[expect(clippy::too_many_lines, reason = "...")]` — `too_many_lines` is not exempted by the
+  test switch either.
 
 **TypeScript**
 - Global state (zustand or any module-level singleton) lives only in `src/shared/stores/<name>/`, one folder per store: `index.ts` is the public entry (hook + types), `store.ts` holds the singleton and side effects (persistence / DOM writes), pure helpers such as `parse.ts` live separately (testable without DOM). `app/` and `modules/` must not `create()` new stores — that is exactly how "two copies of the same state" appears.
@@ -114,6 +122,17 @@ The UI primitive layer is fixed: **shadcn/ui source distribution + Base UI primi
 - **Error copy is not localized**: `AppError.user_message` is always English and shown as-is. Translating technical information only slows diagnosis.
 - New keys are prefixed by area (`sidebar.*` / `articles.*` / `settings.*`); add `_one` variants when English needs a singular (`count === 1` takes precedence).
 
+### Where rules are enforced
+
+The deterministic subset of §4–§8 is machine-checked by `scripts/check-rules.ts`, run inside
+`pnpm lint` (or alone as `pnpm lint:rules`): layering and module entry points, SQL placement, Rust
+crate edges / versions / lints, IPC argument structs, renderer APIs and iframe sandbox, icon set /
+name / size, i18n location, CSP, capabilities, exact dependency versions, test placement,
+placeholders. The script is authoritative for **mechanics**; this file stays authoritative for
+**intent** and for everything a script cannot judge (business-policy placement, untrusted input,
+review, docs). Change both in the same commit, and do not copy the rule list here — the duplicated
+copy is exactly what drifts.
+
 ## 8. Tests
 
 Test directories (parallel to `src` and `src-tauri`, not scattered beside source):
@@ -127,7 +146,6 @@ tests/
   e2e/                    # playwright + fake Tauri core, grouped by area:
     support/              #   harness, fixtures, in-memory fake-backend
     shell/ library/ reader/ feeds/ settings/   # one folder per capability
-  desktop/                # end-to-end: real app (webdriverio + embedded WebDriver server)
 crates/*/tests/           # integration tests per crate (Cargo convention)
 crates/*/src/**           # in-module #[cfg(test)]: Rust unit tests must stay beside the code to reach private items
 ```
@@ -143,10 +161,8 @@ crates/*/src/**           # in-module #[cfg(test)]: Rust unit tests must stay be
 - Frontend: pure functions and hooks use vitest; cross-component flows use playwright.
 - **Accessibility (`tests/e2e/shell/a11y.spec.ts`)**: axe scans WCAG 2 A/AA (`wcag2a/2aa/21a/21aa/22aa`) across "default three-pane + settings dialog + dark mode". `iframe` is always excluded — the body is site HTML that only passed ammonia, and the host must not answer for its alt text or heading order. Every case asserts `checkedNodes > 50`: when an exclude or route empties the page, axe passes with zero violations, and this floor is the real guard.
 - **E2E runs on the Vite dev server, not inside the Tauri shell.** `tests/e2e/support/fake-backend.ts` injects a fake `__TAURI_INTERNALS__`; command names match `collect_commands![]` and it is an **in-memory backend** (write commands mutate state, read commands return it) rather than static values, so multi-step flows are testable. What it does not cover (network, SQLite, webview preview) belongs to `cargo test`.
-- For **real-app** E2E, the path is `@wdio/tauri-service` + `tauri-plugin-wdio-webdriver` (embedded provider, the only viable option on macOS; the official `tauri-driver` still supports Linux/Windows only, and the CrabNebula build needs a paid key). It runs the WebDriver server inside the app process, driving the real WKWebView, at the cost of: plugin in debug builds, `cargo build` on every run, and a window that comes to the foreground. Currently not wired.
 - E2E is not part of `pnpm check`: it needs Chrome, takes seconds to tens of seconds, and lives in a separate CI job.
-- **Real-app E2E** (`tests/desktop/`) uses `@wdio/tauri-service`'s embedded provider: `tauri-plugin-wdio-webdriver` runs the WebDriver server inside the app process and drives the real WKWebView (the official `tauri-driver` only supports Linux/Windows). The plugin is gated by the cargo feature `e2e` and is absent from release bundles; capabilities live in `capabilities/e2e.json`, enabled only by `src-tauri/e2e.conf.json`, with a different identifier (`app.feedora.e2e`) to isolate the database.
-- **Always use `pnpm test:e2e:app`**, never `wdio run` alone: any later `cargo build/test` without `--features e2e` overwrites `target/debug/feedora-app` with a build without the plugin, and the symptom is "embedded WebDriver server did not become ready".
+- There is no real-app (WebDriver) E2E layer: `tests/e2e/` on the Vite dev server plus `crates/*` tests are the whole suite. Re-adding one means deciding the driver story again on macOS (the official `tauri-driver` is Linux/Windows only).
 - Coverage targets: `crates/shared` ≥ 90%, other core crates ≥ 80% statements / 75% branches; measure with `pnpm test:coverage` (llvm-cov instrumentation, output in `target/llvm-cov`, separate from the daily `target/` so two rustc fingerprints do not invalidate each other).
 - Never delete tests or loosen assertions to make things pass; never leave `#[ignore]` on main.
 
@@ -184,8 +200,9 @@ All hand-written documentation lives in `docs/`: `ARCHITECTURE.md` (folder layou
 | Adding a Tauri command with only `#[tauri::command]` | It must also be added to `invoke_handler![...]` in `src-tauri/src/lib.rs`. Missing it is not a compile error; the frontend only gets the string `Command xxx not found`, and `toAppError` shows it verbatim (hit on 2026-12-01: all 13 commands were missing) |
 | Tauri command name/argument casing | Rust `snake_case` → JS `camelCase` conversion is automatic; hand-written bindings always break, use `tauri-specta` |
 | Changing Rust output types without regenerating bindings | `src/shared/api/bindings.ts` is generated: debug builds (`pnpm dev`) rewrite it once, and `cargo test -p feedora-app --test bindings` compares it and fails on drift. Manual regeneration: `UPDATE_BINDINGS=1 cargo test -p feedora-app --test bindings` |
-| Upgrading `tauri` back to 2.13 | Not possible: E2E plugin `tauri-plugin-wdio-webdriver` depends on `gtk 0.18` on Linux, while tauri 2.13 moved to 0.19, and `gtk-sys` has `links = "gtk-3"` which forbids two versions (cargo resolves all targets regardless of platform). Upgrade together once upstream supports 0.19; JS-side `@tauri-apps/api` / `cli` must match Rust's minor or `tauri build` refuses |
-| Assuming `pnpm typecheck` covers every TS file | `tsconfig.json` only includes `src` and `tests`; `vite.config.ts` / `playwright.config.ts` / `wdio.conf.ts` belong to `tsconfig.node.json` (`types: ["node"]`). The two projects are deliberately split: app code cannot see `process`/`node:fs`, Node-side can. New scripts or config files must update `include`, otherwise they are never checked (before 2026-12-01 `playwright.config.ts`'s `process.env.CI` was broken and unnoticed). Conversely, the editor's inferred project does not look at any tsconfig `include`, only the file's own `/// <reference>`, so `.d.ts` augmentations that enter via include (such as `tests/desktop/tauri-capabilities.d.ts`'s `'tauri:options'`) need a path reference at the use site, otherwise the CLI is green while the editor reports TS2353 |
+| Upgrading `tauri` back to 2.13 | Not blocking any more (the WebDriver E2E plugin that needed `gtk 0.18` is gone), but `@tauri-apps/api` / `@tauri-apps/cli` must move with it: `tauri build` refuses when the JS side and the Rust crate disagree on the minor |
+| Assuming `pnpm typecheck` covers every TS file | `tsconfig.json` only includes `src` and `tests`; `vite.config.ts` / `playwright.config.ts` belong to `tsconfig.node.json` (`types: ["node"]`). The two projects are deliberately split: app code cannot see `process`/`node:fs`, Node-side can. New scripts or config files must update `include`, otherwise they are never checked (before 2026-12-01 `playwright.config.ts`'s `process.env.CI` was broken and unnoticed). Conversely, the editor's inferred project does not look at any tsconfig `include`, only the file's own `/// <reference>`, so `.d.ts` augmentations that enter via include (such as `tests/tauri-globals.d.ts`'s `window.__TAURI_INTERNALS__`) need a path reference at the use site, otherwise the CLI is green while the editor reports the missing property |
+| Letting skeleton bars stretch to fill the panel | A skeleton line keeps the text's own box (12px bar + 12px gap, 24px between paragraphs). `flex-1` + `justify-between` inside the body skeleton made every "line" ~30px tall, so a maximised window turned the reader into a stack of slabs (user caught it 2026-12-02). Title bars stay at `h-8`; `tests/e2e/reader/reader.spec.ts` asserts at least 12 bars are ≤16px |
 | Using `i64` across IPC | specta refuses to export `i64`/`u64` (TS `number` cannot hold them) and fails during export. Counts crossing IPC are always `i32`; DB columns stay INTEGER and are read as `i32` |
 | Assuming one `cargo build` is enough | The first Tauri compile is 300+ crates, 3–8 minutes; CI must cache `~/.cargo` and `target` |
 | Mobile WebView version fragmentation | Android system WebView versions follow user updates, iOS follows the OS; use only baseline CSS features and test things like `100dvh` |
@@ -205,11 +222,15 @@ All hand-written documentation lives in `docs/`: `ARCHITECTURE.md` (folder layou
 | Putting whole backup/export `Vec<u8>` in memory | Large databases OOM; stream to a temp file and atomically replace |
 | Assuming `unplugin-icons`' `jsx` compiler is dependency-free | Its JSX output goes through svgr, so `@svgr/core` + `@svgr/plugin-jsx` (both 8.1.0) must be installed, otherwise every icon import fails with `Cannot find package '@svgr/core'`; also disable `autoInstall`, whose default downloads missing icon sets at build time |
 | Writing `size={14}` for MingCute icons | That is lucide's API. unplugin-icons emits plain `<svg>`, `size` is not in `SVGProps`, and `tsc` rejects it; more subtly, shadcn Button's `[&_svg:not([class*='size-'])]:size-4` forces unsized icons to 16px. Always `className="size-[16px]"` |
-| Trying to bolden a MingCute icon with `stroke-width` utility classes | MingCute 1.2.10's `-line` variants are **filled paths outlining** the stroke (`fill="currentColor"`, no `stroke` attribute), so `stroke-2`/`stroke-width` does nothing and swapping to `-fill` is far too heavy. The shell gets weight from size (13px → 16px) plus one 1-unit stroke on the outline in `styles.css`, which needs the `data-icon="mingcute"` tag that unplugin-icons' `iconCustomizer` in `vite.config.ts` writes onto every icon svg |
+| Trying to bolden a MingCute icon with `stroke-width` utility classes | MingCute 1.2.10's `-line` variants are **filled paths outlining** the stroke (`fill="currentColor"`, no `stroke` attribute), so `stroke-2`/`stroke-width` does nothing and swapping to `-fill` is far too heavy. The shell gets weight from size (13px → 16px) plus one 0.6-unit stroke on the outline in `styles.css`, which needs the `data-icon="mingcute"` tag that unplugin-icons' `iconCustomizer` in `vite.config.ts` writes from the **collection name** onto every icon svg — hardcode it and stroke-based sets (tabler/lucide) get the extra stroke too and render 1 step too bold |
+| Adding an icon set without its JSON package | `autoInstall` is off, so `~icons/tabler/browser` is just an unresolved virtual module until `@iconify-json/tabler` is an exact-pinned devDependency; the failure appears at `vite build`, not at `tsc` (the `~icons/*` declarations are wildcards) |
 | Drawing a border on both adjacent panes | The result is 2px, visibly darker on light backgrounds. Only one pane may draw each edge (this project: sidebar `border-r`, list none, reader `border-l`), and row dividers use `--border/60` at 1px. `tests/e2e/shell/dividers.spec.ts` guards it |
 | Writing narrow-screen branches as `max-[767px]:` | Tailwind 4 compiles it to `(width < 767px)`, so exactly at 767 **neither side applies** — the sidebar is neither drawer nor fixed column and spreads across the screen (hit on 2026-12-01). Use the built-in `max-md:` (`< 768`) for narrow and `md:` / `min-[768px]:` for wide. The three-pane skeleton now renders conditionally from JS (`useViewportWidth` + `lib/layout`'s `SIDEBAR_DRAWER_MAX_WIDTH` / `THREE_PANE_MIN_WIDTH`): `Group`'s direct children can only be `Panel`/`Separator`, so drawer and overlay states must drop a column. `ReaderColumn` still has `min-[1080px]:`; both places must change together |
 | Misspelled icon names still compiling | `~icons/*` module declarations are wildcards, so typos like `~icons/mingcute/star-lien` are invisible to `tsc` and only fail at build. Run `pnpm exec vite build` before shipping icon changes |
 | All shortcuts dead when focus is inside the body iframe | keydown does not bubble across documents: `useShortcuts` listens on the host window and never sees iframe keys. The fix is a forwarding layer on the iframe document (`src/modules/reader/lib/readerKeys.ts`, only j/k/?/Esc, never intercepting modifier keys), not adding `allow-scripts` to the body (violates §4.9). Cases: the two iframe cases in `tests/e2e/shell/keyboard.spec.ts` |
+| Rebuilding the reader document on state that is not in it | `Reader` memoizes the iframe HTML on the fields that actually reach it (content/title/meta/url, theme and code options reduced to primitives). Putting the whole `detail` in the deps means every `isRead`/`isStarred` patch — mark-as-read fires right after open — rebuilds the blob, swaps the iframe `src`, and flashes the body; including the `options` object (recreated on unrelated preference changes) does the same. Cases: "read and star updates do not reload the article body" in `tests/e2e/reader/reader.spec.ts` |
+| Showing a body skeleton for every iframe load | The blob document is local and paints in a frame or two, so mounting the skeleton immediately makes every article switch flash placeholder lines. `ReaderBody` waits 120ms before revealing it, and drops it two `requestAnimationFrame`s after `onLoad` (load fires before the first paint). The iframe also carries `bg-background`, otherwise its unpainted box flashes white against the paper shell |
+| Rendering a placeholder for a loading state that resolves locally | `articles_list` is a SQLite page, not a network call: it usually lands inside one frame. Swapping the list for `ListSkeleton` on `loading` and giving the reader empty state a `loading` title (`Opening…` → `No article selected`) paints two different screens on every subscription switch — the flicker users report. `ArticleList` keeps the previous rows and gates the skeleton behind `useSlowFlag(loading, 150)`; `ReaderEmpty` has no loading branch at all. Cases: "a fast scope switch keeps the rows and never paints the skeleton" and "switching scope never flashes a loading copy in the reader" |
 | Reading the article scroll position from the host window | The host never scrolls (`body { overflow: hidden }`), so progress must come from the body document: listen on `frame.contentWindow` and read `contentDocument.scrollingElement`. The blob is same-origin, so the host may attach listeners and measure headings without giving the iframe `allow-scripts`. `src/modules/reader/hooks/useReaderOutline.ts` binds on iframe load, re-measures through a `ResizeObserver` (images grow the body), and reads heading offsets once per layout instead of calling `getBoundingClientRect` on every scroll frame |
 | Floating a rail over the article iframe | Two hard requirements. ① Rows must be ≥24px: axe runs `target-size` under `wcag22aa`, and a 16px row fails the article a11y case. ② Wheel over the rail does not reach the iframe, so a pointer parked at the right edge would stop scrolling the article — forward `deltaY` to `contentWindow.scrollBy` (the rail's own list scrolls first while it overflows). Keep the rail `pointer-events-none` with per-row `pointer-events-auto`, otherwise the ring and gaps swallow clicks/selection in the body (`ReaderOutline.tsx`; case: `tests/e2e/reader/outline.spec.ts`) |
 | Measuring contrast with a regex | Tailwind 4 emits `oklab(...)` / `oklch(...)`, so `match(/\d+/g)` grabs oklab triples; `bg-accent/60` also has alpha, and treating it as opaque loses a chunk. Measured 4.72:1 as 3.42:1. Either follow `tests/e2e/shell/contrast.spec.ts` (canvas normalization + alpha compositing up the ancestor chain) or do not measure |
@@ -225,6 +246,7 @@ All hand-written documentation lives in `docs/`: `ARCHITECTURE.md` (folder layou
 | Disabling OverlayScrollbars' theme with `os-theme-none` | Its CSS is exactly `.os-theme-none.os-scrollbar { display: none !important }` — the thumb disappears and it looks like "no scrollbar is drawn". Use `os-theme-dark` as a shell and map `--os-*` to this project's `--scrollbar-*` in an unlayered `.overlay-scroll .os-scrollbar` rule. **Must be outside `@layer`**: the library's styles are unlayered, and layered declarations of the same property lose to its initial values (`--os-size: 0`) |
 | Putting content styles on the OverlayScrollbars host | The library inserts a `[data-overlayscrollbars-viewport]` wrapper inside the host. `flex flex-col gap-5` on the host applies to the viewport and scrollbars, losing the content's own spacing (the edit-feed dialog became 40px shorter and a dropdown covered "Save"). The host carries size only; `contentClassName` must land on the inner wrapper, and the host needs `relative`, otherwise absolutely positioned scrollbars pile up at (0,0) with zero size |
 | Assuming SSRF is covered by pre-request validation alone | For user-supplied domains, `validate_url` only checks literals and host rules; the real address appears at DNS time. `Acl` must also attach to `dns_resolver` (filtering at connection time, closing DNS rebinding) and to every redirect hop; do not hand redirects to the library's `redirect_policy` and lose `final_url`, and do not remove `.no_proxy()` (a proxy resolving domains itself silently disables the ACL) |
+| Assuming Clippy can enforce file length | It cannot: only `too_many_lines` (function level, threshold in `clippy.toml`) exists, so the 400-line file cap is `scripts/check-rust-file-size.ts`, run by `pnpm lint`. Also `[workspace.lints]` does nothing for a crate that has no `[lints] workspace = true`, and `allow-unwrap-in-tests` does not reach `crates/*/tests/*.rs` (separate crates, not `#[cfg(test)]` modules) — those need the file-level `#![allow(...)]` |
 | Putting `cargo deny` in `pnpm check` | It downloads advisory-db by default (network), slowing down or failing offline/CI first runs. Keep it as the separate `pnpm lint:supply` command and run it in a CI job (which already has network for installing dependencies) |
 | Editing an applied migration file, even a comment | The checksum stops matching `schema_migrations` and startup fails with "A migration file changed after it was applied". Migrations are immutable: change the schema with a new migration. For a local dev DB, reset it, or repair the recorded checksums after confirming the schema is unchanged |
 

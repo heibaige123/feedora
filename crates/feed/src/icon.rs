@@ -42,6 +42,7 @@ pub fn extract_icon_links(html: &str, base: &str) -> Vec<String> {
     let Ok(base) = Url::parse(base) else {
         return Vec::new();
     };
+    #[expect(clippy::expect_used, reason = "the selector is a literal CSS string")]
     let selector = Selector::parse("link").expect("static selector is always valid");
 
     let mut regular: Vec<String> = Vec::new();

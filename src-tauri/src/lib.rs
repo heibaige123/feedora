@@ -74,13 +74,16 @@ pub fn run() {
     let builder = builder();
 
     #[cfg(debug_assertions)]
-    export_bindings(Path::new(BINDINGS_DIR)).expect("failed to export TypeScript bindings");
+    if let Err(error) = export_bindings(Path::new(BINDINGS_DIR)) {
+        tracing::warn!(%error, "failed to export TypeScript bindings");
+    }
 
     let shell = tauri::Builder::default().plugin(tauri_plugin_opener::init());
 
-    #[cfg(feature = "e2e")]
-    let shell = shell.plugin(tauri_plugin_wdio_webdriver::init());
-
+    #[expect(
+        clippy::expect_used,
+        reason = "there is nothing left to do when the event loop fails"
+    )]
     shell
         .invoke_handler(builder.invoke_handler())
         .invoke_handler(builder.invoke_handler())

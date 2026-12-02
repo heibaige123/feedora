@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use feedora_db::{Database, LATEST_VERSION, migrate_conn};
 use feedora_shared::{AppError, AppErrorCode};
 
@@ -178,6 +180,10 @@ fn free_migrate_function_matches_method() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one fixture covers cascade and restrict rules end to end"
+)]
 fn foreign_keys_are_enforced() {
     let db = migrated_db();
 

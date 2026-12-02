@@ -63,12 +63,7 @@ impl Core {
             .db
             .with_conn(|conn| repo::feeds::find_by_normalized(conn, &normalized))?
         {
-            return Ok(AddResult {
-                feed: self.summary(existing)?,
-                already_existed: true,
-                new_articles: 0,
-                warning: None,
-            });
+            return self.already_added(existing);
         }
 
         let (parsed, response) = self.resolve_feed(&normalized).await?;
@@ -79,12 +74,7 @@ impl Core {
             .db
             .with_conn(|conn| repo::feeds::find_by_normalized(conn, &canonical))?
         {
-            return Ok(AddResult {
-                feed: self.summary(existing)?,
-                already_existed: true,
-                new_articles: 0,
-                warning: None,
-            });
+            return self.already_added(existing);
         }
 
         let now = now_utc_iso();
@@ -106,29 +96,48 @@ impl Core {
 
         let new_articles = match self.ingest(&feed_id, &parsed) {
             Ok(count) => count,
-            Err(error) => {
-                tracing::warn!(%feed_id, error = %error.message, "initial fetch failed");
-                let feed = self
-                    .db
-                    .with_conn(|conn| repo::feeds::get(conn, &feed_id))?
-                    .ok_or_else(|| {
-                        AppError::internal("The feed could not be read back after writing")
-                    })?;
-                return Ok(AddResult {
-                    feed: self.summary(feed)?,
-                    already_existed: false,
-                    new_articles: 0,
-                    warning: Some(error.user_message),
-                });
-            }
+            Err(error) => return self.add_failed(&feed_id, error),
         };
 
+        self.finish_add(&feed_id, &parsed, &response, new_articles)
+    }
+
+    fn already_added(&self, feed: repo::FeedRow) -> AppResult<AddResult> {
+        Ok(AddResult {
+            feed: self.summary(feed)?,
+            already_existed: true,
+            new_articles: 0,
+            warning: None,
+        })
+    }
+
+    fn add_failed(&self, feed_id: &str, error: AppError) -> AppResult<AddResult> {
+        tracing::warn!(%feed_id, error = %error.message, "initial fetch failed");
+        let feed = self
+            .db
+            .with_conn(|conn| repo::feeds::get(conn, feed_id))?
+            .ok_or_else(|| AppError::internal("The feed could not be read back after writing"))?;
+        Ok(AddResult {
+            feed: self.summary(feed)?,
+            already_existed: false,
+            new_articles: 0,
+            warning: Some(error.user_message),
+        })
+    }
+
+    fn finish_add(
+        &self,
+        feed_id: &str,
+        parsed: &ParsedFeed,
+        response: &feedora_feed::FetchResponse,
+        new_articles: i32,
+    ) -> AppResult<AddResult> {
         let fetched_at = now_utc_iso();
         self.db.with_conn(|conn| {
             repo::feeds::record_success(
                 conn,
                 &feedora_db::repo::FeedFetchSuccess {
-                    feed_id: feed_id.clone(),
+                    feed_id: feed_id.to_string(),
                     etag: response.etag.clone(),
                     last_modified: response.last_modified.clone(),
                     title: Some(parsed.title.clone()),
@@ -144,7 +153,7 @@ impl Core {
 
         let feed = self
             .db
-            .with_conn(|conn| repo::feeds::get(conn, &feed_id))?
+            .with_conn(|conn| repo::feeds::get(conn, feed_id))?
             .ok_or_else(|| AppError::internal("The feed could not be read back after writing"))?;
 
         Ok(AddResult {

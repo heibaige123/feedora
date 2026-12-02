@@ -32,6 +32,7 @@ pub fn extract_feed_links(html: &str, base: &str) -> Vec<DiscoveredFeed> {
     let Ok(base) = Url::parse(base) else {
         return Vec::new();
     };
+    #[expect(clippy::expect_used, reason = "the selector is a literal CSS string")]
     let selector = Selector::parse("link").expect("static selector is always valid");
 
     let mut found: Vec<DiscoveredFeed> = Vec::new();

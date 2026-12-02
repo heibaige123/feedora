@@ -10,7 +10,7 @@ import type { ReactElement } from 'react';
 
 import { SidebarFeeds } from './SidebarFeeds';
 import { Button } from '@/shared/ui/button';
-import { useIsDrawer } from '@/app/shell/useIsDrawer';
+import { useIsDrawer } from '@/shared/hooks/useIsDrawer';
 import { Separator } from '@/shared/ui/separator';
 import { cn } from '@/shared/lib/utils';
 import { formatCount, formatRelative } from '@/shared/lib/format';

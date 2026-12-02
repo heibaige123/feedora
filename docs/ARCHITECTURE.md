@@ -12,7 +12,7 @@ src-tauri/       Tauri shell: commands, platform glue, state
 src/             React UI (app / modules / shared)
 tests/           frontend unit, shell integration, E2E
 docs/            hand-written documentation
-scripts/         repo tooling (coverage)
+scripts/         repo tooling (coverage, rule checks)
 ```
 
 The dependency direction never reverses:
@@ -82,11 +82,14 @@ A module that has no external consumers yet still gets an `index.ts` as soon as 
 1. `app → modules → shared` only. `shared` never imports `modules` or `app`.
 2. A module imports another module **through `@/modules/<name>`**, never through its
    `components/` / `hooks/` internals.
-3. Inside one module, siblings use relative paths (`./`, `../model/…`); everything else uses the
-   `@/` alias.
+3. Inside one module, siblings use relative paths (`./`, `../model/…`) or the same module's
+   `@/modules/<name>/…`; everything else uses the `@/` alias.
 4. `shared/ui/**` is generated: no business logic, no product copy.
 5. No SQL, no `fetch()` of feeds, no Tauri IPC outside `shared/api` — UI talks to Rust only through
    `shared/api/api.ts`.
+
+Rules 1–5 are machine-checked where deterministic (layers, cross-module entry, Tauri IPC, SQL) by
+`scripts/check-rules.ts`, run by `pnpm lint`.
 
 Known cross-module dependencies (kept deliberately small):
 
@@ -121,7 +124,7 @@ src-tauri/
 │   ├── state.rs      managed app state
 │   ├── commands/     IPC surface, one file per domain
 │   └── platform/     window, menu, events — OS glue only
-├── capabilities/     minimal allowlists (default + e2e)
+├── capabilities/     minimal allowlist (default only)
 └── tauri.conf.json
 ```
 
@@ -141,7 +144,6 @@ tests/
 │   ├── reader/           reader body, image zoom, link tip, selection
 │   ├── feeds/            add feed
 │   └── settings/         settings dialog
-└── desktop/              real-app E2E (webdriverio + embedded WebDriver)
 crates/*/tests/           Rust integration tests
 crates/*/src/**           Rust unit tests beside the code (private access)
 ```
@@ -158,6 +160,7 @@ found by playwright's `testDir`.
 | `src-tauri/gen/**`                  | Tauri                                       | generated ACL schemas                                                                                                            |
 | `.oxfmtrc.json` → `sortTailwindcss` | oxfmt                                       | sorts utility classes using `src/styles.css`; `functions: cn, cva`; `src/shared/ui` stays excluded                               |
 | `.oxlintrc.json` → `jsPlugins`      | oxlint-tailwindcss                          | validates classes against the same stylesheet: unknown/deprecated/conflicting are errors, shorthand/canonical hints are warnings |
+| `scripts/check-rules.ts`            | repo script, run by `pnpm lint`             | machine-checks the prose rules: import layers, SQL placement, crate dependencies, icons/i18n, CSP, capabilities, exact versions |
 
 `components.json` aliases point at the shared layer:
 
