@@ -55,7 +55,7 @@ export function FeedIcon({
       aria-hidden
       className={cn(
         BOX,
-        'flex items-center justify-center rounded-full text-[9px] font-semibold leading-none text-white',
+        'flex items-center justify-center rounded-full text-[9px] leading-none font-semibold text-white',
         ring,
         className,
       )}

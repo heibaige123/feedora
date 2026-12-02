@@ -17,7 +17,7 @@ export function ReaderMeta({
 
   return (
     <p className="truncate text-xs text-muted-foreground">
-      {error ? <span className="select-text text-destructive">{error}</span> : null}
+      {error ? <span className="text-destructive select-text">{error}</span> : null}
       <span className="hidden sm:inline">
         {detail.feedTitle ?? detail.siteName ?? t('reader.unknownFeed')}
       </span>

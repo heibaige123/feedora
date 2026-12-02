@@ -210,7 +210,9 @@ function ErrorBanner({
       className="flex shrink-0 items-start gap-2 border-b border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
     >
       <IconWarning aria-hidden className="mt-0.5 size-[15px] shrink-0" />
-      <p className="min-w-0 flex-1 select-text break-words leading-relaxed">{error.userMessage}</p>
+      <p className="min-w-0 flex-1 leading-relaxed wrap-break-word select-text">
+        {error.userMessage}
+      </p>
       <Button
         type="button"
         variant="ghost"
@@ -233,7 +235,7 @@ function ListSkeleton(): ReactElement {
     <div
       aria-busy="true"
       aria-label={t('articles.loadingList')}
-      className="flex flex-col gap-4 px-4 py-4"
+      className="flex flex-col gap-4 p-4"
     >
       {[0, 1, 2, 3, 4].map((row) => (
         <div key={row} className="flex flex-col gap-2">

@@ -44,7 +44,7 @@ export function AppLayout({
 }: AppLayoutProps): ReactElement {
   if (isDrawer) {
     return (
-      <div className="flex h-full min-h-0 w-full">
+      <div className="flex size-full min-h-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{list}</div>
         {reader}
         <SidebarDrawer open={drawerOpen} onClose={onDrawerClose}>
@@ -68,7 +68,7 @@ export function AppLayout({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full">
+    <div className="flex size-full min-h-0">
       <div
         className="flex min-h-0 shrink-0 border-r border-border"
         style={{ width: sidebarWidth.width }}

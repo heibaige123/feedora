@@ -167,7 +167,7 @@ export function DataPanel({
           })}
         />
         <BlockRow label={t('settings.data.dbPath')} hint={t('settings.data.dbPathHint')}>
-          <code className="block w-full select-all break-all rounded-md bg-muted/60 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          <code className="block w-full rounded-md bg-muted/60 px-2 py-1.5 text-[11px] leading-relaxed break-all text-muted-foreground select-all">
             {appInfo?.dbPath ?? t('common.loading')}
           </code>
         </BlockRow>
@@ -225,12 +225,12 @@ export function DataPanel({
           </Button>
         </Row>
         {transfer.notice ? (
-          <p className="break-all select-all text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-[11px] leading-relaxed break-all text-muted-foreground select-all">
             {transfer.notice}
           </p>
         ) : null}
         {transfer.error ? (
-          <p className="select-text text-[11px] leading-relaxed text-destructive">
+          <p className="text-[11px] leading-relaxed text-destructive select-text">
             {transfer.error}
           </p>
         ) : null}

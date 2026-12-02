@@ -107,7 +107,7 @@ export function SettingsDialog({
         <div className="flex min-h-0 flex-col sm:flex-row">
           <nav
             aria-label={t('settings.navLabel')}
-            className="grid shrink-0 grid-cols-5 border-b border-border bg-muted/30 px-1 py-2 sm:flex sm:w-[152px] sm:flex-col sm:gap-0.5 sm:border-b-0 sm:border-r sm:p-2"
+            className="grid shrink-0 grid-cols-5 border-b border-border bg-muted/30 px-1 py-2 sm:flex sm:w-[152px] sm:flex-col sm:gap-0.5 sm:border-r sm:border-b-0 sm:p-2"
           >
             {SECTIONS.map(({ id, icon: Icon }) => (
               <Button
@@ -180,7 +180,7 @@ export function SettingsDialog({
           <Button
             type="button"
             size="sm"
-            className="max-sm:h-10 shrink-0 sm:w-auto"
+            className="shrink-0 max-sm:h-10 sm:w-auto"
             onClick={() => onOpenChange(false)}
           >
             {t('common.done')}

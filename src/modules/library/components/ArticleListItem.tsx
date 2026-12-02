@@ -49,9 +49,9 @@ export function ArticleItem({
         onClick={() => onOpen(article.id)}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'article-row block w-full cursor-default px-4 pb-3 pt-2.5 text-left',
+          'article-row block w-full cursor-default px-4 pt-2.5 pb-3 text-left',
           'hover:bg-accent/70 focus-visible:bg-accent/70',
-          'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-none',
+          'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
           active && 'bg-accent',
         )}
       >

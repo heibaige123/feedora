@@ -80,7 +80,7 @@ export function Sidebar({
     selection.kind === 'view' && selection.view === view;
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col bg-background">
+    <aside className="flex size-full min-h-0 flex-col bg-background">
       <a
         href="#article-list"
         className="fixed top-2 left-2 z-50 -translate-y-16 rounded-md bg-card px-3 py-1.5 text-xs ring-1 ring-border transition-transform focus:translate-y-0"
@@ -148,7 +148,7 @@ export function Sidebar({
               <Icon aria-hidden className="size-[16px] shrink-0" />
               <span className="flex-1 truncate text-left">{t(`sidebar.view.${view}`)}</span>
               {count ? (
-                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                   {formatCount(count)}
                 </span>
               ) : null}
@@ -191,7 +191,7 @@ export function Sidebar({
                       aria-label={t('sidebar.renameTagOf', { name: tag.name })}
                       title={t('sidebar.renameTag')}
                       onClick={() => onRenameTag(tag)}
-                      className="relative mr-1 grid size-4 shrink-0 place-items-center rounded-full opacity-0 transition-opacity after:absolute after:-inset-1 after:content-[''] group-hover/tag:opacity-100 focus-visible:opacity-100"
+                      className="relative mr-1 grid size-4 shrink-0 place-items-center rounded-full opacity-0 transition-opacity group-hover/tag:opacity-100 after:absolute after:-inset-1 after:content-[''] focus-visible:opacity-100"
                     >
                       <IconEdit aria-hidden className="size-[12px]" />
                     </button>
@@ -209,7 +209,7 @@ export function Sidebar({
         <div className="flex items-center justify-between px-2 pb-1">
           <h2 className="text-[11px] font-medium text-muted-foreground">{t('sidebar.feeds')}</h2>
           <div className="flex items-center gap-1">
-            <span className="text-[11px] tabular-nums text-muted-foreground">{feeds.length}</span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">{feeds.length}</span>
             <Button
               type="button"
               variant="ghost"

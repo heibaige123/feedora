@@ -88,7 +88,7 @@ export function SidebarFeedRow({
             </span>
           ) : null}
           {feed.unread > 0 ? (
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
               {formatCount(feed.unread)}
             </span>
           ) : null}

@@ -18,9 +18,9 @@ export function ReaderSkeletonBody(): ReactElement {
     <div
       role="status"
       aria-label={t('reader.loading')}
-      className="flex h-full w-full justify-center overflow-hidden bg-background px-8"
+      className="flex size-full justify-center overflow-hidden bg-background px-8"
     >
-      <div className="flex h-full w-full max-w-[44rem] flex-col justify-center py-10">
+      <div className="flex size-full max-w-[44rem] flex-col justify-center py-10">
         <Skeleton className={`h-8 w-11/12 shrink-0 ${TONE}`} />
         <Skeleton className={`mt-3 h-8 w-2/3 shrink-0 ${TONE}`} />
         <Skeleton className={`mt-5 h-3 w-2/5 shrink-0 ${TONE}`} />

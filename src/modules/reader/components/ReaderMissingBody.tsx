@@ -20,8 +20,8 @@ export function MissingBody({
 
   return (
     <OverlayScroll className="min-h-0 flex-1">
-      <div className="mx-auto w-full max-w-[44rem] select-text px-8 pt-8 pb-20">
-        <h1 className="text-2xl font-semibold leading-snug tracking-tight">{detail.title}</h1>
+      <div className="mx-auto w-full max-w-[44rem] px-8 pt-8 pb-20 select-text">
+        <h1 className="text-2xl leading-snug font-semibold tracking-tight">{detail.title}</h1>
         <p className="mt-2 text-xs text-muted-foreground">
           {detail.author ?? ''}
           {detail.author ? ' · ' : ''}
@@ -31,7 +31,7 @@ export function MissingBody({
           {t('reader.missingBody')}
         </p>
         {detail.summary ? (
-          <p className="mt-5 whitespace-pre-line text-[15px] leading-relaxed">{detail.summary}</p>
+          <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line">{detail.summary}</p>
         ) : null}
         {detail.url ? (
           <Button

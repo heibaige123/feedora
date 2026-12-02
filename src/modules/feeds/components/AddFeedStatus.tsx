@@ -109,7 +109,7 @@ export function AddFeedStatus({
             <IconAlert aria-hidden className="mt-0.5 size-[15px] shrink-0" />
             <span>
               {t('addFeed.addedWarning', { title: feed.title })}
-              <span className="mt-1 block text-[11px] break-words opacity-80">{warning}</span>
+              <span className="mt-1 block text-[11px] wrap-break-word opacity-80">{warning}</span>
               <span className="mt-1 block text-[11px] opacity-80">{t('addFeed.addedRetry')}</span>
             </span>
           </div>
@@ -139,7 +139,7 @@ export function AddFeedStatus({
         <p
           id="add-feed-error"
           role="alert"
-          className="flex select-text items-start gap-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+          className="flex items-start gap-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs text-destructive select-text"
         >
           <IconAlert aria-hidden className="mt-0.5 size-[15px] shrink-0" />
           <span>

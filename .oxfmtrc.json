@@ -3,5 +3,9 @@
   "singleQuote": true,
   "trailingComma": "all",
   "arrowParens": "always",
+  "sortTailwindcss": {
+    "stylesheet": "./src/styles.css",
+    "functions": ["cn", "cva"]
+  },
   "ignorePatterns": ["src/shared/ui/", "dist/", "src/shared/api/bindings.ts", ".agents/"]
 }

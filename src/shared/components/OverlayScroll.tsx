@@ -27,7 +27,7 @@ export function OverlayScroll({
   return (
     <div className={className}>
       <OverlayScrollbarsComponent
-        className="overlay-scroll relative h-full w-full"
+        className="overlay-scroll relative size-full"
         options={OPTIONS}
         defer={false}
       >

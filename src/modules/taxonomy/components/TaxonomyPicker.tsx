@@ -79,7 +79,7 @@ function PickerShell({
         <Popover.Positioner side={side} sideOffset={4} align="start" className="isolate z-50">
           <Popover.Popup
             aria-label={label}
-            className="flex max-h-(--available-height) w-(--anchor-width) min-w-52 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+            className="flex max-h-(--available-height) w-(--anchor-width) min-w-52 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
           >
             <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain">
               {children(() => setOpen(false))}
