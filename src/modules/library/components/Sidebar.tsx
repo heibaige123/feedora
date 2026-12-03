@@ -9,6 +9,7 @@ import { SidebarFeeds } from './SidebarFeeds';
 import { SidebarTags } from './SidebarTags';
 import { Hint } from '@/shared/components/Hint';
 import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { useIsDrawer } from '@/shared/hooks/useIsDrawer';
 import { Separator } from '@/shared/ui/separator';
 import { cn } from '@/shared/lib/utils';
@@ -33,6 +34,7 @@ interface SidebarProps {
   groups: CategorySummary[];
   tags: TagSummary[];
   counts: Counts | null;
+  loading: boolean;
   selection: Selection;
   feedErrors: Record<string, string>;
   onSelect: (selection: Selection) => void;
@@ -52,6 +54,7 @@ export function Sidebar({
   groups,
   tags,
   counts,
+  loading,
   selection,
   feedErrors,
   onSelect,
@@ -67,6 +70,9 @@ export function Sidebar({
 }: SidebarProps): ReactElement {
   const { t } = useI18n();
   const isDrawer = useIsDrawer();
+  // An empty `feeds` before the first `feeds_list` lands is not an empty library:
+  // showing "no feeds yet" during boot reads as a wiped library, not a launch.
+  const booting = loading && feeds.length === 0;
   const isViewActive = (view: ViewId): boolean =>
     selection.kind === 'view' && selection.view === view;
   const selectedTagIds = selection.kind === 'tags' ? selection.tagIds : [];
@@ -156,13 +162,19 @@ export function Sidebar({
 
       <Separator className="mx-2 my-3 w-auto" />
 
-      <div className="flex min-h-0 flex-1 flex-col px-2">
+      {/* Inset lives on the scroll content, not this wrapper: the scroll host has
+          to span the full column so its thumb sits on the edge like the list's. */}
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between px-2 pb-1">
           <h2 className="text-[11px] font-medium text-muted-foreground">{t('sidebar.feeds')}</h2>
-          <span className="text-[11px] text-muted-foreground tabular-nums">{feeds.length}</span>
+          <span className="text-[11px] text-muted-foreground tabular-nums">
+            {booting ? null : feeds.length}
+          </span>
         </div>
 
-        {feeds.length === 0 ? (
+        {booting ? (
+          <SidebarSkeleton label={t('sidebar.loading')} />
+        ) : feeds.length === 0 ? (
           <p className="px-2 py-1 text-xs leading-relaxed text-muted-foreground">
             {t('sidebar.empty')}
           </p>
@@ -183,5 +195,22 @@ export function Sidebar({
         )}
       </div>
     </aside>
+  );
+}
+
+// Mirrors a feed row (16px mark + title) instead of stretching a single bar, so
+// the boot frame keeps the sidebar's rhythm and its width tells no lies.
+function SidebarSkeleton({ label }: { label: string }): ReactElement {
+  const widths = ['w-[62%]', 'w-[74%]', 'w-[52%]'];
+
+  return (
+    <div aria-busy="true" aria-label={label} className="flex flex-col gap-1 px-2">
+      {widths.map((width) => (
+        <div key={width} className="flex items-center gap-2 py-1">
+          <Skeleton className="size-4 shrink-0 rounded-full bg-border/70" />
+          <Skeleton className={cn('h-3 bg-border/70', width)} />
+        </div>
+      ))}
+    </div>
   );
 }

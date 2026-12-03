@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { baseFixtures } from '../support/fixtures';
+import { openApp } from '../support/harness';
+
+declare global {
+  interface Window {
+    vtCount?: number;
+  }
+}
+
+// The transition itself is a browser API, not a DOM change: counting the calls is
+// the only way to tell "it faded" from "it snapped".
+async function installCounter(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.vtCount = 0;
+    const original = document.startViewTransition.bind(document);
+    document.startViewTransition = (options) => {
+      window.vtCount = (window.vtCount ?? 0) + 1;
+      return original(options);
+    };
+  });
+}
+
+const count = (page: Page): Promise<number> => page.evaluate(() => window.vtCount ?? 0);
+
+test('switching views runs a view transition on the list', async ({ page }) => {
+  await installCounter(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, baseFixtures);
+  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+
+  const before = await count(page);
+  const nav = page.getByRole('navigation', { name: 'Views' });
+  await nav.getByRole('button', { name: 'All' }).click();
+  await expect(nav.getByRole('button', { name: 'All' })).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => count(page)).toBeGreaterThan(before);
+});
+
+test('picking the view that is already open stays silent', async ({ page }) => {
+  await installCounter(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openApp(page, baseFixtures);
+  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+
+  const before = await count(page);
+  const nav = page.getByRole('navigation', { name: 'Views' });
+  await nav.getByRole('button', { name: 'Unread' }).click();
+  await page.waitForTimeout(300);
+  expect(await count(page)).toBe(before);
+});

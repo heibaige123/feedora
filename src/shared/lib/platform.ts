@@ -7,3 +7,8 @@ export function detectPlatform(userAgent: string): Platform {
   if (/Windows/i.test(userAgent)) return 'windows';
   return 'linux';
 }
+
+/** Desktop shells own the window chrome and the system tray; mobile has neither. */
+export function isDesktop(platform: Platform): boolean {
+  return platform === 'macos' || platform === 'windows' || platform === 'linux';
+}

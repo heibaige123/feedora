@@ -1,14 +1,16 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { AppArticleList } from '@/app/shell/AppArticleList';
 import { AppLayout } from '@/app/shell/AppLayout';
 import { AppSidebar } from '@/app/shell/AppSidebar';
+import { MarkAllReadDialog } from '@/app/shell/MarkAllReadDialog';
 import { ShortcutSheet } from '@/app/shell/ShortcutSheet';
 import { useAppInfo } from '@/app/shell/useAppInfo';
 import { useAppShortcuts } from '@/app/shell/useAppShortcuts';
 import { useHeading } from '@/app/shell/useHeading';
 import { useSettingsMenuCommand } from '@/app/shell/useSettingsMenu';
+import { useTray } from '@/app/shell/useTray';
 import { AddFeedDialog, FeedEditDialog } from '@/modules/feeds';
 import { useAutoRefresh, useLibrary } from '@/modules/library';
 import { ReaderPane, type ReaderOptions } from '@/modules/reader';
@@ -22,12 +24,14 @@ import {
 import { useTransfer } from '@/modules/transfer';
 import type { AddResult, CategorySummary, FeedSummary, TagSummary } from '@/shared/api/bindings';
 import type { Selection } from '@/shared/lib/selection';
+import { THREE_PANE_MIN_WIDTH } from '@/shared/lib/layout';
 import { usePreferences } from '@/shared/stores/preferences';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 export function App(): ReactElement {
   const preferences = usePreferences();
   const library = useLibrary();
+  const tray = useTray(library);
   useAutoRefresh(preferences.preferences, library.refreshAll);
   const reload = library.reload;
   const onDataChanged = useCallback(() => void reload(), [reload]);
@@ -58,6 +62,18 @@ export function App(): ReactElement {
   const openSettings = useCallback(() => openOverDrawer(setSettingsOpen), [openOverDrawer]);
 
   useSettingsMenuCommand(openSettings);
+
+  // A scope switch replaces the list, so the reader starts on its first row
+  // instead of an empty pane. Below three panes the reader is a full-screen
+  // overlay: opening it there would hide the list the reader just asked for.
+  const openArticle = library.openArticle;
+  const listGeneration = library.listGeneration;
+  const articles = library.articles;
+  useEffect(() => {
+    if (listGeneration === 0 || window.innerWidth < THREE_PANE_MIN_WIDTH) return;
+    const first = articles[0];
+    if (first) void openArticle(first.id);
+  }, [listGeneration]);
 
   const heading = useHeading({
     selection: library.selection,
@@ -158,10 +174,15 @@ export function App(): ReactElement {
           onCodeWrapChange={preferences.setCodeWrap}
           onShowCodeLanguageChange={preferences.setShowCodeLanguage}
           onHighlightCodeChange={preferences.setHighlightCode}
+          onArticleSummaryChange={preferences.setArticleSummary}
           onOpenModeChange={preferences.setOpenMode}
           onLocaleChange={preferences.setLocale}
           onRefreshUnitChange={preferences.setRefreshUnit}
           onRefreshCountChange={preferences.setRefreshCount}
+          onTrayShowIconChange={preferences.setTrayShowIcon}
+          onTrayShowCountChange={preferences.setTrayShowCount}
+          onTrayShowZeroChange={preferences.setTrayShowZero}
+          onTrayClickChange={preferences.setTrayClick}
           appInfo={appInfo}
           counts={library.counts}
           feedCount={library.feeds.length}
@@ -234,6 +255,14 @@ export function App(): ReactElement {
             }
             void library.removeGroup(group.id);
           }}
+        />
+
+        <MarkAllReadDialog
+          // Wait for the first counts so the confirmation names a real number.
+          open={tray.confirmOpen && library.counts !== null}
+          unread={library.counts?.unread ?? 0}
+          onOpenChange={tray.setConfirmOpen}
+          onConfirm={tray.confirmMarkAllRead}
         />
 
         <AddFeedDialog

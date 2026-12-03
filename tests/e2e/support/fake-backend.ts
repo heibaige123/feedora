@@ -230,14 +230,6 @@ export function installFakeBackend(state: Fixtures): void {
     },
 
     articles_list: (args) => listArticles(args),
-    article_get: (args) => {
-      const id = str(args['articleId']);
-      const cached = state.details[id];
-      if (cached) return cached;
-      const row = state.articles.find((article) => article.id === id);
-      if (!row) throw 'this article no longer exists';
-      return { ...row, contentHtml: '<p>Body</p>', contentSource: 'feed', wordCount: 2 };
-    },
     article_set_read: (args) => {
       const row = state.articles.find((article) => article.id === str(args['articleId']));
       if (row) row.isRead = flag(args['read']);
@@ -296,5 +288,6 @@ export function installFakeBackend(state: Fixtures): void {
       return result === undefined ? result : structuredClone(result);
     },
   };
-  window.__E2E__ = { calls, opened };
+  // `state` is shared so a second init script can extend the handlers (see harness).
+  window.__E2E__ = { calls, opened, handlers, state };
 }

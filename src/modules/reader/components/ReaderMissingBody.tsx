@@ -11,9 +11,12 @@ import { useI18n } from '@/shared/i18n';
 
 export function MissingBody({
   detail,
+  pending = false,
   onPreview,
 }: {
   detail: ArticleDetail;
+  /** The core is fetching the page right now: the text is still coming. */
+  pending?: boolean;
   onPreview: () => void;
 }): ReactElement {
   const { t, locale } = useI18n();
@@ -33,8 +36,11 @@ export function MissingBody({
         {detail.summary ? (
           <p className="mt-6 text-[15px] leading-relaxed whitespace-pre-line">{detail.summary}</p>
         ) : null}
-        <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-          {t('reader.missingBody')}
+        <p
+          className="mt-6 text-xs leading-relaxed text-muted-foreground"
+          {...(pending ? { role: 'status' } : {})}
+        >
+          {pending ? t('reader.fetchingBody') : t('reader.missingBody')}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {detail.url ? (

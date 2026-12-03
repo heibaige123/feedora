@@ -3,6 +3,7 @@ import type {
   AddResult,
   ArticleDetail,
   ArticleListResult,
+  ArticleSummaryView,
   CategorySummary,
   DiscoverResult,
   FeedSummary,
@@ -11,6 +12,7 @@ import type {
   StorageUsage,
   TagRef,
   TagSummary,
+  TrayConfig,
 } from './bindings';
 
 import { selectionQuery } from '@/shared/lib/selection';
@@ -121,8 +123,21 @@ export function listArticles(
   return commands.articlesList({ ...selectionQuery(selection, unreadOnly), limit, offset });
 }
 
-export function getArticle(articleId: string): Promise<ArticleDetail> {
-  return commands.articleGet(articleId);
+export function getArticle(articleId: string, includeSummary: boolean): Promise<ArticleDetail> {
+  return commands.articleGet(articleId, includeSummary);
+}
+
+/**
+ * Warms the bodies of the rows the reader is about to open. Fire and forget: the
+ * window learns the result through the `feedora://article-body` event.
+ */
+export async function prefetchBodies(articleIds: string[]): Promise<void> {
+  await commands.articlesPrefetchBodies(articleIds);
+}
+
+/** Recomputes a cached summary; the caller invalidates its own detail cache. */
+export function regenerateSummary(articleId: string): Promise<ArticleSummaryView> {
+  return commands.articleSummaryRegenerate(articleId);
 }
 
 export async function setArticleRead(articleId: string, read: boolean): Promise<void> {
@@ -139,4 +154,12 @@ export function markAllRead(
   tagIds: string[] = [],
 ): Promise<number> {
   return commands.articlesMarkAllRead(feedId, categoryId, tagIds);
+}
+
+export async function configureTray(config: TrayConfig): Promise<void> {
+  await commands.trayConfigure(config);
+}
+
+export function takeTrayMarkAllRead(): Promise<boolean> {
+  return commands.trayTakeMarkAllRead();
 }

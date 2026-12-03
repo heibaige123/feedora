@@ -30,11 +30,21 @@ test('the list header refreshes the selected feed', async ({ page }) => {
 });
 
 test('unread only hides read articles in the current feed', async ({ page }) => {
+  // Selecting the feed opens its first article and marks it read: the fixture
+  // starts it read so the toggle has a stable set to hide, plus one unread row.
   const fixtures: Fixtures = {
     ...baseFixtures,
-    articles: baseFixtures.articles.map((article) =>
-      article.id === 'a2' ? { ...article, isRead: true } : article,
-    ),
+    articles: [
+      ...baseFixtures.articles.map((article) =>
+        article.id === 'a1' || article.id === 'a2' ? { ...article, isRead: true } : article,
+      ),
+      {
+        ...baseFixtures.articles[0]!,
+        id: 'a4',
+        title: 'Fourth post',
+        summary: 'Summary of Fourth post.',
+      },
+    ],
   };
   await openApp(page, fixtures);
   await selectSourceOne(page);
@@ -47,7 +57,8 @@ test('unread only hides read articles in the current feed', async ({ page }) => 
 
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /Second post/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /First post/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Fourth post/ })).toBeVisible();
 });
 
 test('mark all as read only touches the selected feed', async ({ page }) => {

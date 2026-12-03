@@ -2,6 +2,7 @@
 
 use feedora_app_lib::commands::ensure_id;
 use feedora_app_lib::commands::feeds::validate_url;
+use feedora_app_lib::tray::TrayConfig;
 
 #[test]
 fn accepts_generated_ids() {
@@ -29,4 +30,27 @@ fn url_must_be_non_empty_and_bounded() {
         validate_url(" https://e.com/feed ").expect("should pass"),
         "https://e.com/feed"
     );
+}
+
+#[test]
+fn tray_labels_must_be_bounded_and_non_empty() {
+    assert!(TrayConfig::default().validated().is_ok());
+
+    let blank = TrayConfig {
+        labels: feedora_app_lib::tray::TrayLabels {
+            open: "   ".into(),
+            ..TrayConfig::default().labels
+        },
+        ..TrayConfig::default()
+    };
+    assert!(blank.validated().is_err());
+
+    let overlong = TrayConfig {
+        labels: feedora_app_lib::tray::TrayLabels {
+            quit: "q".repeat(161),
+            ..TrayConfig::default().labels
+        },
+        ..TrayConfig::default()
+    };
+    assert!(overlong.validated().is_err());
 }

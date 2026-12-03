@@ -208,7 +208,7 @@ export function SidebarFeeds({
   );
 
   return (
-    <OverlayScroll className="min-h-0 flex-1">
+    <OverlayScroll className="min-h-0 flex-1" contentClassName="px-2">
       {groups.map((group) => {
         const inGroup = feedsByGroup.get(group.id) ?? [];
         const folded = collapsed[group.id] === true;

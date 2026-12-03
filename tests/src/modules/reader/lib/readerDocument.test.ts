@@ -109,9 +109,43 @@ describe('buildDocument', () => {
     contentHtml: HTML,
     contentSource: 'feed',
     wordCount: 10,
+    digest: null,
+    bodyPending: false,
   };
 
   const theme = { background: '#ffffff', dark: false };
+  const digest = {
+    text: 'First extracted sentence. Second extracted sentence.',
+    sentences: ['First extracted sentence.', 'Second extracted sentence.'],
+    language: 'en',
+    sentenceCount: 12,
+    summarySentenceCount: 2,
+    algorithm: 'textrank-v1',
+    processingTimeMs: 4,
+  };
+
+  it('puts the extracted summary above the body, never inside it', () => {
+    const doc = buildDocument({ ...detail, digest }, theme, base, 'en');
+    expect(doc).toContain('class="digest"');
+    expect(doc).toContain('First extracted sentence.');
+    expect(doc.indexOf('class="digest"')).toBeLessThan(doc.indexOf('class="body"'));
+  });
+
+  it('leaves the block out when the article has no digest', () => {
+    const doc = buildDocument({ ...detail, digest: null }, theme, base, 'en');
+    expect(doc).not.toContain('class="digest"');
+  });
+
+  it('escapes the extracted text like any other untrusted string', () => {
+    const doc = buildDocument(
+      { ...detail, digest: { ...digest, text: '<script>alert(1)</script>' } },
+      theme,
+      base,
+      'en',
+    );
+    expect(doc).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(doc).not.toContain('<script>alert(1)');
+  });
 
   it('ships the token colours, not just the spans', () => {
     const doc = buildDocument(detail, theme, base, 'en');
@@ -130,6 +164,7 @@ describe('buildDocument', () => {
       {
         ...detail,
         contentHtml: '<p><a href="https://e.co"><img src="logo.png" alt="Logo"></a></p>',
+        digest: null,
       },
       theme,
       base,

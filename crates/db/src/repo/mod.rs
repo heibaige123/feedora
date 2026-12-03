@@ -1,4 +1,5 @@
 pub mod articles;
+pub mod body_attempts;
 pub mod categories;
 pub mod entries;
 pub mod feeds;
@@ -6,9 +7,10 @@ pub mod logs;
 pub mod reading;
 pub mod settings;
 pub mod storage;
+pub mod summaries;
 pub mod tags;
 
-pub use articles::{ArticleDetail, ArticleRow, ListFilter, NewArticle};
+pub use articles::{ArticleDetail, ArticleRow, ArticleSummaryView, ListFilter, NewArticle};
 pub use categories::CategoryRow;
 pub use entries::NewEntry;
 pub use feeds::{FeedFetchFailure, FeedFetchSuccess, FeedRow, NewFeed};

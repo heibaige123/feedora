@@ -12,6 +12,11 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+// One article page, fetched while a reader is waiting for it: the budget has to be
+// an order of magnitude below a feed's, because a stalled page must lose the race
+// against the reader's attention instead of holding the detail call for minutes.
+const PAGE_TIMEOUT: Duration = Duration::from_secs(8);
+const PAGE_MAX_BYTES: usize = 4 * 1024 * 1024;
 // Icons are optional and tiny: a stalled host must not hold one of the four
 // concurrent lookups for the whole request budget.
 pub(crate) const ICON_TIMEOUT: Duration = Duration::from_secs(20);
@@ -90,6 +95,20 @@ impl FeedClient {
     pub async fn fetch(&self, url: &str, conditional: Option<&Conditional>) -> AppResult<Fetched> {
         self.fetch_with_limit(url, conditional, MAX_BODY_BYTES, None)
             .await
+    }
+
+    /// Fetches one article page for the reader's body fallback. A page that answers
+    /// 304 to an unconditional GET (misconfigured server) is an error, not a signal.
+    pub async fn fetch_page(&self, url: &str) -> AppResult<FetchResponse> {
+        let fetched = self
+            .fetch_with_limit(url, None, PAGE_MAX_BYTES, Some(PAGE_TIMEOUT))
+            .await?;
+        match fetched {
+            Fetched::Ok(response) => Ok(response),
+            Fetched::NotModified => {
+                Err(AppError::parse("The page returned an empty response (304)"))
+            }
+        }
     }
 
     pub(crate) async fn fetch_with_limit(

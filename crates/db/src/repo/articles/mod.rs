@@ -32,6 +32,28 @@ pub struct ArticleDetail {
     pub content_html: Option<String>,
     pub content_source: Option<String>,
     pub word_count: Option<i32>,
+    /// Extractive summary of the body, when the reader asked for one. Named apart
+    /// from the row's `summary` (the feed's own excerpt) on purpose: flattening
+    /// would otherwise put two different things under one key.
+    pub digest: Option<ArticleSummaryView>,
+    /// Set by the core, not by this repository: true when a body fetch is expected
+    /// to land later, so the reader can show the excerpt instead of a spinner.
+    pub body_pending: bool,
+}
+
+/// One extractive summary, as the reader receives it and as it is cached.
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ArticleSummaryView {
+    pub text: String,
+    pub sentences: Vec<String>,
+    pub language: String,
+    pub sentence_count: i32,
+    pub summary_sentence_count: i32,
+    /// Version stamp (`textrank-v1`), also the cache key: bump it to invalidate.
+    pub algorithm: String,
+    /// Milliseconds spent computing this text; `0` when it came from the cache.
+    pub processing_time_ms: i32,
 }
 
 pub struct NewArticle {

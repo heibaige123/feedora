@@ -1,6 +1,7 @@
 import IconCheckCircle from '~icons/mingcute/check-circle-line';
 import IconDotCircle from '~icons/mingcute/dot-circle-line';
 import IconExternal from '~icons/mingcute/external-link-line';
+import IconRefresh from '~icons/mingcute/refresh-2-line';
 import IconStarFill from '~icons/mingcute/star-fill';
 import IconStarLine from '~icons/mingcute/star-line';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import type { ArticleRow } from '@/shared/api/bindings';
 export interface ArticleRowActions {
   onToggleStar: (target: StarTarget) => Promise<void>;
   onToggleRead: (target: ReadTarget) => Promise<void>;
+  onRegenerateSummary: (articleId: string) => Promise<void>;
 }
 
 interface ArticleItemProps {
@@ -131,6 +133,11 @@ function ArticleItemView({
         >
           <IconExternal aria-hidden className="size-[15px]" />
           {t('articles.menu.openExternal')}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => void actions.onRegenerateSummary(article.id)}>
+          <IconRefresh aria-hidden className="size-[15px]" />
+          {t('articles.menu.regenerateSummary')}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void actions.onToggleRead(article)}>

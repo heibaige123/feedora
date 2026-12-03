@@ -32,7 +32,20 @@ export const commands = {
 	opmlImport: (xml: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("opml_import", { xml }, options),
 	backupCreate: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_create", undefined, options),
 	articlesList: (query: ArticleQuery, options?: InvokeOptions) => __TAURI_INVOKE<ArticleListResult>("articles_list", { query }, options),
-	articleGet: (articleId: string, options?: InvokeOptions) => __TAURI_INVOKE<ArticleDetail>("article_get", { articleId }, options),
+	/**
+	 *  Returns the article from SQLite and starts the body fetch in the background when
+	 *  the feed only shipped an excerpt. The detail is never held back by the network:
+	 *  `bodyPending` says the text is coming, and `feedora://article-body` delivers it.
+	 */
+	articleGet: (articleId: string, includeSummary: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ArticleDetail>("article_get", { articleId, includeSummary }, options),
+	/**
+	 *  Warms the bodies of the rows the reader is about to open. The core refuses the
+	 *  articles that already have a body, are backing off, or are being fetched right
+	 *  now, so a repeated call costs one SELECT per id.
+	 */
+	articlesPrefetchBodies: (articleIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("articles_prefetch_bodies", { articleIds }, options),
+	articleSummaryRegenerate: (articleId: string, options?: InvokeOptions) => __TAURI_INVOKE<ArticleSummaryView>("article_summary_regenerate", { articleId }, options),
+	articlesSummarize: (articleIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<ArticleSummaryEntry[]>("articles_summarize", { articleIds }, options),
 	articleSetRead: (articleId: string, read: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_read", { articleId, read }, options),
 	articleSetStarred: (articleId: string, starred: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_starred", { articleId, starred }, options),
 	articlesMarkAllRead: (feedId: string | null, categoryId: string | null, tagIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<number>("articles_mark_all_read", { feedId, categoryId, tagIds }, options),
@@ -40,11 +53,21 @@ export const commands = {
 	previewSetBounds: (bounds: PreviewBounds, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_set_bounds", { bounds }, options),
 	previewSetVisible: (visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_set_visible", { visible }, options),
 	previewClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_close", undefined, options),
+	/**
+	 *  Applies the menu-bar preferences the UI persisted. A no-op on mobile, where there
+	 *  is no status item but the preferences still exist in the shared renderer store.
+	 */
+	trayConfigure: (config: TrayConfig, options?: InvokeOptions) => __TAURI_INVOKE<null>("tray_configure", { config }, options),
+	/**  Consumes a mark-all request that arrived while the window was being rebuilt. */
+	trayTakeMarkAllRead: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("tray_take_mark_all_read", undefined, options),
 };
 
 /** Events */
 export const events = {
+	feedoraArticleBody: makeEvent<ArticleBody, ArticleBody>("feedora://article-body"),
+	feedoraLibraryChanged: makeEvent<LibraryChanged, LibraryChanged>("feedora://library-changed"),
 	feedoraOpenSettings: makeEvent<OpenSettings, OpenSettings>("feedora://open-settings"),
+	feedoraTrayMarkAllRead: makeEvent<TrayMarkAllRead, TrayMarkAllRead>("feedora://tray-mark-all-read"),
 };
 
 /* Types */
@@ -72,10 +95,32 @@ export type AppInfo = {
 	schemaVersion: number,
 };
 
+/**
+ *  A background body fetch finished. The detail already reached the window with
+ *  `bodyPending`, which is what lets the reader paint the excerpt instead of a
+ *  skeleton; this event is how the stored text (or the failure) catches up.
+ */
+export type ArticleBody = {
+	articleId: string,
+	/**  False when the fetch failed: the reader stops waiting and shows the excerpt. */
+	stored: boolean,
+};
+
 export type ArticleDetail = {
 	contentHtml: string | null,
 	contentSource: string | null,
 	wordCount: number | null,
+	/**
+	 *  Extractive summary of the body, when the reader asked for one. Named apart
+	 *  from the row's `summary` (the feed's own excerpt) on purpose: flattening
+	 *  would otherwise put two different things under one key.
+	 */
+	digest: ArticleSummaryView | null,
+	/**
+	 *  Set by the core, not by this repository: true when a body fetch is expected
+	 *  to land later, so the reader can show the excerpt instead of a spinner.
+	 */
+	bodyPending: boolean,
 } & ArticleRow;
 
 export type ArticleListResult = {
@@ -107,6 +152,28 @@ export type ArticleRow = {
 	isStarred: boolean,
 	feedId: string | null,
 	feedTitle: string | null,
+};
+
+/**
+ *  Batch entry for `articles_summarize`: one row per requested id, with `summary`
+ *  missing when the article has no body or no prose to extract.
+ */
+export type ArticleSummaryEntry = {
+	articleId: string,
+	summary: ArticleSummaryView | null,
+};
+
+/**  One extractive summary, as the reader receives it and as it is cached. */
+export type ArticleSummaryView = {
+	text: string,
+	sentences: string[],
+	language: string,
+	sentenceCount: number,
+	summarySentenceCount: number,
+	/**  Version stamp (`textrank-v1`), also the cache key: bump it to invalidate. */
+	algorithm: string,
+	/**  Milliseconds spent computing this text; `0` when it came from the cache. */
+	processingTimeMs: number,
 };
 
 export type ArticleView = "all" | "unread" | "starred";
@@ -167,6 +234,12 @@ export type ImportSummary = {
 	groupsCreated: number,
 };
 
+/**
+ *  The tray refreshed feeds outside the UI's request; the window reloads so its
+ *  list and counts come from the database again.
+ */
+export type LibraryChanged = null;
+
 export type OpenSettings = null;
 
 export type PreviewBounds = {
@@ -212,6 +285,39 @@ export type TagSummary = {
 	unread: number,
 	feedCount: number,
 };
+
+/**  What the menu bar icon does on a left click. */
+export type TrayClick = 
+/**  Drop the menu down (the macOS convention). */
+"menu" | 
+/**  Bring the main window forward; the menu stays on right click. */
+"window";
+
+/**  Preferences the UI pushes down; they are persisted in the renderer, not in SQLite. */
+export type TrayConfig = {
+	showIcon: boolean,
+	showUnread: boolean,
+	showZero: boolean,
+	click: TrayClick,
+	labels: TrayLabels,
+};
+
+/**  Every visible string of the tray, localized by the UI. */
+export type TrayLabels = {
+	unread: string,
+	empty: string,
+	open: string,
+	refresh: string,
+	markAllRead: string,
+	quit: string,
+	tooltip: string,
+};
+
+/**
+ *  The tray asked to mark everything read. Rust does not write on its own: the
+ *  window owns the confirmation, so the request travels as an event.
+ */
+export type TrayMarkAllRead = null;
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

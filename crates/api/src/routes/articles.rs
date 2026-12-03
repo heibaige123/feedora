@@ -73,7 +73,8 @@ async fn detail(
     Path(id): Path<String>,
 ) -> Result<Json<ArticleDetail>, ApiError> {
     validate_id(&id, "article id")?;
-    Ok(Json(state.core.get_article(&id).await?))
+    // Agents have no window to receive the body event, so this route waits.
+    Ok(Json(state.core.get_article_with_body(&id, false).await?))
 }
 
 async fn set_read(

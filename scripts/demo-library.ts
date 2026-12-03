@@ -360,7 +360,17 @@ export function demoLibrary(): DemoLibrary {
         ...hero,
         contentHtml: ASYNC_BODY.trim(),
         contentSource: 'feed',
+        digest: {
+          text: 'Async Rust 的写法正在变得更接近同步代码，代价是编译时间。编译器现在会为每个 async 函数生成状态机，团队因此在小型 crate 上做了取舍。',
+          sentences: ['一句话。'],
+          language: 'zh',
+          sentenceCount: 18,
+          summarySentenceCount: 2,
+          algorithm: 'textrank-v1',
+          processingTimeMs: 6,
+        },
         wordCount: 640,
+        bodyPending: false,
       },
     },
   };

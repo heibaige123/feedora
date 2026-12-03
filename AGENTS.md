@@ -51,7 +51,7 @@ Run `pnpm check` before committing. **Never claim a check passed unless you ran 
 ## 4. Architecture red lines (non-negotiable)
 
 1. **SQL exists only in `crates/db`** — never frontend, `src-tauri` commands, `crates/core`, or agents.
-2. Dependency direction: `shared ← {db, feed, article} ← core ← {agent, api, src-tauri}`; reverse edges rejected.
+2. Dependency direction: `shared ← {db, feed, article, summary} ← core ← {agent, api, src-tauri}`; reverse edges rejected. `summary` is pure text (no db, no tauri) so the algorithm stays testable on its own.
 3. **Business decisions never live in the repository layer**: dedupe, backoff, filtering, read policy and
    body fallback chains belong in `crates/core`.
 4. The frontend never touches SQLite or fetches feeds: Tauri command → `crates/core`, always.
@@ -232,8 +232,9 @@ Full table: `docs/TRAPS.md`.
 Phase 1 done: root config; `crates/shared` + `crates/db` (migrator, `001_init`, repositories); `src/` +
 `src-tauri/` skeleton (three-pane shell, CSP, capabilities, shadcn `-b base`); the vertical slice
 discover → add → fetch → parse → sanitize → dedupe → store → list / reader / read-starred → web body
-fallback; tauri-specta `bindings.ts` with a drift test; agent access through the lazily-opened
-loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
+fallback; the macOS menu-bar status item (unread title from `core.counts()`, tray menu, close-to-tray,
+four persisted switches); tauri-specta `bindings.ts` with a drift test; agent access through the
+lazily-opened loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
 
 Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) the CI workflow
 exists but is disabled (`.github/workflows/ci.yml.disabled`) and still lacks a Windows bundle smoke;

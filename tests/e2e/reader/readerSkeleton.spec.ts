@@ -66,6 +66,8 @@ test('a slow image never brings the skeleton back over a painted body', async ({
       contentHtml: '<p>Second body</p><img src="https://img.example.com/slow.png" alt="">',
       contentSource: 'feed',
       wordCount: 2,
+      digest: null,
+      bodyPending: false,
     },
   };
 

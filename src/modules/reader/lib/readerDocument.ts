@@ -4,6 +4,7 @@ import { transformCodeBlocks } from './codeBlocks';
 import type { ReaderOptions } from './codeBlocks';
 import { stripImageLinks } from './imageLinks';
 import { formatDateTime } from '@/shared/lib/format';
+import { translate } from '@/shared/i18n/translate';
 import type { Locale } from '@/shared/i18n/types';
 import type { ArticleDetail } from '@/shared/api/bindings';
 
@@ -79,9 +80,27 @@ export function buildDocument(
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(' · ');
   const when = formatDateTime(detail.publishedAt ?? detail.firstSeenAt, locale);
+  // The digest is extracted text, not generated prose: it sits above the body in
+  // its own quiet block so it never reads as the article's own opening paragraph.
+  // The star is the one clay mark in the reading column: it says "the app wrote
+  // this", not the author.
+  const digestLabel = translate(locale, 'reader.summary');
+  const digestText = detail.digest?.text.trim() ?? '';
+  const digest = digestText
+    ? `<section class="digest">
+    <p class="digest-label"><svg class="digest-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.1l1.5 4.4 4.4 1.5-4.4 1.5L8 13.9 6.5 9.5 2.1 8l4.4-1.5z"/></svg>${escapeHtml(digestLabel)}</p>
+    <p class="digest-text">${escapeHtml(digestText)}</p>
+  </section>`
+    : '';
   // blob: documents cannot resolve relative URLs, so pin the article URL as base.
   const base = detail.url ? `<base href="${escapeHtml(detail.url)}">` : '';
   const codeSurface = theme.dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.05)';
+  // The digest palette is the DESIGN ramp one step off the paper, with the clay
+  // accent reserved for its label: the body document cannot read the CSS variables.
+  const digestSurface = theme.dark ? '#221f1c' : '#f2eee7';
+  const digestHairline = theme.dark ? 'rgba(236,232,225,.07)' : 'rgba(28,27,25,.07)';
+  const digestInk = theme.dark ? '#d6d1c9' : '#3b3733';
+  const digestAccent = theme.dark ? '#d99a63' : '#a55c2b';
 
   // The body iframe runs scripts so listeners attached from the parent can fire;
   // this directive is what keeps an article's own scripts from running.
@@ -115,6 +134,24 @@ ${base}
   .column { max-width: 44rem; margin: 0 auto; }
   h1.title { margin: 0; font-size: 26px; line-height: 1.35; letter-spacing: -0.01em; }
   p.meta { margin: 10px 0 30px; font-size: 12px; color: ${bodyMuted}; }
+  /* One step off the paper, held by an inset hairline instead of a border so the
+     block never changes size. The text is clamped: a run-on sentence in the source
+     can be an entire paragraph, and the article itself is right below. */
+  .digest {
+    margin: 0 0 32px; padding: 13px 16px 14px; border-radius: 10px;
+    background: ${digestSurface};
+    box-shadow: inset 0 0 0 1px ${digestHairline};
+  }
+  .digest-label {
+    display: flex; align-items: center; gap: 5px; margin: 0 0 7px;
+    font-size: 10.5px; line-height: 1.4; font-weight: 600;
+    letter-spacing: .09em; text-transform: uppercase; color: ${digestAccent};
+  }
+  .digest-mark { width: 12px; height: 12px; flex: none; fill: currentColor; }
+  .digest-text {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8;
+    overflow: hidden; margin: 0; font-size: 14.5px; line-height: 1.75; color: ${digestInk};
+  }
   .body > :first-child { margin-top: 0; }
   .body p { margin: 1.1em 0; }
   .body img, .body video, .body iframe { max-width: 100%; height: auto; border-radius: 6px; }
@@ -211,6 +248,7 @@ ${base}
 <body><div class="column">
   <h1 class="title">${escapeHtml(detail.title)}</h1>
   <p class="meta">${escapeHtml(meta)}${meta ? ' · ' : ''}${escapeHtml(when)}</p>
+  ${digest}
   <div class="body">${body}</div>
 </div><div class="scroll-mark" aria-hidden></div></body></html>`;
 }

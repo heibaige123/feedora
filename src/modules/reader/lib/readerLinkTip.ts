@@ -82,19 +82,24 @@ export function attachLinkTip(frame: HTMLIFrameElement): () => void {
     bound.removeEventListener('focusin', onFocusIn);
     bound.removeEventListener('focusout', hide);
     bound.removeEventListener('scroll', hide, true);
-    bound.documentElement.removeEventListener('mouseleave', hide);
+    // `documentElement` is typed non-null, but a just-committed document can be
+    // between its document and its `<html>`: query for it to get an honest type.
+    bound.querySelector('html')?.removeEventListener('mouseleave', hide);
     bound = null;
   };
 
   const bind = (): void => {
     const doc = frame.contentDocument;
-    if (!doc || doc === bound) return;
+    // A swapped blob commits an empty document first: it exists for a frame or
+    // two before the parser creates its `<html>`.
+    const root = doc?.querySelector('html');
+    if (!doc || !root || doc === bound) return;
     unbind();
     doc.addEventListener('mouseover', onOver);
     doc.addEventListener('focusin', onFocusIn);
     doc.addEventListener('focusout', hide);
     doc.addEventListener('scroll', hide, true);
-    doc.documentElement.addEventListener('mouseleave', hide);
+    root.addEventListener('mouseleave', hide);
     bound = doc;
   };
 

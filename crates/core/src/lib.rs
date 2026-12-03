@@ -1,14 +1,16 @@
 #![deny(unsafe_code)]
 
+pub mod body;
 pub mod icons;
 pub mod opml;
 pub mod refresh;
 pub mod storage;
 pub mod subscribe;
+pub mod summary;
 pub mod taxonomy;
 pub mod types;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use feedora_db::Database;
@@ -16,6 +18,7 @@ use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
+pub use body::{BodyEvent, BodyFetched, BodyListener};
 pub use storage::{DEFAULT_STORAGE_LIMIT_BYTES, PurgeOutcome, StorageUsage};
 pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};
 pub use types::{
@@ -23,12 +26,21 @@ pub use types::{
     DiscoverResult, FeedSummary, RefreshResult, RefreshStatus, TagRef, TagSummary,
 };
 
+/// "The article set changed" notification. The shell turns it into one debounced
+/// tray count; core itself stays free of UI knowledge.
+pub type ChangeListener = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Core {
     db: Arc<Database>,
     pub(crate) http: FeedClient,
     icons: Option<icons::IconCache>,
     /// One eviction pass at a time: the refresh pool deletes in parallel otherwise.
     storage_lock: Mutex<()>,
+    on_change: Mutex<Option<ChangeListener>>,
+    /// Articles whose body is being fetched right now; the prefetch and the open
+    /// path must not race on the same page.
+    bodies_in_flight: Mutex<HashSet<String>>,
+    on_body: Mutex<Option<BodyListener>>,
 }
 
 impl Core {
@@ -38,7 +50,29 @@ impl Core {
             http: FeedClient::new()?,
             icons: None,
             storage_lock: Mutex::new(()),
+            on_change: Mutex::new(None),
+            bodies_in_flight: Mutex::new(HashSet::new()),
+            on_body: Mutex::new(None),
         })
+    }
+
+    /// Registers the one listener that cares about writes (today: the menu-bar badge).
+    pub fn observe_changes(&self, listener: ChangeListener) {
+        *self
+            .on_change
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(listener);
+    }
+
+    pub(crate) fn notify_changes(&self) {
+        let listener = self
+            .on_change
+            .lock()
+            .ok()
+            .and_then(|registered| registered.clone());
+        if let Some(listener) = listener {
+            listener();
+        }
     }
 
     pub fn with_icon_dir(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
@@ -118,6 +152,7 @@ impl Core {
         if let Some(icons) = &self.icons {
             icons.remove(feed_id);
         }
+        self.notify_changes();
         Ok(())
     }
 
@@ -144,50 +179,88 @@ impl Core {
         Ok(ArticleListResult { items, counts })
     }
 
-    pub async fn get_article(&self, article_id: &str) -> AppResult<repo::ArticleDetail> {
+    /// Loads one article from the database, never from the network. A body that is
+    /// still worth fetching comes back with `body_pending` set, so the window renders
+    /// the feed's excerpt at once and receives the text through [`BodyEvent`].
+    /// `include_summary` decides whether the extractive digest is attached: it is
+    /// cached, but never computed for a reader that hides it.
+    pub fn get_article(
+        &self,
+        article_id: &str,
+        include_summary: bool,
+    ) -> AppResult<repo::ArticleDetail> {
+        let mut detail = self
+            .db
+            .with_conn(|conn| repo::articles::get(conn, article_id))?
+            .ok_or_else(|| AppError::not_found("This article no longer exists"))?;
+        if include_summary {
+            detail.digest = self.digest_for(&detail);
+        }
+        detail.body_pending = self.body_pending(&detail)?;
+        Ok(detail)
+    }
+
+    /// The agent-facing form: waits for the body, because a caller with no window has
+    /// nowhere to receive the event and nothing else to show in the meantime.
+    pub async fn get_article_with_body(
+        &self,
+        article_id: &str,
+        include_summary: bool,
+    ) -> AppResult<repo::ArticleDetail> {
+        if let Err(error) = self.ensure_body(article_id).await {
+            tracing::warn!(error = %error.message, article_id, "could not load an article");
+        }
+        self.get_article(article_id, include_summary)
+    }
+
+    /// Best effort by design: a summary that cannot be built is not a broken
+    /// article, so the reader still gets its body.
+    fn digest_for(&self, detail: &repo::ArticleDetail) -> Option<repo::ArticleSummaryView> {
+        let html = detail.content_html.as_deref()?;
+        match summary::cached_or_compute(&self.db, &detail.article.id, &detail.article.title, html)
+        {
+            Ok(view) if !view.sentences.is_empty() => Some(view),
+            Ok(_) => None,
+            Err(error) => {
+                tracing::warn!(%error, "could not build an article summary");
+                None
+            }
+        }
+    }
+
+    /// Recomputes a digest even when the cache matches: the reader's "regenerate"
+    /// action, and the only path that ignores the hashes on purpose.
+    pub fn regenerate_summary(&self, article_id: &str) -> AppResult<repo::ArticleSummaryView> {
         let detail = self
             .db
             .with_conn(|conn| repo::articles::get(conn, article_id))?
             .ok_or_else(|| AppError::not_found("This article no longer exists"))?;
+        let Some(html) = detail.content_html.as_deref() else {
+            return Err(AppError::invalid_input(
+                "This article has no body to summarize yet",
+            ));
+        };
+        summary::regenerate(&self.db, article_id, &detail.article.title, html)
+    }
 
-        if detail.content_html.is_some() {
-            return Ok(detail);
+    /// Batch form of [`Self::get_article`]'s digest: an id with no body or no
+    /// prose comes back with `summary: None` instead of failing the whole call.
+    pub fn summarize_many(
+        &self,
+        article_ids: &[String],
+    ) -> AppResult<Vec<types::ArticleSummaryEntry>> {
+        let mut out = Vec::with_capacity(article_ids.len().min(types::MAX_SUMMARY_BATCH));
+        for article_id in article_ids.iter().take(types::MAX_SUMMARY_BATCH) {
+            let detail = self
+                .db
+                .with_conn(|conn| repo::articles::get(conn, article_id))?;
+            let digest = detail.as_ref().and_then(|detail| self.digest_for(detail));
+            out.push(types::ArticleSummaryEntry {
+                article_id: article_id.clone(),
+                summary: digest,
+            });
         }
-
-        let Some(url) = detail.article.url.clone() else {
-            return Ok(detail);
-        };
-
-        let Ok(page) = self.fetch_once(&url).await else {
-            return Ok(detail);
-        };
-        let html = page.text();
-        let Ok(extracted) = feedora_article::extract_readable(&html, &url) else {
-            return Ok(detail);
-        };
-
-        let clean = feedora_article::sanitize_body(&extracted);
-        if clean.trim().is_empty() {
-            return Ok(detail);
-        }
-        let words = feedora_article::word_count(&feedora_article::to_plain_text(&clean));
-
-        self.db.with_conn(|conn| {
-            repo::articles::save_content(
-                conn,
-                article_id,
-                &clean,
-                "readability",
-                words,
-                &now_utc_iso(),
-            )
-        })?;
-
-        let mut detail = detail;
-        detail.content_html = Some(clean);
-        detail.content_source = Some("readability".to_string());
-        detail.word_count = Some(words);
-        Ok(detail)
+        Ok(out)
     }
 
     pub fn set_read(&self, article_id: &str, is_read: bool) -> AppResult<()> {
@@ -196,7 +269,9 @@ impl Core {
                 return Err(AppError::not_found("This article no longer exists"));
             }
             repo::reading::set_read(conn, article_id, is_read, &now_utc_iso())
-        })
+        })?;
+        self.notify_changes();
+        Ok(())
     }
 
     pub fn set_starred(&self, article_id: &str, is_starred: bool) -> AppResult<()> {
@@ -216,7 +291,7 @@ impl Core {
         category_id: Option<&str>,
         tag_ids: &[String],
     ) -> AppResult<usize> {
-        self.db.with_conn(|conn| {
+        let changed = self.db.with_conn(|conn| {
             repo::reading::mark_all_read(
                 conn,
                 repo::reading::MarkAllScope {
@@ -226,7 +301,11 @@ impl Core {
                 },
                 &now_utc_iso(),
             )
-        })
+        })?;
+        if changed > 0 {
+            self.notify_changes();
+        }
+        Ok(changed)
     }
 
     pub fn prune_logs(&self, keep_per_feed: i64) -> AppResult<usize> {

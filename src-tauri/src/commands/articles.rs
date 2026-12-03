@@ -1,10 +1,17 @@
-use feedora_core::types::{ArticleListResult, ArticleQuery};
+use std::sync::Arc;
+
+use feedora_core::Core;
+use feedora_core::types::{ArticleListResult, ArticleQuery, ArticleSummaryEntry};
 use feedora_db::repo::ArticleDetail;
 use feedora_shared::{AppError, AppResult};
 use tauri::State;
 
 use crate::commands::ensure_id;
 use crate::state::AppState;
+
+/// Three rows ahead is what a reader scrolls through before the next page; more
+/// would turn one open into a burst of requests.
+const MAX_BODY_PREFETCH: usize = 3;
 
 #[tauri::command]
 #[specta::specta]
@@ -15,14 +22,76 @@ pub async fn articles_list(
     state.core.list_articles(&query)
 }
 
+/// Returns the article from SQLite and starts the body fetch in the background when
+/// the feed only shipped an excerpt. The detail is never held back by the network:
+/// `bodyPending` says the text is coming, and `feedora://article-body` delivers it.
 #[tauri::command]
 #[specta::specta]
 pub async fn article_get(
     state: State<'_, AppState>,
     article_id: String,
+    include_summary: bool,
 ) -> AppResult<ArticleDetail> {
     ensure_id(&article_id, "article id")?;
-    state.core.get_article(&article_id).await
+    let detail = state.core.get_article(&article_id, include_summary)?;
+    if detail.body_pending {
+        spawn_body_fetch(Arc::clone(&state.core), article_id);
+    }
+    Ok(detail)
+}
+
+/// Warms the bodies of the rows the reader is about to open. The core refuses the
+/// articles that already have a body, are backing off, or are being fetched right
+/// now, so a repeated call costs one SELECT per id.
+#[tauri::command]
+#[specta::specta]
+pub async fn articles_prefetch_bodies(
+    state: State<'_, AppState>,
+    article_ids: Vec<String>,
+) -> AppResult<()> {
+    let ids: Vec<String> = article_ids.into_iter().take(MAX_BODY_PREFETCH).collect();
+    for article_id in &ids {
+        ensure_id(article_id, "article id")?;
+    }
+    let core = Arc::clone(&state.core);
+    tauri::async_runtime::spawn(async move {
+        for article_id in ids {
+            if let Err(error) = core.ensure_body(&article_id).await {
+                tracing::warn!(error = %error.message, article_id, "body prefetch failed");
+            }
+        }
+    });
+    Ok(())
+}
+
+fn spawn_body_fetch(core: Arc<Core>, article_id: String) {
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = core.ensure_body(&article_id).await {
+            tracing::warn!(error = %error.message, article_id, "background body fetch failed");
+        }
+    });
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn article_summary_regenerate(
+    state: State<'_, AppState>,
+    article_id: String,
+) -> AppResult<feedora_db::repo::ArticleSummaryView> {
+    ensure_id(&article_id, "article id")?;
+    state.core.regenerate_summary(&article_id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn articles_summarize(
+    state: State<'_, AppState>,
+    article_ids: Vec<String>,
+) -> AppResult<Vec<ArticleSummaryEntry>> {
+    for article_id in &article_ids {
+        ensure_id(article_id, "article id")?;
+    }
+    state.core.summarize_many(&article_ids)
 }
 
 #[tauri::command]

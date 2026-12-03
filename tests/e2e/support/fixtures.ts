@@ -86,6 +86,8 @@ baseFixtures.details.a1 = {
     '<pre><code class="language-go">type Foo struct{}\n\nfunc Baz() string {\n\treturn "baz"\n}\n</code></pre>',
   contentSource: 'feed',
   wordCount: 20,
+  digest: null,
+  bodyPending: false,
 };
 
 export const PARAGRAPH =

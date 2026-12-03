@@ -29,6 +29,12 @@
 
   --scrollbar-thumb: rgb(0 0 0 / 0.1);
   --scrollbar-thumb-hover: rgb(161 161 161 / 0.8);
+
+  /* Motion: two speeds, one easing. The shell moves only when a region's content
+     is replaced — never for decoration. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --ease-quiet: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -87,6 +93,17 @@ html.dark {
 
 html.light {
   color-scheme: light;
+}
+
+/* The preferences store only adds `.dark`/`.light` once the bundle runs, and the
+   WebView paints the page before that. Without this, a launch under a dark OS
+   shows the light canvas first. Only `--background` is mirrored: the boot frame
+   is a flat surface, and `.light` cancels the media query the moment it lands. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #171614;
+    color-scheme: dark;
+  }
 }
 
 @theme inline {
@@ -280,10 +297,52 @@ html.light {
   }
 }
 
+/* View transitions: only a classed group animates. The root stays live because the
+   article is an iframe — a root snapshot would freeze it blank and stop the chrome
+   from repainting hover states. */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.quiet-fade-out) {
+  animation: var(--motion-fast) var(--ease-quiet) both quiet-fade-out;
+}
+
+::view-transition-new(.quiet-fade-in) {
+  animation: var(--motion-base) var(--ease-quiet) both quiet-fade-in;
+}
+
+@keyframes quiet-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes quiet-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Turning is the motion these readers opted out of; fade still says "working". */
 @media (prefers-reduced-motion: reduce) {
   .refresh-busy {
     animation: refresh-fade 1.4s ease-in-out infinite;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }
 

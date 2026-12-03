@@ -21,6 +21,7 @@ test('right-clicking an article row opens the row menu', async ({ page }) => {
   await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
     'Star',
     'Open in browser',
+    'Regenerate summary',
     'Mark as read',
   ]);
 });

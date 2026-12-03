@@ -3,6 +3,7 @@ pub mod articles;
 pub mod feeds;
 pub mod taxonomy;
 pub mod transfer;
+pub mod tray;
 
 use feedora_shared::AppResult;
 

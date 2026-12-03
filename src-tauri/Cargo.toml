@@ -19,6 +19,7 @@ feedora-api.workspace = true
 feedora-core.workspace = true
 feedora-db.workspace = true
 feedora-shared.workspace = true
+feedora-summary.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 specta.workspace = true

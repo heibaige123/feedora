@@ -78,6 +78,8 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<ArticleDetail>> {
                 content_html: None,
                 content_source: None,
                 word_count: None,
+                digest: None,
+                body_pending: false,
             })
         })
         .optional()

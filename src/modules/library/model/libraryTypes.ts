@@ -22,6 +22,8 @@ export interface UseLibrary {
   selectedId: string | null;
   loading: boolean;
   detailLoading: boolean;
+  // Bumped when a scope switch replaces the rows: the list's view-transition key.
+  listGeneration: number;
   unreadOnly: boolean;
   refreshing: boolean;
   error: AppError | null;
@@ -31,11 +33,14 @@ export interface UseLibrary {
   selectView: (selection: Selection) => void;
   setUnreadOnly: (unreadOnly: boolean) => void;
   markAllRead: () => Promise<void>;
+  /** Every unread article, regardless of the current selection (the tray's action). */
+  markEverythingRead: () => Promise<void>;
   hasMore: boolean;
   loadingMore: boolean;
   loadMore: () => Promise<void>;
   openArticle: (id: string) => Promise<void>;
   closeArticle: () => void;
+  regenerateSummary: (articleId: string) => Promise<void>;
   toggleRead: (target: ReadTarget) => Promise<void>;
   toggleStar: (target: StarTarget) => Promise<void>;
   refreshAll: () => Promise<void>;

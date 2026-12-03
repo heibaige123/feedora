@@ -41,6 +41,7 @@ export const AppSidebar = memo(function AppSidebar({
       groups={library.groups}
       tags={library.tags}
       counts={library.counts}
+      loading={library.loading}
       selection={library.selection}
       feedErrors={library.feedErrors}
       onSelect={onSelect}

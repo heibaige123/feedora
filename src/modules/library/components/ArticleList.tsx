@@ -4,7 +4,7 @@ import IconDotCircle from '~icons/mingcute/dot-circle-line';
 import IconMenu from '~icons/mingcute/menu-line';
 import IconRefresh from '~icons/mingcute/refresh-2-line';
 import type { ReactElement } from 'react';
-import { memo, useMemo } from 'react';
+import { ViewTransition, memo, useMemo } from 'react';
 
 import { ArticleItem, type ArticleRowActions } from './ArticleListItem';
 import { EmptyState, ErrorBanner, ListSkeleton } from './ArticleListStates';
@@ -34,6 +34,7 @@ interface ArticleListProps {
   onMarkAllRead: () => void;
   articles: ArticleRow[];
   loading: boolean;
+  generation: number;
   selectedId: string | null;
   hasFeeds: boolean;
   showFeedName: boolean;
@@ -62,6 +63,7 @@ function ArticleListView({
   onMarkAllRead,
   articles,
   loading,
+  generation,
   selectedId,
   hasFeeds,
   showFeedName,
@@ -80,10 +82,14 @@ function ArticleListView({
   // A scope switch resolves locally in a few milliseconds; the rows stay until the
   // new list lands, so the skeleton only shows up when the query is actually slow.
   const showQuerySkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
+  // The first list arrives after the shell has painted: an empty `articles` here
+  // is not an empty library, so it must not borrow the empty-state copy ("no
+  // feeds yet" would teach the wrong first step on every launch).
+  const showBootSkeleton = loading && articles.length === 0;
   // A feed being filled right now has nothing to read yet: the empty state would
   // claim the feed is empty while the fetch is still running.
   const showRefreshSkeleton = refreshing && articles.length === 0;
-  const showSkeleton = showQuerySkeleton || showRefreshSkeleton;
+  const showSkeleton = showBootSkeleton || showQuerySkeleton || showRefreshSkeleton;
 
   return (
     <section
@@ -177,41 +183,45 @@ function ArticleListView({
 
       {error ? <ErrorBanner error={error} onDismiss={onDismissError} /> : null}
 
-      {showSkeleton ? (
-        <ListSkeleton />
-      ) : articles.length === 0 ? (
-        <EmptyState hasFeeds={hasFeeds} onAddFeed={onAddFeed} />
-      ) : (
-        <OverlayScroll className="min-h-0 flex-1">
-          <ul aria-label={t('articles.listLabel')}>
-            {articles.map((article) => (
-              <ArticleItem
-                key={article.id}
-                article={article}
-                showFeedName={showFeedName}
-                active={article.id === selectedId}
-                observeFill={observeFill}
-                actions={rowActions}
-                onOpen={onOpen}
-              />
-            ))}
-          </ul>
-          {hasMore ? (
-            <div className="px-4 py-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-              >
-                {loadingMore ? t('articles.loading') : t('articles.loadMore')}
-              </Button>
-            </div>
-          ) : null}
-        </OverlayScroll>
-      )}
+      <ViewTransition key={generation} enter="quiet-fade-in" exit="quiet-fade-out" default="none">
+        <div className="flex min-h-0 flex-1 flex-col">
+          {showSkeleton ? (
+            <ListSkeleton />
+          ) : articles.length === 0 ? (
+            <EmptyState hasFeeds={hasFeeds} onAddFeed={onAddFeed} />
+          ) : (
+            <OverlayScroll className="min-h-0 flex-1">
+              <ul aria-label={t('articles.listLabel')}>
+                {articles.map((article) => (
+                  <ArticleItem
+                    key={article.id}
+                    article={article}
+                    showFeedName={showFeedName}
+                    active={article.id === selectedId}
+                    observeFill={observeFill}
+                    actions={rowActions}
+                    onOpen={onOpen}
+                  />
+                ))}
+              </ul>
+              {hasMore ? (
+                <div className="px-4 py-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    disabled={loadingMore}
+                    onClick={onLoadMore}
+                  >
+                    {loadingMore ? t('articles.loading') : t('articles.loadMore')}
+                  </Button>
+                </div>
+              ) : null}
+            </OverlayScroll>
+          )}
+        </div>
+      </ViewTransition>
     </section>
   );
 }

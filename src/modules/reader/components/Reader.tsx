@@ -10,6 +10,9 @@ import {
 import { ImageLightbox } from './ImageLightbox';
 import { MissingBody } from './ReaderMissingBody';
 import { ReaderBody } from './ReaderBody';
+import { TranslatePopover } from './TranslatePopover';
+import { usePreviewSlot } from '../hooks/usePreviewSlot';
+import { useTranslateChoice } from '../hooks/useTranslateChoice';
 import { ReaderEmpty } from './ReaderEmpty';
 import { ReaderHeader } from './ReaderHeader';
 import { ReaderSkeleton, ReaderSkeletonBar, ReaderSkeletonBody } from './ReaderSkeleton';
@@ -22,15 +25,7 @@ import { attachImageZoom, type ReaderImage } from '@/modules/reader/lib/readerIm
 import { attachShortcutForwarding } from '@/modules/reader/lib/readerKeys';
 import { readingMinutes } from '@/shared/lib/format';
 import { useSlowFlag } from '@/shared/hooks/useSlowFlag';
-import { toAppError } from '@/shared/api/ipc';
 import { openExternal } from '@/shared/lib/open';
-import {
-  closePreview,
-  measureElement,
-  openPreview,
-  setPreviewBounds,
-  setPreviewVisible,
-} from '@/modules/reader/lib/preview';
 import type { ArticleDetail, ArticleRow } from '@/shared/api/bindings';
 import { useI18n } from '@/shared/i18n';
 import type { OpenMode } from '@/shared/stores/preferences';
@@ -96,6 +91,7 @@ export function Reader({
       diagramReady,
       detail?.contentHtml,
       detail?.summary,
+      detail?.digest,
       detail?.title,
       detail?.author,
       detail?.siteName,
@@ -120,6 +116,16 @@ export function Reader({
   const previewUrl = detail?.url ?? row?.url ?? null;
   const articleId = row?.id ?? detail?.id ?? null;
   const minutes = readingMinutes(detail?.wordCount ?? null);
+  const translate = useTranslateChoice(detail, locale);
+  const translateControl = (
+    <TranslatePopover
+      open={translate.open}
+      onOpenChange={translate.setOpen}
+      initial={translate.choice}
+      onConfirm={translate.confirm}
+      disabled={detail === null}
+    />
+  );
   const togglePreview = useCallback(() => {
     setPreviewError(null);
     setPreviewOn((current) => !current);
@@ -128,56 +134,14 @@ export function Reader({
     if (previewUrl) void openExternal(previewUrl);
   }, [previewUrl]);
 
-  const coveredRef = useRef(covered);
-  useEffect(() => {
-    coveredRef.current = covered;
-    if (!previewOn) return;
-    void setPreviewVisible(!covered).catch(() => undefined);
-  }, [covered, previewOn]);
-
-  useEffect(() => {
-    if (!previewOn || !previewUrl || !slot) return () => {};
-
-    let opened = false;
-    let disposed = false;
-
-    const push = async (bounds: ReturnType<typeof measureElement>): Promise<void> => {
-      if (disposed) return;
-      if (!opened) {
-        await openPreview(previewUrl, bounds);
-        opened = true;
-        await setPreviewVisible(!coveredRef.current);
-        return;
-      }
-      await setPreviewBounds(bounds);
-    };
-
-    const sync = (): void => {
-      void push(measureElement(slot)).catch((cause: unknown) => {
-        setPreviewError(toAppError(cause).userMessage);
-        setPreviewOn(false);
-      });
-    };
-
-    sync();
-    const frame = window.requestAnimationFrame(sync);
-    const settle = window.setTimeout(sync, 200);
-
-    const observer = new ResizeObserver(() => {
-      if (opened && !disposed) sync();
-    });
-    observer.observe(slot);
-    window.addEventListener('resize', sync);
-
-    return () => {
-      disposed = true;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(settle);
-      observer.disconnect();
-      window.removeEventListener('resize', sync);
-      void closePreview().catch(() => undefined);
-    };
-  }, [previewOn, previewUrl, slot]);
+  usePreviewSlot({
+    on: previewOn,
+    url: previewUrl,
+    covered,
+    slot,
+    onError: setPreviewError,
+    setOn: setPreviewOn,
+  });
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -230,12 +194,11 @@ export function Reader({
               onToggleRead={onToggleRead}
               onTogglePreview={togglePreview}
               onOpenExternal={openOriginal}
+              translate={translateControl}
             />
 
             {previewOn && previewUrl ? (
               previewPane
-            ) : summaryOnly ? (
-              <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
             ) : src ? (
               <ReaderBody
                 frameRef={frameRef}
@@ -244,10 +207,15 @@ export function Reader({
                 title={detail.title}
                 onLoad={() => setReadySrc(src)}
               />
-            ) : showDetailSkeleton ? (
-              <ReaderSkeletonBody />
             ) : (
-              <MissingBody detail={detail} onPreview={() => setPreviewOn(true)} />
+              // No document at all: the feed shipped only an excerpt. When the core
+              // is already fetching the page, the excerpt still paints first and
+              // says so, instead of parking skeleton lines in front of real text.
+              <MissingBody
+                detail={detail}
+                pending={detail.bodyPending}
+                onPreview={() => setPreviewOn(true)}
+              />
             )}
           </>
         ) : detailLoading && row ? (
@@ -263,6 +231,7 @@ export function Reader({
               onToggleRead={onToggleRead}
               onTogglePreview={togglePreview}
               onOpenExternal={openOriginal}
+              translate={translateControl}
             />
             {previewOn && previewUrl ? (
               previewPane

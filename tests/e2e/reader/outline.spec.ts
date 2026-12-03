@@ -36,6 +36,13 @@ test('the outline rail lists sections and tracks reading progress', async ({ pag
     .evaluate((node) => node.getBoundingClientRect().width);
   expect(barWidth).toBeGreaterThan(0);
 
+  // No track: the unfilled rest stays the pane's own background, so the bar can
+  // never read as a groove.
+  const track = await reader
+    .locator('[data-reader-progress]')
+    .evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(track).toBe('rgba(0, 0, 0, 0)');
+
   // The bar belongs to the body, not the pane: it starts right under the toolbar.
   const [barBox, headerBox] = await Promise.all([
     reader.locator('[data-reader-progress]').boundingBox(),

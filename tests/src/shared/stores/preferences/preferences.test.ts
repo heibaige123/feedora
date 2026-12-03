@@ -21,8 +21,15 @@ describe('parsePreferences', () => {
       refreshUnit: 'hour',
       refreshCount: 3,
       locale: 'en',
+      translateTarget: 'ja',
+      translateReplace: true,
+      articleSummary: false,
       sidebarWidth: 288,
       listWidth: 420,
+      trayShowIcon: false,
+      trayShowCount: true,
+      trayShowZero: true,
+      trayClick: 'window',
     };
     expect(parsePreferences(stored)).toEqual(stored);
   });
@@ -71,6 +78,21 @@ describe('parsePreferences', () => {
     expect(parsePreferences({ sidebarWidth: 400 }).sidebarWidth).toBe(300);
     expect(parsePreferences({ sidebarWidth: 120 }).sidebarWidth).toBe(256);
     expect(parsePreferences({ sidebarWidth: 288.4 }).sidebarWidth).toBe(288);
+  });
+
+  it('defaults the menu bar to an icon with the count and no zero', () => {
+    const parsed = parsePreferences({});
+    expect(parsed.trayShowIcon).toBe(true);
+    expect(parsed.trayShowCount).toBe(true);
+    expect(parsed.trayShowZero).toBe(false);
+    expect(parsed.trayClick).toBe('menu');
+  });
+
+  it('only accepts known menu bar values', () => {
+    expect(parsePreferences({ trayClick: 'popover' }).trayClick).toBe('menu');
+    expect(parsePreferences({ trayClick: 'window' }).trayClick).toBe('window');
+    expect(parsePreferences({ trayShowIcon: 'no' }).trayShowIcon).toBe(true);
+    expect(parsePreferences({ trayShowZero: 'true' }).trayShowZero).toBe(false);
   });
 
   it('clamps the list width to the hard range (window-fit clamping lives in useListWidth)', () => {

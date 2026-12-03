@@ -1,6 +1,7 @@
 import IconBook from '~icons/mingcute/book-6-line';
 import IconCopyright from '~icons/mingcute/copyright-line';
 import IconInfo from '~icons/mingcute/information-line';
+import IconLayoutTop from '~icons/mingcute/layout-top-line';
 import IconPalette from '~icons/mingcute/palette-line';
 import IconRefresh from '~icons/mingcute/refresh-1-line';
 import IconStorage from '~icons/mingcute/storage-line';
@@ -9,6 +10,7 @@ import type { ReactElement } from 'react';
 
 import { OverlayScroll } from '@/shared/components/OverlayScroll';
 import { LicensesPanel } from './LicensesPanel';
+import { MenuBarPanel } from './MenuBarPanel';
 import { AboutPanel, AppearancePanel, DataPanel, ReadingPanel } from './panels';
 import { RefreshPanel } from './RefreshPanel';
 import { useI18n } from '@/shared/i18n';
@@ -22,6 +24,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Separator } from '@/shared/ui/separator';
+import { detectPlatform, isDesktop } from '@/shared/lib/platform';
 import { cn } from '@/shared/lib/utils';
 import type {
   Density,
@@ -29,6 +32,7 @@ import type {
   OpenMode,
   Preferences,
   ThemeMode,
+  TrayClick,
 } from '@/shared/stores/preferences';
 import type { RefreshUnit } from '@/shared/lib/autoRefresh';
 import type { AppInfo, Counts } from '@/shared/api/bindings';
@@ -38,6 +42,7 @@ const SECTION_LABEL = {
   appearance: 'settings.nav.appearance',
   reading: 'settings.nav.reading',
   refresh: 'settings.nav.refresh',
+  menuBar: 'settings.nav.menuBar',
   data: 'settings.nav.data',
   about: 'settings.nav.about',
   licenses: 'settings.nav.licenses',
@@ -49,10 +54,16 @@ const SECTIONS = [
   { id: 'appearance', icon: IconPalette },
   { id: 'reading', icon: IconBook },
   { id: 'refresh', icon: IconRefresh },
+  { id: 'menuBar', icon: IconLayoutTop },
   { id: 'data', icon: IconStorage },
   { id: 'about', icon: IconInfo },
   { id: 'licenses', icon: IconCopyright },
 ] as const satisfies readonly { id: SettingsSection; icon: unknown }[];
+
+// The status item only exists on desktop; mobile hides the section instead of showing
+// switches that could not do anything.
+const DESKTOP = isDesktop(detectPlatform(navigator.userAgent));
+const VISIBLE_SECTIONS = SECTIONS.filter((section) => DESKTOP || section.id !== 'menuBar');
 
 interface SettingsDialogProps {
   open: boolean;
@@ -64,9 +75,14 @@ interface SettingsDialogProps {
   onCodeWrapChange: (wrap: boolean) => void;
   onShowCodeLanguageChange: (show: boolean) => void;
   onHighlightCodeChange: (highlight: boolean) => void;
+  onArticleSummaryChange: (summary: boolean) => void;
   onOpenModeChange: (mode: OpenMode) => void;
   onRefreshUnitChange: (unit: RefreshUnit) => void;
   onRefreshCountChange: (count: number) => void;
+  onTrayShowIconChange: (show: boolean) => void;
+  onTrayShowCountChange: (show: boolean) => void;
+  onTrayShowZeroChange: (show: boolean) => void;
+  onTrayClickChange: (click: TrayClick) => void;
   appInfo: AppInfo | null;
   counts: Counts | null;
   feedCount: number;
@@ -84,9 +100,14 @@ export function SettingsDialog({
   onCodeWrapChange,
   onShowCodeLanguageChange,
   onHighlightCodeChange,
+  onArticleSummaryChange,
   onOpenModeChange,
   onRefreshUnitChange,
   onRefreshCountChange,
+  onTrayShowIconChange,
+  onTrayShowCountChange,
+  onTrayShowZeroChange,
+  onTrayClickChange,
   appInfo,
   counts,
   feedCount,
@@ -121,7 +142,7 @@ export function SettingsDialog({
             aria-label={t('settings.navLabel')}
             className="grid shrink-0 grid-cols-6 border-b border-border bg-muted/30 px-1 py-2 md:flex md:w-[152px] md:flex-col md:gap-0.5 md:border-r md:border-b-0 md:p-2"
           >
-            {SECTIONS.map(({ id, icon: Icon }) => (
+            {VISIBLE_SECTIONS.map(({ id, icon: Icon }) => (
               <Button
                 key={id}
                 type="button"
@@ -161,6 +182,7 @@ export function SettingsDialog({
                 onCodeWrapChange={onCodeWrapChange}
                 onShowCodeLanguageChange={onShowCodeLanguageChange}
                 onHighlightCodeChange={onHighlightCodeChange}
+                onArticleSummaryChange={onArticleSummaryChange}
               />
             ) : null}
             {section === 'refresh' ? (
@@ -169,6 +191,15 @@ export function SettingsDialog({
                 count={preferences.refreshCount}
                 onUnitChange={onRefreshUnitChange}
                 onCountChange={onRefreshCountChange}
+              />
+            ) : null}
+            {section === 'menuBar' ? (
+              <MenuBarPanel
+                preferences={preferences}
+                onShowIconChange={onTrayShowIconChange}
+                onShowCountChange={onTrayShowCountChange}
+                onShowZeroChange={onTrayShowZeroChange}
+                onClickChange={onTrayClickChange}
               />
             ) : null}
             {section === 'data' ? (

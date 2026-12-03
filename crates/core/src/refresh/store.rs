@@ -31,7 +31,7 @@ impl Core {
             return Ok(0);
         }
 
-        self.db.with_conn(|conn| {
+        let inserted = self.db.with_conn(|conn| {
             let tx = conn.unchecked_transaction().map_err(|source| {
                 AppError::database("Could not start a database transaction").with_source(source)
             })?;
@@ -72,7 +72,11 @@ impl Core {
                 AppError::database("Could not commit the database transaction").with_source(source)
             })?;
             Ok(inserted)
-        })
+        })?;
+        if inserted > 0 {
+            self.notify_changes();
+        }
+        Ok(inserted)
     }
 }
 

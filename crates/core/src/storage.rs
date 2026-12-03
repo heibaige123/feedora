@@ -93,6 +93,7 @@ impl Core {
         if evicted > 0 {
             self.reclaim(limit)?;
             tracing::info!(evicted, limit, "evicted the oldest articles to fit the cap");
+            self.notify_changes();
         }
         Ok(evicted)
     }
@@ -115,6 +116,7 @@ impl Core {
         if removed > 0 {
             self.db.with_conn(repo::storage::vacuum)?;
             self.db.with_conn(repo::storage::checkpoint)?;
+            self.notify_changes();
         }
         let usage = self.storage_usage()?;
         tracing::info!(

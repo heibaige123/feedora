@@ -8,9 +8,10 @@ const ALLOWED_DEPS: Record<string, readonly string[]> = {
   db: ['shared'],
   feed: ['shared'],
   article: ['shared'],
-  core: ['shared', 'db', 'feed', 'article'],
-  api: ['shared', 'db', 'feed', 'article', 'core'],
-  'src-tauri': ['shared', 'db', 'feed', 'article', 'core', 'api'],
+  summary: [],
+  core: ['shared', 'db', 'feed', 'article', 'summary'],
+  api: ['shared', 'db', 'feed', 'article', 'summary', 'core'],
+  'src-tauri': ['shared', 'db', 'feed', 'article', 'summary', 'core', 'api'],
 };
 
 const SQL: readonly RegExp[] = [

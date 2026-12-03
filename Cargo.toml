@@ -14,6 +14,7 @@ feedora-shared = { path = "crates/shared" }
 feedora-db = { path = "crates/db" }
 feedora-feed = { path = "crates/feed" }
 feedora-article = { path = "crates/article" }
+feedora-summary = { path = "crates/summary" }
 feedora-core = { path = "crates/core" }
 feedora-api = { path = "crates/api" }
 
@@ -44,6 +45,9 @@ encoding_rs = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 reqwest-ssrf-guard = "0.2"
 unicode-segmentation = "1"
+# Chinese word segmentation for the summarizer: an embedded dictionary, no model
+# files and no runtime service. MIT, same family as the rest of the text stack.
+jieba-rs = "0.7"
 quick-xml = "0.42"
 ammonia = "4.2"
 dom_smoothie = "0.20"
@@ -61,7 +65,8 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 
 # Pinned to match @tauri-apps/api 2.12.5 and @tauri-apps/cli 2.12.6: `tauri build`
 # refuses when the Rust crate's minor and the JS side differ.
-tauri = { version = "=2.12.7", features = ["unstable", "specta"] }
+# `tray-icon` is the menu-bar status item; `image-png` decodes the embedded tray PNG.
+tauri = { version = "=2.12.7", features = ["unstable", "specta", "tray-icon", "image-png"] }
 tauri-build = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 

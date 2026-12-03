@@ -3,9 +3,25 @@ import { create } from 'zustand';
 import { documentLanguage, resolveLocale } from '@/shared/i18n/types';
 import type { RefreshUnit } from '@/shared/lib/autoRefresh';
 import { DEFAULT_PREFERENCES, STORAGE_KEY, parsePreferences } from './parse';
-import type { Density, LocalePreference, OpenMode, Preferences, ThemeMode } from './parse';
+import type {
+  Density,
+  LocalePreference,
+  OpenMode,
+  Preferences,
+  ThemeMode,
+  TrayClick,
+  TranslateTarget,
+} from './parse';
 
-export type { Density, LocalePreference, OpenMode, Preferences, ThemeMode };
+export type {
+  Density,
+  LocalePreference,
+  OpenMode,
+  Preferences,
+  ThemeMode,
+  TrayClick,
+  TranslateTarget,
+};
 
 interface PreferencesStore {
   preferences: Preferences;
@@ -18,8 +34,15 @@ interface PreferencesStore {
   setRefreshUnit: (unit: RefreshUnit) => void;
   setRefreshCount: (count: number) => void;
   setLocale: (locale: LocalePreference) => void;
+  setTranslateTarget: (target: TranslateTarget) => void;
+  setTranslateReplace: (replace: boolean) => void;
+  setArticleSummary: (summary: boolean) => void;
   setSidebarWidth: (width: number) => void;
   setListWidth: (width: number) => void;
+  setTrayShowIcon: (show: boolean) => void;
+  setTrayShowCount: (show: boolean) => void;
+  setTrayShowZero: (show: boolean) => void;
+  setTrayClick: (click: TrayClick) => void;
 }
 
 function readFromStorage(): Preferences {
@@ -71,10 +94,24 @@ export const usePreferences = create<PreferencesStore>()((set) => ({
   setRefreshCount: (refreshCount) =>
     set((state) => ({ preferences: { ...state.preferences, refreshCount } })),
   setLocale: (locale) => set((state) => ({ preferences: { ...state.preferences, locale } })),
+  setTranslateTarget: (translateTarget) =>
+    set((state) => ({ preferences: { ...state.preferences, translateTarget } })),
+  setTranslateReplace: (translateReplace) =>
+    set((state) => ({ preferences: { ...state.preferences, translateReplace } })),
+  setArticleSummary: (articleSummary) =>
+    set((state) => ({ preferences: { ...state.preferences, articleSummary } })),
   setSidebarWidth: (sidebarWidth) =>
     set((state) => ({ preferences: { ...state.preferences, sidebarWidth } })),
   setListWidth: (listWidth) =>
     set((state) => ({ preferences: { ...state.preferences, listWidth } })),
+  setTrayShowIcon: (trayShowIcon) =>
+    set((state) => ({ preferences: { ...state.preferences, trayShowIcon } })),
+  setTrayShowCount: (trayShowCount) =>
+    set((state) => ({ preferences: { ...state.preferences, trayShowCount } })),
+  setTrayShowZero: (trayShowZero) =>
+    set((state) => ({ preferences: { ...state.preferences, trayShowZero } })),
+  setTrayClick: (trayClick) =>
+    set((state) => ({ preferences: { ...state.preferences, trayClick } })),
 }));
 
 export function useLocalePreference(): LocalePreference {

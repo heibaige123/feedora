@@ -2,13 +2,14 @@ pub mod commands;
 pub mod logging;
 pub mod platform;
 pub mod state;
+pub mod tray;
 
 use std::path::Path;
 
 use tauri::Manager;
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
-use platform::events::OpenSettings;
+use platform::events::{ArticleBody, LibraryChanged, OpenSettings, TrayMarkAllRead};
 
 // Only the debug build writes bindings; a release build would flag this as dead code.
 #[cfg(debug_assertions)]
@@ -44,6 +45,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::transfer::backup_create,
             commands::articles::articles_list,
             commands::articles::article_get,
+            commands::articles::articles_prefetch_bodies,
+            commands::articles::article_summary_regenerate,
+            commands::articles::articles_summarize,
             commands::articles::article_set_read,
             commands::articles::article_set_starred,
             commands::articles::articles_mark_all_read,
@@ -51,8 +55,15 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::articles::preview_set_bounds,
             commands::articles::preview_set_visible,
             commands::articles::preview_close,
+            commands::tray::tray_configure,
+            commands::tray::tray_take_mark_all_read,
         ])
-        .events(collect_events![OpenSettings])
+        .events(collect_events![
+            OpenSettings,
+            TrayMarkAllRead,
+            LibraryChanged,
+            ArticleBody
+        ])
         .semantic_types(semantic_config())
         .disable_serde_phases()
 }
@@ -66,6 +77,42 @@ pub fn export_bindings(dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("failed to export TypeScript bindings: {error}"))
 }
 
+/// Tray + agent listener. Both are optional: a failure is logged, never fatal.
+#[cfg(desktop)]
+fn start_desktop_services(app: &tauri::App, core: &feedora_core::Core) {
+    // One status item for the process; a failure must not keep the reader from starting.
+    if let Err(error) = platform::tray::install(app.handle()) {
+        tracing::warn!(%error, "menu bar icon is unavailable");
+    }
+    let tray_handle = app.handle().clone();
+    core.observe_changes(std::sync::Arc::new(move || {
+        platform::tray::request_sync(&tray_handle);
+    }));
+    if let Err(error) = platform::agent::start(app.handle()) {
+        tracing::warn!(error = %error.user_message, "agent API is unavailable");
+    }
+}
+
+#[cfg(not(desktop))]
+fn start_desktop_services(_app: &tauri::App, _core: &feedora_core::Core) {}
+
+/// Forwards every finished body fetch to the window. Registered on every platform,
+/// unlike the tray: a mobile reader waits for the same text.
+fn relay_body_events(app: &tauri::App, core: &feedora_core::Core) {
+    let handle = app.handle().clone();
+    core.observe_bodies(std::sync::Arc::new(
+        move |event: &feedora_core::BodyEvent| {
+            let payload = ArticleBody {
+                article_id: event.article_id.clone(),
+                stored: event.stored,
+            };
+            if let Err(error) = payload.emit(&handle) {
+                tracing::warn!(%error, "failed to emit a body event");
+            }
+        },
+    ));
+}
+
 fn semantic_config() -> specta_typescript::semantic::Configuration {
     specta_typescript::semantic::Configuration::empty().enable_lossless_floats()
 }
@@ -77,6 +124,10 @@ pub fn run() {
         .try_init();
 
     let builder = builder();
+
+    // jieba parses its ~5 MB dictionary on first use; paying that inside the first
+    // article open would show up as a stalled reader.
+    std::thread::spawn(feedora_summary::warm_up);
 
     #[cfg(debug_assertions)]
     if let Err(error) = export_bindings(Path::new(BINDINGS_DIR)) {
@@ -105,11 +156,10 @@ pub fn run() {
             builder.mount_events(app);
             platform::window::create(app.handle())?;
             let state = state::init(app.handle())?;
+            let core = std::sync::Arc::clone(&state.core);
             app.manage(state);
-            #[cfg(desktop)]
-            if let Err(error) = platform::agent::start(app.handle()) {
-                tracing::warn!(error = %error.user_message, "agent API is unavailable");
-            }
+            relay_body_events(app, &core);
+            start_desktop_services(app, &core);
             platform::menu::install(app.handle())?;
             Ok(())
         })
@@ -120,6 +170,20 @@ pub fn run() {
                 tracing::warn!(%error, "failed to emit settings event");
             }
         })
-        .run(tauri::generate_context!())
-        .expect("Tauri event loop exited unexpectedly");
+        .build(tauri::generate_context!())
+        .expect("Tauri event loop exited unexpectedly")
+        .run(|app, event| {
+            // A hidden window (close-to-tray) is invisible to the dock; clicking the
+            // dock icon asks the app to reopen itself.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                platform::tray::show_main_window(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

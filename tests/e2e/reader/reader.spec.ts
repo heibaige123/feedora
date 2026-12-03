@@ -161,10 +161,12 @@ test('switching scope never flashes a loading copy in the reader', async ({ page
   await expect(reader.getByText('No article selected')).toBeVisible();
   await expect(reader.getByText('Opening…')).toHaveCount(0);
 
+  // The rows land and the reader starts on the first one: no placeholder copy,
+  // no empty pane left behind.
   await expect(
     page.getByRole('region', { name: 'Article list' }).getByRole('listitem'),
   ).toHaveCount(1);
-  await expect(reader.getByText('No article selected')).toBeVisible();
+  await expect(reader.getByText('No article selected')).toHaveCount(0);
   await expect(reader.getByText('Opening…')).toHaveCount(0);
 });
 

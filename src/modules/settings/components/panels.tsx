@@ -77,12 +77,14 @@ export function ReadingPanel({
   onCodeWrapChange,
   onShowCodeLanguageChange,
   onHighlightCodeChange,
+  onArticleSummaryChange,
 }: {
   preferences: Preferences;
   onOpenModeChange: (mode: OpenMode) => void;
   onCodeWrapChange: (wrap: boolean) => void;
   onShowCodeLanguageChange: (show: boolean) => void;
   onHighlightCodeChange: (highlight: boolean) => void;
+  onArticleSummaryChange: (summary: boolean) => void;
 }): ReactElement {
   const { t } = useI18n();
 
@@ -101,6 +103,16 @@ export function ReadingPanel({
             }))}
             value={preferences.openMode}
             onChange={onOpenModeChange}
+          />
+        </Row>
+      </Section>
+
+      <Section title={t('settings.reading.summary.title')}>
+        <Row label={t('settings.reading.summary')} description={t('settings.reading.summary.hint')}>
+          <Toggle
+            label={t('settings.reading.summary')}
+            checked={preferences.articleSummary}
+            onChange={onArticleSummaryChange}
           />
         </Row>
       </Section>

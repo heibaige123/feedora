@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+use tauri::Manager;
 #[cfg(target_os = "macos")]
 use tauri::utils::TitleBarStyle;
 #[cfg(target_os = "macos")]
@@ -53,7 +55,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     #[cfg(target_os = "macos")]
     let config = hide_title_bar(config);
 
-    WebviewWindowBuilder::from_config(app, &config)?
+    let window = WebviewWindowBuilder::from_config(app, &config)?
         // wry reports subframe navigations here too, so external links clicked in
         // the article iframe are rejected and handed to the platform opener.
         .on_navigation(|url| {
@@ -65,7 +67,30 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             false
         })
-        .build()
+        .build()?;
+    park_on_close(&window);
+    Ok(window)
+}
+
+/// With a visible menu-bar icon the window is the session's view, not the app: the
+/// close button hides it so the next tray click returns to the same list and reader.
+/// Without the icon (or on mobile) the platform default applies unchanged.
+fn park_on_close(window: &WebviewWindow) {
+    let target = window.clone();
+    window.on_window_event(move |event| {
+        let tauri::WindowEvent::CloseRequested { api, .. } = event else {
+            return;
+        };
+        #[cfg(desktop)]
+        if crate::platform::tray::hides_on_close(target.app_handle()) {
+            api.prevent_close();
+            let _ = target.hide();
+        }
+        #[cfg(not(desktop))]
+        {
+            let _ = (api, &target);
+        }
+    });
 }
 
 #[cfg(test)]

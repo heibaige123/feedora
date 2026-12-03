@@ -125,3 +125,16 @@ pub struct ArticleListResult {
     pub items: Vec<ArticleRow>,
     pub counts: Option<Counts>,
 }
+
+/// Batch entry for `articles_summarize`: one row per requested id, with `summary`
+/// missing when the article has no body or no prose to extract.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ArticleSummaryEntry {
+    pub article_id: String,
+    pub summary: Option<feedora_db::repo::ArticleSummaryView>,
+}
+
+/// A batch larger than this would spend seconds in the summarizer for no visible
+/// gain; the caller can ask again for the rest.
+pub const MAX_SUMMARY_BATCH: usize = 50;

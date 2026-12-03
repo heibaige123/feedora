@@ -28,7 +28,7 @@ export const AppArticleList = memo(function AppArticleList({
   const { selection, feeds, feedErrors, unreadOnly, articles, loading, selectedId, hasMore } =
     library;
   const { refreshFeed, setUnreadOnly, markAllRead, loadMore } = library;
-  const { toggleStar, toggleRead } = library;
+  const { toggleStar, toggleRead, regenerateSummary } = library;
   const selectedFeed =
     selection.kind === 'feed' ? (feeds.find((feed) => feed.id === selection.feedId) ?? null) : null;
 
@@ -43,8 +43,12 @@ export const AppArticleList = memo(function AppArticleList({
   const onLoadMore = useCallback(() => void loadMore(), [loadMore]);
   // Rows are memoised: a fresh object here would re-render all hundred of them.
   const rowActions = useMemo<ArticleRowActions>(
-    () => ({ onToggleStar: toggleStar, onToggleRead: toggleRead }),
-    [toggleStar, toggleRead],
+    () => ({
+      onToggleStar: toggleStar,
+      onToggleRead: toggleRead,
+      onRegenerateSummary: regenerateSummary,
+    }),
+    [toggleStar, toggleRead, regenerateSummary],
   );
 
   return (
@@ -62,6 +66,7 @@ export const AppArticleList = memo(function AppArticleList({
       onMarkAllRead={onMarkAllRead}
       articles={articles}
       loading={loading}
+      generation={library.listGeneration}
       selectedId={selectedId}
       hasFeeds={feeds.length > 0}
       showFeedName={selection.kind !== 'feed'}

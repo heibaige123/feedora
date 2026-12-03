@@ -122,8 +122,11 @@ on release.
   other platforms 12px.
 - **Reading column.** 44rem max-width, centered, `28px 32px 96px` padding (~43 CJK / ~89 Latin chars per
   line). It does not widen with the window; extra width becomes margin.
-- **Reading progress.** A 2px clay bar under the toolbar on every width, `aria-hidden` +
-  `pointer-events-none` so the header stays draggable; it never covers the first line. On desktop a 48px
+- **Reading progress.** A 2px clay bar under the toolbar on every width, no track behind it (only the
+  filled part is drawn, so the empty rest never reads as a groove), `aria-hidden` +
+  `pointer-events-none` so the header stays draggable; it never covers the first line. The rail, its
+  percentage and the to-top glyph mount on the body's first paint, never on the iframe's `load` (that
+  event waits for the article's slowest image). On desktop a 48px
   rail floats over the right margin, 24px in from the pane edge (clear of the body scrollbar): a 16px ring
   with the percentage, then one 24px row per body heading (never the article title). Each row is a 6px bar
   (48px for h1/h2, 36px deeper), so the rail reads as a barcode: passed sections soft ink at 70%,
@@ -135,10 +138,18 @@ on release.
   scroll bounds. Hover/focus expands a panel to the left listing nearby headings (indented by level, H2/H3
   badge, active in clay), sized to content up to `100vw - 7rem`, rendering only what fits and marking
   clipped ends with `…` — never scrolling internally, never persistent, 160ms delayed close. Clicking
-  scrolls the section 12px below the top. Under the rows sits a 15px to-top glyph in a 24px row, aligned to
-  the bars' right edge and always present, so appearing on scroll never shifts the rail: it scrolls the
+  scrolls the section 12px below the top. Under the rows sits a 15px to-top glyph in a 24px row, centered in
+  the rail's column and always present, so appearing on scroll never shifts the rail: it scrolls the
   body to its first line, keeps its place while the rows scroll internally in a short pane, and stays
   muted until hovered. Desktop only (`max-md:hidden`): a full-width phone has no gutter.
+- **Article summary block.** Inside the body document, between the meta line and the first paragraph: a
+  10px-radius well one step off the paper (`#f2eee7` / `#221f1c`), held by an inset 1px hairline rather
+  than a border so it never changes size, `13px 16px 14px` padding. The label is 10.5px/600 uppercase
+  `letter-spacing: .09em` in clay (`#a55c2b` / `#d99a63`) behind a 12px four-point star — the only clay in
+  the reading column, so the block reads as the app speaking, not the author. Text is 14.5px/1.75, one
+  step under the body, and clamped to 8 lines with an ellipsis: a run-on sentence in the source can be a
+  whole paragraph, and the article itself is right below. No headings, links or images, so the outline
+  ignores it.
 - **Summary-only articles.** No body document: the excerpt is a 34rem column (title, meta, summary, the
   "no full body" note, two open actions) centered both ways, `min-height: 100%` growing with the content so
   a long excerpt still starts at the top. No progress bar, no rail — nothing scrolls or jumps.
@@ -149,7 +160,10 @@ on release.
   reading column keep their geometry.
 - **Scrolling.** The page never scrolls (`overflow: hidden`), each column owns its own. Primary areas use
   the overlay scrollbar (6px thumb, appears on pointer entry); menus use the native 6px bar with the same
-  geometry. The reading body has **no bar and no groove at rest**: the native scrollbar is a 6px
+  geometry. A thumb always sits **on its container's edge**: the horizontal inset belongs to the scroll
+  content (`contentClassName`, e.g. the sidebar's `px-2`), never to a wrapper around the scroll host, or
+  the bar drifts inwards and stops reading as one continuous edge with the list. The reading body has
+  **no bar and no groove at rest**: the native scrollbar is a 6px
   transparent strip (still draggable, never painted), and the visible thumb is `.scroll-mark`, a plain
   element the host sizes from the document ratio and fades in while it moves — 700ms after the last
   move it goes back to `opacity: 0`. Styling `::-webkit-scrollbar-thumb` per class was not used because
@@ -299,7 +313,30 @@ overlay at 100%, because a 1000px graph fitted into 44rem is not readable.
 **Skeletons.** Bars mirror the content and keep its rhythm: 12px bars, 12px gap, 24px between paragraphs,
 one bar per text line, `--border/70`. They are **content-sized, never stretched** — a `flex-1` line turns
 the reader into slabs when the window is maximised. Same fill in list and reader so both read as one
-material.
+material. The sidebar boots on the same bars (a 16px circular mark plus a title-width bar per row): the
+shell is painted before the first query returns, and a launch must not wear the empty-state copy.
+
+**Bars only cover wait, never text.** The excerpt-only article is the case that taught this: its own
+summary is already in the database, so the reader paints that text at once and a 12px soft-ink line
+(`Fetching the full text…`) stands where the missing-body copy will go. When the fetch fails the same line
+switches to that copy, in place — no skeleton anywhere in the flow.
+
+## Motion
+
+Two speeds and one easing, in `src/styles.css`: `--motion-fast: 120ms` (something leaving),
+`--motion-base: 180ms` (something arriving), `--ease-quiet: cubic-bezier(.2, 0, 0, 1)`.
+
+Motion only ever says "this region's content was replaced". Nothing decorative: no entrance
+animations for static chrome, no hover movement beyond the 1px press the buttons already carry,
+no parallax, no bounce.
+
+- The article list cross-fades when a scope switch replaces its rows — a View Transition keyed by
+  `listGeneration` (`useLibrary`), `enter="quiet-fade-in"` / `exit="quiet-fade-out"`. Pagination,
+  mark-read and background refreshes never animate; only a new scope does.
+- The reading body never animates: it is an iframe, and a snapshot of it would be blank. The root
+  stays live (`::view-transition-old(root){display:none}`) so the body and the chrome keep painting.
+- Dialogs and popovers keep their Base UI fade/zoom; View Transitions are not stacked on top.
+- Reduced motion: view transitions drop to 0s and the refresh glyph fades instead of turning.
 
 ## Do / Don't
 

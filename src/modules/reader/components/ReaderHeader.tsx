@@ -5,7 +5,7 @@ import IconCircleFill from '~icons/mingcute/round-fill';
 import IconCircle from '~icons/mingcute/round-line';
 import IconStarFill from '~icons/mingcute/star-fill';
 import IconStarLine from '~icons/mingcute/star-line';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Hint } from '@/shared/components/Hint';
 import { Button } from '@/shared/ui/button';
@@ -25,6 +25,7 @@ interface ReaderHeaderProps {
   onToggleRead: () => void;
   onTogglePreview: () => void;
   onOpenExternal: () => void;
+  translate: ReactNode;
 }
 
 export function ReaderHeader({
@@ -38,6 +39,7 @@ export function ReaderHeader({
   onToggleRead,
   onTogglePreview,
   onOpenExternal,
+  translate,
 }: ReaderHeaderProps): ReactElement {
   const { t } = useI18n();
   // The row already carries the state the toolbar shows, so a detail that is still
@@ -66,6 +68,7 @@ export function ReaderHeader({
       <div className="min-w-0 flex-1 px-1">
         <ReaderMeta meta={detail ?? row} minutes={minutes} error={previewError} />
       </div>
+      {translate}
       <Hint label={isStarred ? t('reader.unstar') : t('reader.star')}>
         <Button
           type="button"

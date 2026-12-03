@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import * as api from '@/shared/api/api';
+import { events } from '@/shared/api/bindings';
 import { toAppError } from '@/shared/api/ipc';
+import { usePreferences } from '@/shared/stores/preferences';
 import type { AppError, ArticleDetail } from '@/shared/api/bindings';
 
 interface ArticleDetailOptions {
@@ -16,9 +18,17 @@ interface ArticleDetailController {
   setDetail: Dispatch<SetStateAction<ArticleDetail | null>>;
   load: (articleId: string) => Promise<ArticleDetail | null>;
   close: () => void;
+  /** Drops one cached detail so the next open refetches it. */
+  invalidate: (articleId: string) => void;
 }
 
 const CACHE_LIMIT = 20;
+
+// The digest is part of the payload, so a detail fetched while summaries were off
+// must not be served after the toggle flips: the key carries the preference.
+function cacheKey(articleId: string): string {
+  return `${articleId}|${usePreferences.getState().preferences.articleSummary ? 'digest' : 'plain'}`;
+}
 
 export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDetailController {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -37,8 +47,9 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
   useEffect(() => {
     if (!detail) return;
     const cache = cacheRef.current;
-    cache.delete(detail.id);
-    cache.set(detail.id, detail);
+    const key = cacheKey(detail.id);
+    cache.delete(key);
+    cache.set(key, detail);
     if (cache.size > CACHE_LIMIT) {
       const oldest = cache.keys().next().value;
       if (oldest !== undefined) cache.delete(oldest);
@@ -49,11 +60,12 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     async (articleId: string) => {
       if (selectedRef.current === articleId && detailRef.current !== null) return detailRef.current;
 
-      const cached = cacheRef.current.get(articleId);
+      const key = cacheKey(articleId);
+      const cached = cacheRef.current.get(key);
       if (cached) {
         requestRef.current += 1;
-        cacheRef.current.delete(articleId);
-        cacheRef.current.set(articleId, cached);
+        cacheRef.current.delete(key);
+        cacheRef.current.set(key, cached);
         setSelectedId(articleId);
         setDetail(cached);
         setDetailLoading(false);
@@ -65,7 +77,10 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
       setDetail(null);
       setDetailLoading(true);
       try {
-        const loaded = await api.getArticle(articleId);
+        const loaded = await api.getArticle(
+          articleId,
+          usePreferences.getState().preferences.articleSummary,
+        );
         if (requestId !== requestRef.current) return null;
         setDetail(loaded);
         return loaded;
@@ -80,6 +95,53 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     [setError],
   );
 
+  const invalidate = useCallback((articleId: string) => {
+    for (const key of cacheRef.current.keys()) {
+      if (key.startsWith(`${articleId}|`)) cacheRef.current.delete(key);
+    }
+  }, []);
+
+  // A body that the feed did not ship arrives after the detail did: the selected
+  // article reloads, and the cache forgets every other one so a reopen refetches.
+  const refreshBodyRef = useRef<(articleId: string, stored: boolean) => void>(() => undefined);
+  refreshBodyRef.current = (articleId, stored) => {
+    invalidate(articleId);
+    if (selectedRef.current !== articleId) return;
+    if (!stored) {
+      // The fetch gave up: stop showing that text is still coming.
+      setDetail((current) =>
+        current && current.id === articleId ? { ...current, bodyPending: false } : current,
+      );
+      return;
+    }
+    void api
+      .getArticle(articleId, usePreferences.getState().preferences.articleSummary)
+      .then((loaded) => {
+        if (selectedRef.current !== articleId) return;
+        setDetail(loaded);
+        setDetailLoading(false);
+      })
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void events.feedoraArticleBody
+      .listen((event) => {
+        refreshBodyRef.current(event.payload.articleId, event.payload.stored);
+      })
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else stop = unlisten;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
   const close = useCallback(() => {
     requestRef.current += 1;
     setSelectedId(null);
@@ -88,7 +150,7 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
   }, []);
 
   return useMemo<ArticleDetailController>(
-    () => ({ selectedId, detail, detailLoading, setDetail, load, close }),
-    [selectedId, detail, detailLoading, setDetail, load, close],
+    () => ({ selectedId, detail, detailLoading, setDetail, load, close, invalidate }),
+    [selectedId, detail, detailLoading, setDetail, load, close, invalidate],
   );
 }

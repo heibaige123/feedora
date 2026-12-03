@@ -22,15 +22,38 @@ const SKELETON_DELAY_MS = 120;
 export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyProps): ReactElement {
   const { t } = useI18n();
   const [loadId, setLoadId] = useState(0);
+  const [painted, setPainted] = useState(false);
   const { sections, activeIndex, progress, scrollToSection, scrollBy, scrollToTop } =
-    useReaderOutline(frameRef, ready, loadId);
+    useReaderOutline(frameRef, painted, loadId);
   const [showSkeleton, setShowSkeleton] = useState(false);
 
-  const documentPainted = (): boolean => {
+  const documentPainted = (target?: string): boolean => {
     const doc = frameRef.current?.contentDocument;
     if (!doc || doc.URL === 'about:blank') return false;
-    return doc.body.childElementCount > 0;
+    if (target !== undefined && doc.URL !== target) return false;
+    // A document whose URL is already the blob's can still be between its head
+    // and its body: there is no `<body>` for a frame or two.
+    const body = doc.querySelector('body');
+    return body !== null && body.childElementCount > 0;
   };
+
+  // The rail belongs to the document, not to its images. Gating it on `ready`
+  // meant waiting for the iframe's `load`, which fires only after the slowest
+  // image: the ring, the rows and the to-top glyph were missing while the reader
+  // was already reading. Paint is the signal; `load` still drives the rebind.
+  useEffect(() => {
+    setPainted(false);
+    let frame = 0;
+    const tick = (): void => {
+      if (documentPainted(src)) {
+        setPainted(true);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [src]);
 
   // The skeleton exists to cover the one or two blank frames of a late document,
   // so it is armed only while that document is still empty: a paint on a timer
@@ -51,10 +74,10 @@ export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyPr
   useEffect(() => {
     if (!showSkeleton) return () => {};
     let frame = 0;
-    let painted = 0;
+    let streak = 0;
     const tick = (): void => {
-      painted = documentPainted() ? painted + 1 : 0;
-      if (painted >= 2) {
+      streak = documentPainted() ? streak + 1 : 0;
+      if (streak >= 2) {
         setShowSkeleton(false);
         return;
       }
@@ -91,7 +114,7 @@ export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyPr
         onLoad={handleLoad}
         className="size-full border-0 bg-background"
       />
-      {ready ? (
+      {painted ? (
         <ReaderOutline
           sections={sections}
           activeIndex={activeIndex}

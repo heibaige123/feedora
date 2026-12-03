@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one flat key/value dictionary; splitting it would break the single source of keys */
 import type { zhUi } from '@/shared/i18n/zh/ui';
 
 type MessageKey = keyof typeof zhUi;
@@ -16,6 +17,7 @@ export const enUi: Record<MessageKey, string> = {
   'sidebar.view.starred': 'Starred',
   'sidebar.tags': 'Tags',
   'sidebar.feeds': 'Feeds',
+  'sidebar.loading': 'Loading feeds',
   'sidebar.settings': 'Settings',
   'sidebar.closeDrawer': 'Close sidebar',
   'sidebar.resizeWidth': 'Resize sidebar (double-click to reset)',
@@ -56,6 +58,7 @@ export const enUi: Record<MessageKey, string> = {
   'articles.markRead': 'Mark as read',
   'articles.markUnread': 'Mark as unread',
   'articles.menu.openExternal': 'Open in browser',
+  'articles.menu.regenerateSummary': 'Regenerate summary',
   'app.skipToArticles': 'Skip to articles',
   'articles.title.all': 'All articles',
   'articles.title.unread': 'Unread',
@@ -73,6 +76,7 @@ export const enUi: Record<MessageKey, string> = {
   'reader.imagePreview': 'Image preview',
   'reader.imageZoomReset': 'Reset zoom',
   'reader.back': 'Back to list',
+  'reader.summary': 'Summary',
   'reader.star': 'Star',
   'reader.unstar': 'Unstar',
   'reader.preview': 'Preview page in app',
@@ -89,6 +93,7 @@ export const enUi: Record<MessageKey, string> = {
   'reader.iframeTitle': 'Article: {title}',
   'reader.missingBody':
     'This feed only provides a summary. Open the original page to read the whole article.',
+  'reader.fetchingBody': 'Fetching the full text…',
   'reader.missingPreview': 'Preview in app',
   'reader.readingTime': '{minutes} min read',
   'reader.readingTime_one': '{minutes} min read',
@@ -99,6 +104,16 @@ export const enUi: Record<MessageKey, string> = {
   'reader.sections': 'Article sections',
   'reader.progress': 'Reading progress {percent}%',
   'reader.backToTop': 'Back to top',
+  'reader.translate': 'Translate',
+  'reader.translateTitle': 'Translate this article',
+  'reader.translateDescription': 'Check the article language and the language to read it in.',
+  'reader.translateSource': 'Article language',
+  'reader.translateDetected': 'Detected: {language}',
+  'reader.translateTarget': 'Translate to',
+  'reader.translateReplace': 'Replace the original',
+  'reader.translateReplaceHint':
+    'Off: the original sits above the translation. On: the article shows only the translation.',
+  'reader.translateAction': 'Translate',
 
   'time.unknown': 'Unknown time',
   'time.justNow': 'just now',
@@ -117,6 +132,7 @@ export const enUi: Record<MessageKey, string> = {
   'settings.nav.appearance': 'Appearance',
   'settings.nav.reading': 'Reading',
   'settings.nav.refresh': 'Refresh',
+  'settings.nav.menuBar': 'Menu bar',
   'settings.nav.data': 'Data',
   'settings.nav.about': 'About',
   'settings.nav.licenses': 'Licenses',
@@ -151,6 +167,11 @@ export const enUi: Record<MessageKey, string> = {
   'settings.reading.highlight': 'Syntax highlighting',
   'settings.reading.highlight.hint': 'Computed locally, no network',
 
+  'settings.reading.summary.title': 'Summary',
+  'settings.reading.summary': 'Article summary',
+  'settings.reading.summary.hint':
+    'Extractive sentences above the article, computed on this device — nothing is uploaded',
+
   'settings.refresh.title': 'Refresh',
   'settings.refresh.auto': 'Auto refresh',
   'settings.refresh.auto.hint': 'Refreshes all feeds while the app is open',
@@ -172,6 +193,32 @@ export const enUi: Record<MessageKey, string> = {
   'settings.refresh.every': 'Every {count} {unit} ({minutes})',
   'settings.refresh.minutes': '{count} minutes',
   'settings.refresh.minutes_one': '{count} minute',
+
+  'settings.menuBar.title': 'Menu bar',
+  'settings.menuBar.showIcon': 'Show the icon in the menu bar',
+  'settings.menuBar.showIcon.hint': 'Without it the app quits when its window closes',
+  'settings.menuBar.showCount': 'Show the unread count',
+  'settings.menuBar.showCount.hint': 'Unread articles across every feed, right of the icon',
+  'settings.menuBar.showZero': 'Show 0 when nothing is unread',
+  'settings.menuBar.showZero.hint': 'Otherwise only the icon stays visible at zero',
+  'settings.menuBar.click': 'Clicking the icon',
+  'settings.menuBar.click.hint': 'Right click always opens the menu',
+  'settings.menuBar.click.menu': 'Opens the menu',
+  'settings.menuBar.click.window': 'Opens the window',
+
+  'tray.unread': '{count} unread',
+  'tray.empty': 'No unread articles',
+  'tray.tooltip': 'Feedora · {count} unread',
+  'tray.open': 'Open Feedora',
+  'tray.refresh': 'Refresh All Feeds',
+  'tray.markAllRead': 'Mark All as Read',
+  'tray.quit': 'Quit Feedora',
+  'tray.confirmTitle': 'Mark every article as read?',
+  'tray.confirmBody':
+    'All {count} unread articles become read and the menu bar count returns to 0.',
+  'tray.confirmBody_one':
+    'The one unread article becomes read and the menu bar count returns to 0.',
+  'tray.confirmAction': 'Mark all as read',
 
   'settings.data.title': 'Data',
   'settings.data.stats': 'Feeds and articles',
@@ -292,4 +339,14 @@ export const enUi: Record<MessageKey, string> = {
     'Its {count} feeds move back to “Uncategorized”. The feeds themselves are not deleted.',
   'removeGroup.body_one':
     'Its {count} feed moves back to “Ungrouped”. The feed itself is not deleted.',
+  'language.en': 'English',
+  'language.zh': '简体中文',
+  'language.ja': '日本語',
+  'language.ko': '한국어',
+  'language.fr': 'Français',
+  'language.de': 'Deutsch',
+  'language.es': 'Español',
+  'language.pt': 'Português',
+  'language.it': 'Italiano',
+  'language.ru': 'Русский',
 };

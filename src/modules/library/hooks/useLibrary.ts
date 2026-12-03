@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
 import type { AppError, ArticleRow, Counts, FeedSummary } from '@/shared/api/bindings';
 import type { UseLibrary } from '@/modules/library/model/libraryTypes';
-import { markAllScope, sameSelection, type Selection } from '@/shared/lib/selection';
+import { sameSelection, type Selection } from '@/shared/lib/selection';
 import { appendUnique } from '@/modules/library/lib/mergeArticles';
+import { useBodyPrefetch } from './useBodyPrefetch';
 import { useArticleDetail } from './useArticleDetail';
+import { useFeedLifecycle } from './useFeedLifecycle';
+import { useMarkAllRead } from './useMarkAllRead';
 import { useReading } from './useReading';
 import { useRefresh } from './useRefresh';
 import { useTaxonomy } from '@/modules/taxonomy';
@@ -21,6 +24,7 @@ export function useLibrary(): UseLibrary {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [selection, setSelection] = useState<Selection>(DEFAULT_SELECTION);
   const [loading, setLoading] = useState(true);
+  const [listGeneration, setListGeneration] = useState(0);
   const [unreadOnly, setUnreadOnlyState] = useState(false);
   const unreadOnlyRef = useRef(false);
 
@@ -28,7 +32,6 @@ export function useLibrary(): UseLibrary {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const articleDetail = useArticleDetail({ setError });
-
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const dismissError = useCallback(() => setError(null), []);
@@ -37,20 +40,37 @@ export function useLibrary(): UseLibrary {
   selectionRef.current = selection;
 
   const requestRef = useRef(0);
-  // Rows the server handed out, not rows on screen: a shifted offset must still advance
-  // or a duplicate-only page would fetch itself forever.
+  // Rows the server handed out, not rows on screen: a shifted offset must still advance.
   const offsetRef = useRef(0);
 
-  const loadArticles = useCallback(async (target: Selection, offset = 0): Promise<boolean> => {
-    const requestId = ++requestRef.current;
-    const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
-    if (requestId !== requestRef.current) return false;
-    setArticles((current) => (offset === 0 ? result.items : appendUnique(current, result.items)));
-    offsetRef.current =
-      offset === 0 ? result.items.length : offsetRef.current + result.items.length;
-    if (result.counts) setCounts(result.counts);
-    setHasMore(result.items.length === api.PAGE_SIZE);
-    return true;
+  const loadArticles = useCallback(
+    async (target: Selection, offset = 0, onApplied?: () => void): Promise<boolean> => {
+      const requestId = ++requestRef.current;
+      const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
+      if (requestId !== requestRef.current) return false;
+      const apply = (): void => {
+        setArticles((current) =>
+          offset === 0 ? result.items : appendUnique(current, result.items),
+        );
+        if (result.counts) setCounts(result.counts);
+        setHasMore(result.items.length === api.PAGE_SIZE);
+        if (onApplied) setListGeneration((current) => current + 1);
+        onApplied?.();
+      };
+      // A scope switch replaces the rows the reader is looking at: committing it
+      // inside a transition is what lets the list cross-fade instead of snapping.
+      if (onApplied) startTransition(apply);
+      else apply();
+      offsetRef.current =
+        offset === 0 ? result.items.length : offsetRef.current + result.items.length;
+      return true;
+    },
+    [],
+  );
+
+  const failScope = useCallback((cause: unknown): void => {
+    setError(toAppError(cause));
+    setLoading(false);
   }, []);
 
   const reloadRef = useRef<() => Promise<void>>(async () => undefined);
@@ -125,16 +145,9 @@ export function useLibrary(): UseLibrary {
       articleDetail.close();
       setSelection(next);
       setLoading(true);
-      void loadArticles(next)
-        .then((applied) => {
-          if (applied) setLoading(false);
-        })
-        .catch((cause: unknown) => {
-          setError(toAppError(cause));
-          setLoading(false);
-        });
+      void loadArticles(next, 0, () => setLoading(false)).catch(failScope);
     },
-    [loadArticles, setError],
+    [loadArticles, failScope],
   );
 
   const setUnreadOnly = useCallback(
@@ -143,35 +156,17 @@ export function useLibrary(): UseLibrary {
       unreadOnlyRef.current = next;
       setUnreadOnlyState(next);
       setLoading(true);
-      void loadArticles(selectionRef.current)
-        .then((applied) => {
-          if (applied) setLoading(false);
-        })
-        .catch((cause: unknown) => {
-          setError(toAppError(cause));
-          setLoading(false);
-        });
+      void loadArticles(selectionRef.current, 0, () => setLoading(false)).catch(failScope);
     },
-    [loadArticles, setError],
+    [loadArticles, failScope],
   );
 
-  const markAllRead = useCallback(async () => {
-    try {
-      if (selectionRef.current.kind === 'ungrouped') {
-        await Promise.all(
-          feeds
-            .filter((feed) => feed.categoryId === null)
-            .map((feed) => api.markAllRead(feed.id, null)),
-        );
-      } else {
-        const scope = markAllScope(selectionRef.current);
-        await api.markAllRead(scope.feedId, scope.categoryId, scope.tagIds);
-      }
-      await reload();
-    } catch (cause) {
-      setError(toAppError(cause));
-    }
-  }, [feeds, reload, setError]);
+  const { markAllRead, markEverythingRead } = useMarkAllRead({
+    selectionRef,
+    feeds,
+    reload,
+    setError,
+  });
 
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
@@ -185,42 +180,44 @@ export function useLibrary(): UseLibrary {
     }
   }, [loadArticles, loadingMore, setError]);
 
+  const prefetchBodies = useBodyPrefetch(articles);
+
   const openArticle = useCallback(
     async (id: string) => {
       const loaded = await articleDetail.load(id);
-      if (!loaded || loaded.isRead) return;
+      if (!loaded) return;
+      prefetchBodies(id);
+      if (loaded.isRead) return;
       await api.setArticleRead(id, true);
       reading.patchRead(id, loaded.feedId, true);
     },
-    [articleDetail.load, reading],
+    [articleDetail.load, prefetchBodies, reading],
   );
 
   const closeArticle = articleDetail.close;
 
-  const afterFeedAdded: UseLibrary['afterFeedAdded'] = useCallback(
-    async (result, placement) => {
-      await api.placeFeed(result.feed.id, placement).catch((cause: unknown) => {
-        setError(toAppError(cause));
-      });
-      await reload();
-      selectView({ kind: 'feed', feedId: result.feed.id });
-    },
-    [reload, selectView, setError],
-  );
-
-  const removeFeed = useCallback(
-    async (feedId: string) => {
+  const regenerateSummary = useCallback(
+    async (articleId: string) => {
       try {
-        await api.removeFeed(feedId);
-        articleDetail.close();
-        setSelection({ kind: 'view', view: 'all' });
-        await reload();
+        const digest = await api.regenerateSummary(articleId);
+        articleDetail.invalidate(articleId);
+        articleDetail.setDetail((current) =>
+          current && current.id === articleId ? { ...current, digest } : current,
+        );
       } catch (cause) {
         setError(toAppError(cause));
       }
     },
-    [reload],
+    [articleDetail, setError],
   );
+
+  const { afterFeedAdded, removeFeed } = useFeedLifecycle({
+    reload,
+    selectView,
+    closeArticle,
+    setSelection,
+    setError,
+  });
 
   return useMemo<UseLibrary>(
     () => ({
@@ -234,6 +231,7 @@ export function useLibrary(): UseLibrary {
       selectedId: articleDetail.selectedId,
       loading,
       detailLoading: articleDetail.detailLoading,
+      listGeneration,
       unreadOnly,
       hasMore,
       loadingMore,
@@ -245,9 +243,11 @@ export function useLibrary(): UseLibrary {
       selectView,
       setUnreadOnly,
       markAllRead,
+      markEverythingRead,
       loadMore,
       openArticle,
       closeArticle,
+      regenerateSummary,
       toggleRead: reading.toggleRead,
       toggleStar: reading.toggleStar,
       refreshAll: refresh.refreshAll,
@@ -271,6 +271,7 @@ export function useLibrary(): UseLibrary {
       counts,
       selection,
       loading,
+      listGeneration,
       unreadOnly,
       hasMore,
       loadingMore,
@@ -280,6 +281,7 @@ export function useLibrary(): UseLibrary {
       selectView,
       setUnreadOnly,
       markAllRead,
+      markEverythingRead,
       loadMore,
       openArticle,
       closeArticle,

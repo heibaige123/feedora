@@ -198,16 +198,12 @@ fn cross_feed_duplicates_share_one_article() {
     assert_eq!(result.items.len(), 2);
 }
 
-fn runtime() -> tokio::runtime::Runtime {
-    tokio::runtime::Runtime::new().expect("tokio runtime")
-}
-
 #[test]
 fn missing_article_returns_not_found() {
     let core = setup();
     let error = core.set_read("nope", true).expect_err("should not succeed");
     assert_eq!(error.code, AppErrorCode::NotFound);
-    assert!(runtime().block_on(core.get_article("nope")).is_err());
+    assert!(core.get_article("nope", false).is_err());
 }
 
 #[test]

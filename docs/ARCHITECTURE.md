@@ -6,7 +6,7 @@ non-negotiable rules are in `AGENTS.md`; behaviour and visuals are in `PRODUCT.m
 ## 1. Bird's-eye view
 
 ```
-crates/     Rust core, no Tauri:   shared ← {db, feed, article} ← core
+crates/     Rust core, no Tauri:   shared ← {db, feed, article, summary} ← core
 src-tauri/  Tauri shell:           commands, platform glue, state
 src/        React UI:              app → modules → shared
 tests/      unit, shell integration, E2E
@@ -88,20 +88,53 @@ crates/
 │   └── src/repo/    one module per aggregate; articles/ splits read/write
 ├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
-├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage, types
+├── summary/   extractive summarizer (TextRank); plain text in, sentences out, no db
+├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage,
+│              summary cache, body fetch, types
 └── api/       loopback HTTP surface for local agents (axum), no Tauri, no SQL
 src-tauri/
 ├── src/lib.rs       builder, binding export, event loop
 ├── src/state.rs     managed app state
 ├── src/logging.rs   release log file in the app data directory
+├── src/tray.rs      tray preferences + the pure (config, unread) → title/tooltip render
 ├── src/commands/    IPC surface, one file per domain
-├── src/platform/    window, menu, events, agent API startup — OS glue only
+├── src/platform/    window, menu, tray status item, events, agent API startup — OS glue only
 ├── capabilities/    minimal allowlist
 └── tauri.conf.json
 ```
 
+`feedora-summary` is the only crate with no `feedora-*` dependency at all: it takes a title and plain
+text and returns sentences, so the algorithm is testable without a database, a network or a Tauri
+runtime. The cache and the "is this digest still valid" decision live in `crates/core/src/summary.rs`.
+
+`jieba-rs` embeds its dictionary (~5 MB, decompressed at compile time), which is why the bundle is
+about 4 MiB larger; that is the price of Chinese word segmentation with no model file, no download and
+no runtime service. The dictionary is built lazily behind a `OnceLock` and warmed on a background
+thread at startup (`feedora_summary::warm_up`), so the first article open never pays for it.
+
 SQL only in `crates/db`, business policy only in `crates/core`, `crates/*` never depend on `tauri`, IPC
 arguments validated on the Rust side (`AGENTS.md` §4).
+
+### Article bodies: one detail, two phases
+
+A feed either carries the whole article (stored as `article_contents.source='feed'`) or only a teaser.
+When it carries only a teaser, the body has to come from the article page — a network round trip plus a
+readability pass — and that is far too slow to sit between a click and a rendered article.
+
+- **The detail never waits.** `Core::get_article` is a database read (no network) that sets
+  `body_pending`; the reader paints the feed's excerpt at once.
+- **The fetch is a separate task.** `article_get` spawns `Core::ensure_body` when `body_pending` is set;
+  `articles_prefetch_bodies` does the same for the rows below the selection. Both return immediately.
+- **The window is told, not asked.** `Core::observe_bodies` fires a `BodyEvent`; `src-tauri` relays it as
+  `feedora://article-body` (`{articleId, stored}`) and the renderer either refetches the open article or
+  drops it from its detail cache.
+- **The policy lives in `crates/core/src/body.rs`**: an 8 s page budget (`FeedClient::fetch_page`, an
+  order of magnitude below a feed's 120 s), hosts whose HTML is a login wall (x.com/twitter.com) skipped
+  outright, one fetch per article at a time, and a widening backoff — 10 min, 1 h, then a day — recorded
+  in `article_body_attempts` so a page that yields nothing is not refetched on every open. A stored body
+  is `source='readability'` and clears the attempts row.
+- **Agents await it.** `Core::get_article_with_body` fetches first, because an HTTP caller has no window to
+  receive the event; `GET /api/articles/{id}` keeps its old synchronous contract.
 
 A release build has no console, so `src/logging.rs` writes `feedora.<date>.log` to `<app data>/logs`
 (daily rotation, five files kept) and a debug build logs to the terminal instead. The file stays on the
@@ -135,6 +168,33 @@ Tests: `crates/api/tests/http.rs` drives the router with `tower::oneshot` (no so
 `crates/api/tests/lazy.rs` owns the wake/idle lifecycle over a real socket, and
 `crates/api/tests/skill_handshake.rs` runs the shipped Python skill against a live listener
 (skipped when `python3` is absent).
+
+### Menu bar badge (desktop only)
+
+`src/tray.rs` holds the rules and `src/platform/tray.rs` the AppKit/GTK glue; both sit behind
+`#[cfg(desktop)]` except the model, which the IPC command compiles everywhere and which is unit-tested
+without an event loop. The status item is built once at setup; every update is a `set_title` /
+`set_tooltip` on that instance (the icon itself never changes, so no image is regenerated per count).
+
+- **The count is Rust's.** `Core` exposes a single `observe_changes` listener that fires after a write has
+  committed (`ingest`, `set_read`, `mark_all_read`, `remove_feed`, eviction, purge). The shell turns it
+  into one debounced (150 ms) `counts()` read and rewrites the title. The renderer never sends a number,
+  so an agent's write, a failed refresh or a purge cannot leave a stale badge behind.
+- **The UI owns the copy and the switches.** `tray_configure` carries booleans, the click behaviour and
+  seven localized labels; Rust validates them and applies them to the item handles. The renderer's
+  preferences store is the single persisted source.
+- **Desktop only.** Mobile compiles the model and a no-op command; `tauri::tray` is not available there.
+  Windows has no title, so the count is the tooltip; Linux may or may not render the title.
+- **Asset.** `src-tauri/icons/tray-icon.png` is the coloured app tile (cream page, ink arcs, clay dot)
+  cropped from `brand/svg/app-icon.svg` and rasterized to 36px (18pt @2x) with a transparent background;
+  it is **not** a template image, so the brand keeps its one accent colour in the menu bar. Quick Look
+  output is not usable because it paints white behind the SVG.
+- **Close parks the session.** While the icon is visible, `CloseRequested` hides the window instead of
+  destroying it (`platform/window.rs`), the tray reopens it, and macOS `RunEvent::Reopen` maps a dock
+  click to the same function. With the icon switched off the window closes the app as before.
+- **Destructive actions round-trip through the UI.** "Mark all as read" sets a pending flag and emits
+  `feedora://tray-mark-all-read`; the window shows the confirmation. A tray refresh runs
+  `core.refresh_all()` and emits `feedora://library-changed` so the list reloads from the database.
 
 ## 4. Tests
 

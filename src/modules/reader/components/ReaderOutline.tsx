@@ -188,7 +188,7 @@ export function ReaderOutline({
           type="button"
           onClick={onToTop}
           aria-label={t('reader.backToTop')}
-          className="pointer-events-auto mt-2 flex h-6 w-full shrink-0 items-center justify-end rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="pointer-events-auto mt-2 flex h-6 w-full shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <IconToTop aria-hidden className="size-[15px]" />
         </button>
