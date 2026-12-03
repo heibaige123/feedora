@@ -65,8 +65,9 @@ function IntervalRow({
 
   const suffix = t(UNIT_SUFFIX[unit], { count });
 
-  // The unit lives inside the field so this box is exactly as wide as the
-  // frequency `Dropdown` above it (`w-36`) and the two right edges line up.
+  // The unit lives inside the field so this box is exactly as wide as the frequency
+  // `Dropdown` above it (`w-36`). The native spinner is hidden: it sat against the
+  // unit and read as a second control. Arrow keys still step the value.
   return (
     <Row label={t('settings.refresh.interval')}>
       <div className="flex h-7 w-36 shrink-0 items-center rounded-lg border border-input bg-transparent pr-2 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
@@ -78,7 +79,7 @@ function IntervalRow({
           step={1}
           value={String(count)}
           aria-label={t('settings.refresh.intervalInput', { unit: suffix })}
-          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-left text-[13px]! tabular-nums shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className="h-full min-w-0 flex-1 appearance-none rounded-none border-0 bg-transparent p-0 text-left text-[13px]! tabular-nums shadow-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           onChange={(event) => {
             const next = Number(event.target.value);
             if (!Number.isFinite(next) || next < 1) return;

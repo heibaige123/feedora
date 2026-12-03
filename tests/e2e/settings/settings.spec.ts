@@ -126,6 +126,10 @@ test('auto refresh frequency and interval persist as preferences', async ({ page
   expect(stored).toContain('"refreshUnit":"hour"');
   expect(stored).toContain('"refreshCount":2');
 
+  // The native spinner is hidden, so the keyboard has to remain the way to step it.
+  await hours.press('ArrowUp');
+  await expect(hours).toHaveValue('3');
+
   await chooseOption(page, 'Auto refresh frequency', 'Custom');
   const minutes = dialog.getByRole('spinbutton', { name: 'Refresh interval (min)' });
   await expect(minutes).toHaveAttribute('min', '5');
