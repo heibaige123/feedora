@@ -23,31 +23,28 @@ export function MenuBarPanel({
 
   return (
     <Section title={t('settings.menuBar.title')}>
-      <Row label={t('settings.menuBar.showIcon')} description={t('settings.menuBar.showIcon.hint')}>
+      <Row label={t('settings.menuBar.showIcon')}>
         <Toggle
           label={t('settings.menuBar.showIcon')}
           checked={preferences.trayShowIcon}
           onChange={onShowIconChange}
         />
       </Row>
-      <Row
-        label={t('settings.menuBar.showCount')}
-        description={t('settings.menuBar.showCount.hint')}
-      >
+      <Row label={t('settings.menuBar.showCount')}>
         <Toggle
           label={t('settings.menuBar.showCount')}
           checked={preferences.trayShowCount}
           onChange={onShowCountChange}
         />
       </Row>
-      <Row label={t('settings.menuBar.showZero')} description={t('settings.menuBar.showZero.hint')}>
+      <Row label={t('settings.menuBar.showZero')}>
         <Toggle
           label={t('settings.menuBar.showZero')}
           checked={preferences.trayShowZero}
           onChange={onShowZeroChange}
         />
       </Row>
-      <Row label={t('settings.menuBar.click')} description={t('settings.menuBar.click.hint')}>
+      <Row label={t('settings.menuBar.click')}>
         <Dropdown
           ariaLabel={t('settings.menuBar.click')}
           options={CLICK_VALUES.map((value) => ({

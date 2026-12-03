@@ -205,9 +205,26 @@ export type BackupEntry = {
 	schemaVersion: number,
 	feeds: number,
 	articles: number,
+	/**
+	 *  When the file was written, so the list can say "12-03 21:11" instead of a
+	 *  28-character file name.
+	 */
+	createdAt: string | null,
 	/**  Why this file is not restorable; `None` when it is. */
-	problem: string | null,
+	problem: BackupProblem | null,
 };
+
+/**
+ *  A machine code, not a sentence: the settings list has 11px of width for it and
+ *  the copy belongs to the UI (English `AppError` text is for failures, not rows).
+ */
+export type BackupProblem = 
+/**  Written by a build whose schema is newer than this one. */
+"newer" | 
+/**  A Feedora database, but with no schema record at all. */
+"unversioned" | 
+/**  Not a library, or SQLite says the pages are damaged. */
+"unreadable";
 
 export type Candidate = {
 	title: string,

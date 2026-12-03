@@ -127,7 +127,7 @@ export const enUi: Record<MessageKey, string> = {
   'shortcuts.help': 'Show / hide this sheet',
   'shortcuts.close': 'Close the reader or a dialog',
   'settings.title': 'Settings',
-  'settings.subtitle': 'Appearance and data stay on this device.',
+
   'settings.navLabel': 'Settings sections',
   'settings.nav.appearance': 'Appearance',
   'settings.nav.reading': 'Reading',
@@ -139,42 +139,38 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.appearance.title': 'Appearance',
   'settings.theme': 'Theme',
-  'settings.theme.hint': 'Follow the system to switch with macOS appearance',
+
   'settings.theme.system': 'System',
   'settings.theme.light': 'Light',
   'settings.theme.dark': 'Dark',
   'settings.density': 'List density',
-  'settings.density.hint': 'Compact tightens the spacing between rows',
+
   'settings.density.comfortable': 'Comfortable',
   'settings.density.compact': 'Compact',
   'settings.language': 'Language',
-  'settings.language.hint': 'Follows the system by default; falls back to English',
+
   'settings.language.system': 'System',
   'settings.language.zh': '中文',
   'settings.language.en': 'English',
 
   'settings.reading.openMode.title': 'Opening',
   'settings.reading.openMode': 'Open article in',
-  'settings.reading.openMode.hint':
-    '“Browser” opens the original page in the built-in webview; the arrow-out button in the toolbar hands it to your system browser',
+
   'settings.reading.openMode.reader': 'Reader',
   'settings.reading.openMode.browser': 'Browser',
   'settings.reading.code.title': 'Code blocks',
   'settings.reading.codeWrap': 'Wrap long lines',
-  'settings.reading.codeWrap.hint': 'Turn off to keep horizontal scrolling and indentation',
+
   'settings.reading.codeLang': 'Show language',
-  'settings.reading.codeLang.hint': 'Language label above each block',
+
   'settings.reading.highlight': 'Syntax highlighting',
-  'settings.reading.highlight.hint': 'Computed locally, no network',
 
   'settings.reading.summary.title': 'Summary',
   'settings.reading.summary': 'Article summary',
-  'settings.reading.summary.hint':
-    'Extractive sentences above the article, computed on this device — nothing is uploaded',
 
   'settings.refresh.title': 'Refresh',
   'settings.refresh.auto': 'Auto refresh',
-  'settings.refresh.auto.hint': 'Refreshes all feeds while the app is open',
+
   'settings.refresh.unitLabel': 'Auto refresh frequency',
   'settings.refresh.off': 'Off',
   'settings.refresh.unit.hour': 'Hours',
@@ -196,13 +192,13 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.menuBar.title': 'Menu bar',
   'settings.menuBar.showIcon': 'Show the icon in the menu bar',
-  'settings.menuBar.showIcon.hint': 'Without it the app quits when its window closes',
+
   'settings.menuBar.showCount': 'Show the unread count',
-  'settings.menuBar.showCount.hint': 'Unread articles across every feed, right of the icon',
+
   'settings.menuBar.showZero': 'Show 0 when nothing is unread',
-  'settings.menuBar.showZero.hint': 'Otherwise only the icon stays visible at zero',
+
   'settings.menuBar.click': 'Clicking the icon',
-  'settings.menuBar.click.hint': 'Right click always opens the menu',
+
   'settings.menuBar.click.menu': 'Opens the menu',
   'settings.menuBar.click.window': 'Opens the window',
 
@@ -222,23 +218,22 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.data.title': 'Data',
   'settings.data.stats': 'Feeds and articles',
-  'settings.data.stats.hint': 'All stored in local SQLite',
+
   'settings.data.stats.value': '{feeds} feeds · {articles} articles',
   'settings.data.stats.value_one': '{feeds} feed · {articles} article',
   'settings.data.dbPath': 'Database location',
-  'settings.data.dbPathHint': 'For backups or troubleshooting',
+
   'settings.data.schema': 'Schema version',
-  'settings.data.schema.hint': 'The migrator upgrades automatically',
+
   'settings.data.storage.title': 'Local storage',
   'settings.data.storage.used': 'Used',
-  'settings.data.storage.hint': 'Cached article bodies and read state live in this one file',
+
   'settings.data.storage.value': '{used} / {limit}',
   'settings.data.storage.limit': 'Storage limit',
-  'settings.data.storage.limitHint':
-    'Over the cap, the oldest articles go first; starred ones stay',
+
   'settings.data.storage.unlimited': 'No limit',
   'settings.data.storage.purge': 'Clear now',
-  'settings.data.storage.purgeHint': 'Deletes every unstarred article; feeds and groups stay',
+
   'settings.data.storage.purgeAction': 'Clear now',
   'settings.data.storage.purgeTitle': 'Empty the library?',
   'settings.data.storage.purgeBody':
@@ -250,20 +245,21 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.storage.purged_one': 'Cleared 1 article; {used} in use',
   'settings.data.export.title': 'Export and backup',
   'settings.data.opml': 'Subscriptions',
-  'settings.data.opml.hint': 'Exports OPML 2.0 that any reader can import (groups included)',
+
   'settings.data.opmlExport': 'Export OPML',
   'settings.data.opmlImport': 'Import from OPML',
-  'settings.data.opmlImport.hint':
-    'Creates feeds without fetching; the automatic refresh fetches them, or refresh a feed on its own',
+
   'settings.data.chooseFile': 'Choose file',
   'settings.data.backup': 'Database backup',
-  'settings.data.backup.hint': 'Full copy including read state and cached text (VACUUM INTO)',
+
   'settings.data.backupNow': 'Back up now',
   'settings.data.restore': 'Restore a backup',
-  'settings.data.restore.hint':
-    'Replaces the whole library with a snapshot from the backups folder',
+
   'settings.data.restore.empty': 'No backups yet — back up first',
   'settings.data.restore.entry': 'Feeds {feeds} · Articles {articles} · {size}',
+  'settings.data.restore.newer': 'Written by a newer version — cannot be read',
+  'settings.data.restore.unversioned': 'Not a valid backup',
+  'settings.data.restore.unreadable': 'Damaged, or not a backup',
   'settings.data.restoreAction': 'Restore',
   'settings.data.restore.title': 'Restore this backup?',
   'settings.data.restore.body':
@@ -272,11 +268,9 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.about.title': 'About',
   'settings.about.privacy': 'Data location',
-  'settings.about.privacy.hint': 'No account, no cloud sync — deleting the app deletes the data',
+
   'settings.about.localOnly': 'This device only',
 
-  'settings.licenses.hint':
-    'These direct dependencies ship with the app and keep their own licenses; their transitive dependencies follow theirs as well.',
   'settings.licenses.group.app': 'Application',
   'settings.licenses.group.shell': 'Desktop shell',
   'settings.licenses.group.interface': 'Interface',

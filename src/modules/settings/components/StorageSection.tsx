@@ -102,7 +102,6 @@ export function StorageSection({
     <Section title={t('settings.data.storage.title')}>
       <Row
         label={t('settings.data.storage.used')}
-        description={t('settings.data.storage.hint')}
         value={
           usage
             ? t('settings.data.storage.value', {
@@ -115,10 +114,7 @@ export function StorageSection({
             : t('common.loading')
         }
       />
-      <Row
-        label={t('settings.data.storage.limit')}
-        description={t('settings.data.storage.limitHint')}
-      >
+      <Row label={t('settings.data.storage.limit')}>
         {current === null ? (
           <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
         ) : (
@@ -130,10 +126,7 @@ export function StorageSection({
           />
         )}
       </Row>
-      <Row
-        label={t('settings.data.storage.purge')}
-        description={t('settings.data.storage.purgeHint')}
-      >
+      <Row label={t('settings.data.storage.purge')}>
         <Button
           type="button"
           variant="outline"

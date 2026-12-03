@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
-import { callsOf, chooseOption, openApp } from '../support/harness';
+import { callsOf, openApp } from '../support/harness';
 
 test('a backup is restorable only after a confirmation that names it', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -9,7 +9,7 @@ test('a backup is restorable only after a confirmation that names it', async ({ 
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Data' }).click();
 
-  // The newest snapshot is selected, with its own contents in the row.
+  // The row is the snapshot's own summary, not a file name or an explanation.
   await expect(dialog.getByText('Feeds 2 · Articles 3 · 2 MB')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -27,17 +27,17 @@ test('a backup is restorable only after a confirmation that names it', async ({ 
   expect(restore?.args['path']).toBe('/tmp/feedora-e2e/backups/feedora-20261201-090000000.db');
 });
 
-test('a backup this build cannot read is listed but not restorable', async ({ page }) => {
+test('a backup this build cannot read is listed with its reason and no action', async ({
+  page,
+}) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Data' }).click();
 
-  await chooseOption(page, 'Restore a backup', 'feedora-20261101-090000000.db');
-  await expect(
-    dialog.getByText('Made by a newer Feedora (schema v9, this build reads v2)'),
-  ).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toBeDisabled();
+  await expect(dialog.getByText('Written by a newer version — cannot be read')).toBeVisible();
+  // One restorable snapshot, one row that is only a statement of fact.
+  await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(1);
 });
 
 test('the empty state points at the backup button', async ({ page }) => {
@@ -55,4 +55,5 @@ test('the empty state points at the backup button', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Data' }).click();
 
   await expect(dialog.getByText('No backups yet — back up first')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
 });

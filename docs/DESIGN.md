@@ -268,6 +268,10 @@ for single prompts, add feed and edit feed 480px, settings 680px. Settings is th
 parchment nav rail, fixed `min(66vh, 520px)` content — 16px padding, 24px after the last row so a scrolled
 list does not sit on the edge — and no footer, because the fixed height is what keeps it from jumping between
 sections. Below 768px it becomes the full-screen sheet described under Layout.
+**Settings rows are a label and its control.** No subtitle under the dialog title and no hint paragraph
+under a row: an explanation belongs to the confirmation dialog of the action it guards (clear, restore,
+mark every article read), not under every switch. A row may still carry data on the right (a size, a
+count, `schema v2`), and a list row carries its own summary (a snapshot's date, feeds, articles, size).
 State-machine dialogs allow exactly one primary action per state and cannot be dismissed while working. Close is a
 28px ghost icon button, top-right.
 

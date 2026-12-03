@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use feedora_core::Core;
+use feedora_core::{BackupProblem, Core};
 use feedora_db::{Database, LATEST_VERSION, repo};
 use feedora_shared::AppErrorCode;
 
@@ -138,10 +138,7 @@ fn a_file_that_is_not_a_library_is_refused() {
 
     let entries = core.list_backups().expect("list");
     assert_eq!(entries.len(), 1);
-    assert_eq!(
-        entries[0].problem.as_deref(),
-        Some("That file is not a Feedora backup")
-    );
+    assert_eq!(entries[0].problem, Some(BackupProblem::Unreadable));
 
     let error = core
         .restore_backup(&junk.to_string_lossy())

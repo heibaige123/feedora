@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use feedora_db::{LATEST_VERSION, backup as db_backup};
-use feedora_shared::{AppError, AppResult, now_utc_iso};
+use feedora_shared::{AppError, AppResult, iso_from_unix_millis, now_utc_iso};
 use serde::Serialize;
 
 use crate::Core;
@@ -27,8 +27,24 @@ pub struct BackupEntry {
     pub schema_version: u32,
     pub feeds: i32,
     pub articles: i32,
+    /// When the file was written, so the list can say "12-03 21:11" instead of a
+    /// 28-character file name.
+    pub created_at: Option<String>,
     /// Why this file is not restorable; `None` when it is.
-    pub problem: Option<String>,
+    pub problem: Option<BackupProblem>,
+}
+
+/// A machine code, not a sentence: the settings list has 11px of width for it and
+/// the copy belongs to the UI (English `AppError` text is for failures, not rows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum BackupProblem {
+    /// Written by a build whose schema is newer than this one.
+    Newer,
+    /// A Feedora database, but with no schema record at all.
+    Unversioned,
+    /// Not a library, or SQLite says the pages are damaged.
+    Unreadable,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -108,7 +124,10 @@ impl Core {
         let path = resolve_backup(&dir, requested)?;
         let info = db_backup::inspect(&path)?;
         if let Some(problem) = schema_problem(info.schema_version) {
-            return Err(AppError::invalid_input(problem));
+            return Err(AppError::invalid_input(problem_sentence(
+                problem,
+                info.schema_version,
+            )));
         }
         db_backup::verify_integrity(&path)?;
 
@@ -143,42 +162,56 @@ impl Core {
 }
 
 fn describe_backup(path: &Path) -> BackupEntry {
-    let name = file_name(path);
-    let bytes = fs::metadata(path)
-        .map(|meta| meta.len() as f64)
-        .unwrap_or(0.0);
-    match db_backup::inspect(path) {
-        Ok(info) => BackupEntry {
-            name,
-            path: path.to_string_lossy().into_owned(),
-            bytes,
-            schema_version: info.schema_version,
-            feeds: info.feed_count,
-            articles: info.article_count,
-            problem: schema_problem(info.schema_version),
-        },
-        Err(error) => BackupEntry {
-            name,
-            path: path.to_string_lossy().into_owned(),
-            bytes,
-            schema_version: 0,
-            feeds: 0,
-            articles: 0,
-            problem: Some(error.user_message),
-        },
+    let metadata = fs::metadata(path).ok();
+    let mut entry = BackupEntry {
+        name: file_name(path),
+        path: path.to_string_lossy().into_owned(),
+        bytes: metadata.as_ref().map_or(0.0, |meta| meta.len() as f64),
+        schema_version: 0,
+        feeds: 0,
+        articles: 0,
+        created_at: metadata
+            .and_then(|meta| meta.modified().ok())
+            .and_then(written_at),
+        problem: Some(BackupProblem::Unreadable),
+    };
+    if let Ok(info) = db_backup::inspect(path) {
+        entry.schema_version = info.schema_version;
+        entry.feeds = info.feed_count;
+        entry.articles = info.article_count;
+        entry.problem = schema_problem(info.schema_version);
+    }
+    entry
+}
+
+/// `None` = this build can restore it.
+fn schema_problem(version: u32) -> Option<BackupProblem> {
+    if version > LATEST_VERSION {
+        return Some(BackupProblem::Newer);
+    }
+    if version == 0 {
+        return Some(BackupProblem::Unversioned);
+    }
+    None
+}
+
+/// The English failure text for the command path; the list itself shows the code.
+fn problem_sentence(problem: BackupProblem, version: u32) -> String {
+    match problem {
+        BackupProblem::Newer => format!(
+            "That backup was made by a newer Feedora (schema v{version}, this build reads v{LATEST_VERSION})"
+        ),
+        BackupProblem::Unversioned => "That file has no Feedora schema".to_string(),
+        BackupProblem::Unreadable => "That file is not a Feedora backup".to_string(),
     }
 }
 
-fn schema_problem(version: u32) -> Option<String> {
-    if version > LATEST_VERSION {
-        return Some(format!(
-            "Made by a newer Feedora (schema v{version}, this build reads v{LATEST_VERSION})"
-        ));
-    }
-    if version == 0 {
-        return Some("That file has no Feedora schema".to_string());
-    }
-    None
+fn written_at(modified: std::time::SystemTime) -> Option<String> {
+    let millis = modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_millis();
+    iso_from_unix_millis(i64::try_from(millis).ok()?)
 }
 
 /// Restores are limited to the folder this app writes into: the renderer never
@@ -242,13 +275,12 @@ mod tests {
 
     #[test]
     fn a_newer_or_missing_schema_is_a_problem_and_a_current_one_is_not() {
-        assert!(
-            schema_problem(0).is_some(),
-            "a file with no version is not ours"
+        assert_eq!(schema_problem(0), Some(BackupProblem::Unversioned));
+        assert_eq!(schema_problem(LATEST_VERSION), None);
+        assert_eq!(
+            schema_problem(LATEST_VERSION + 1),
+            Some(BackupProblem::Newer)
         );
-        assert!(schema_problem(LATEST_VERSION).is_none());
-        let future = schema_problem(LATEST_VERSION + 1).expect("a newer file is refused");
-        assert!(future.contains("newer"), "{future}");
     }
 
     #[test]

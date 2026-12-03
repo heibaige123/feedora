@@ -1,4 +1,6 @@
-import type { BackupEntry } from '@/shared/api/bindings';
+// Relative on purpose: `scripts/screenshots.ts` also injects this backend, and the
+// Node tsconfig has no `@/*` path mapping.
+import type { BackupEntry } from '../../../src/shared/api/bindings';
 
 // Everything this function touches must be defined inside it: Playwright injects its
 // source into the page, so a module-scope closure would not survive the trip.
@@ -16,6 +18,7 @@ export function installBackupBackend(): void {
       schemaVersion: 2,
       feeds: 2,
       articles: 3,
+      createdAt: '2026-12-01T09:00:00.000Z',
       problem: null,
     },
     {
@@ -25,7 +28,8 @@ export function installBackupBackend(): void {
       schemaVersion: 9,
       feeds: 0,
       articles: 0,
-      problem: 'Made by a newer Feedora (schema v9, this build reads v2)',
+      createdAt: '2026-11-01T09:00:00.000Z',
+      problem: 'newer',
     },
   ];
 

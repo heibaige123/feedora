@@ -16,13 +16,7 @@ import { RefreshPanel } from './RefreshPanel';
 import { useI18n } from '@/shared/i18n';
 import { DialogCloseButton } from '@/shared/components/DialogCloseButton';
 import { Button } from '@/shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Separator } from '@/shared/ui/separator';
 import { detectPlatform, isDesktop } from '@/shared/lib/platform';
 import { cn } from '@/shared/lib/utils';
@@ -132,7 +126,6 @@ export function SettingsDialog({
         <DialogCloseButton />
         <DialogHeader className="px-4 pt-4 pr-11 pb-3 md:px-5 md:pt-5 md:pr-11">
           <DialogTitle>{t('settings.title')}</DialogTitle>
-          <DialogDescription>{t('settings.subtitle')}</DialogDescription>
         </DialogHeader>
 
         <Separator />

@@ -120,7 +120,7 @@ export const zhUi = {
   'shortcuts.help': '显示 / 收起这张卡片',
   'shortcuts.close': '关闭阅读区、关闭弹窗',
   'settings.title': '设置',
-  'settings.subtitle': '外观与数据都只保存在这台设备上。',
+
   'settings.navLabel': '设置分组',
   'settings.nav.appearance': '外观',
   'settings.nav.reading': '阅读',
@@ -132,41 +132,38 @@ export const zhUi = {
 
   'settings.appearance.title': '外观',
   'settings.theme': '主题',
-  'settings.theme.hint': '跟随系统时随 macOS 外观自动切换',
+
   'settings.theme.system': '跟随系统',
   'settings.theme.light': '浅色',
   'settings.theme.dark': '深色',
   'settings.density': '列表密度',
-  'settings.density.hint': '紧凑模式下行与行排得更紧',
+
   'settings.density.comfortable': '舒适',
   'settings.density.compact': '紧凑',
   'settings.language': '语言',
-  'settings.language.hint': '默认跟随系统；系统语言不是中英文时用英语',
+
   'settings.language.system': '跟随系统',
   'settings.language.zh': '中文',
   'settings.language.en': 'English',
 
   'settings.reading.openMode.title': '打开方式',
   'settings.reading.openMode': '打开文章',
-  'settings.reading.openMode.hint':
-    '「浏览器」用应用内嵌的 webview 打开原站页面；工具栏的跳出箭头把它交给系统浏览器',
+
   'settings.reading.openMode.reader': '阅读视图',
   'settings.reading.openMode.browser': '浏览器',
   'settings.reading.code.title': '代码块',
   'settings.reading.codeWrap': '代码自动换行',
-  'settings.reading.codeWrap.hint': '长行折行显示；关闭后保留横向滚动，不破坏缩进',
+
   'settings.reading.codeLang': '显示代码语言',
-  'settings.reading.codeLang.hint': '代码块顶部显示语言标识',
+
   'settings.reading.highlight': '代码高亮',
-  'settings.reading.highlight.hint': '按语言着色，本地计算，不联网',
 
   'settings.reading.summary.title': '摘要',
   'settings.reading.summary': '文章摘要',
-  'settings.reading.summary.hint': '在正文顶部显示本地抽取的摘要；完全离线，不上传任何内容',
 
   'settings.refresh.title': '刷新',
   'settings.refresh.auto': '自动刷新',
-  'settings.refresh.auto.hint': '应用开着时到点刷新全部订阅；关掉应用不刷',
+
   'settings.refresh.unitLabel': '自动刷新频率',
   'settings.refresh.off': '关闭',
   'settings.refresh.unit.hour': '小时',
@@ -188,13 +185,13 @@ export const zhUi = {
 
   'settings.menuBar.title': '菜单栏',
   'settings.menuBar.showIcon': '在菜单栏显示图标',
-  'settings.menuBar.showIcon.hint': '关闭后应用不再常驻菜单栏，关闭窗口即退出',
+
   'settings.menuBar.showCount': '显示未读数量',
-  'settings.menuBar.showCount.hint': '在图标右侧显示全部订阅的未读文章数',
+
   'settings.menuBar.showZero': '零未读时显示 0',
-  'settings.menuBar.showZero.hint': '关闭后没有未读文章时只显示图标',
+
   'settings.menuBar.click': '点击图标',
-  'settings.menuBar.click.hint': '右键始终打开菜单',
+
   'settings.menuBar.click.menu': '打开菜单',
   'settings.menuBar.click.window': '打开主窗口',
 
@@ -212,22 +209,22 @@ export const zhUi = {
 
   'settings.data.title': '数据',
   'settings.data.stats': '订阅与文章',
-  'settings.data.stats.hint': '全部保存在本地 SQLite',
+
   'settings.data.stats.value': '{feeds} 个订阅 · {articles} 篇文章',
   'settings.data.stats.value_one': '{feeds} 个订阅 · {articles} 篇文章',
   'settings.data.dbPath': '数据库位置',
-  'settings.data.dbPathHint': '备份或排查问题时用它',
+
   'settings.data.schema': '数据版本',
-  'settings.data.schema.hint': '迁移器自动升级，不需要手动处理',
+
   'settings.data.storage.title': '本地存储',
   'settings.data.storage.used': '已占用',
-  'settings.data.storage.hint': '正文缓存与已读状态都在这一个文件里',
+
   'settings.data.storage.value': '{used} / {limit}',
   'settings.data.storage.limit': '存储上限',
-  'settings.data.storage.limitHint': '超出后从最老的文章开始清理，星标文章保留',
+
   'settings.data.storage.unlimited': '不限制',
   'settings.data.storage.purge': '立即清理',
-  'settings.data.storage.purgeHint': '删掉所有未加星标的文章，订阅与分组保留',
+
   'settings.data.storage.purgeAction': '立即清理',
   'settings.data.storage.purgeTitle': '清空所有文章？',
   'settings.data.storage.purgeBody':
@@ -239,18 +236,21 @@ export const zhUi = {
   'settings.data.storage.purged_one': '已清理 1 篇文章，现在占用 {used}',
   'settings.data.export.title': '导出与备份',
   'settings.data.opml': '订阅清单',
-  'settings.data.opml.hint': '导出为 OPML 2.0，可导入任何阅读器（含分组）',
+
   'settings.data.opmlExport': '导出 OPML',
   'settings.data.opmlImport': '从 OPML 导入',
-  'settings.data.opmlImport.hint': '只建订阅、不立刻抓取；到点自动刷新时抓取，也可在订阅上单独刷新',
+
   'settings.data.chooseFile': '选择文件',
   'settings.data.backup': '数据库备份',
-  'settings.data.backup.hint': '完整副本，含已读状态与缓存正文（VACUUM INTO）',
+
   'settings.data.backupNow': '立即备份',
   'settings.data.restore': '恢复备份',
-  'settings.data.restore.hint': '用备份文件夹里的快照替换整个资料库',
+
   'settings.data.restore.empty': '还没有备份，先点「立即备份」',
   'settings.data.restore.entry': '订阅 {feeds} · 文章 {articles} · {size}',
+  'settings.data.restore.newer': '由更新的版本创建，无法读取',
+  'settings.data.restore.unversioned': '不是有效的备份',
+  'settings.data.restore.unreadable': '文件已损坏或不是备份',
   'settings.data.restoreAction': '恢复',
   'settings.data.restore.title': '恢复这个备份？',
   'settings.data.restore.body':
@@ -259,11 +259,9 @@ export const zhUi = {
 
   'settings.about.title': '关于',
   'settings.about.privacy': '数据存放',
-  'settings.about.privacy.hint': '没有账号、没有云同步，删除应用即删除数据',
+
   'settings.about.localOnly': '仅本机',
 
-  'settings.licenses.hint':
-    '下面列出随应用一起分发的直接依赖，各自遵循其许可证；它们的传递依赖同样受各自许可证约束。',
   'settings.licenses.group.app': '应用自身',
   'settings.licenses.group.shell': '桌面外壳',
   'settings.licenses.group.interface': '界面',

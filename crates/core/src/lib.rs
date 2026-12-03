@@ -19,7 +19,7 @@ use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
-pub use backup::{BackupEntry, RestoreOutcome};
+pub use backup::{BackupEntry, BackupProblem, RestoreOutcome};
 pub use body::{BodyEvent, BodyFetched, BodyListener};
 pub use storage::{DEFAULT_STORAGE_LIMIT_BYTES, PurgeOutcome, StorageUsage};
 pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};

@@ -19,7 +19,7 @@ test('settings switch sections and the content follows', async ({ page }) => {
   await expect(dialog.getByText('Database location')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'About' }).click();
-  await expect(dialog.getByText('No account, no cloud sync')).toBeVisible();
+  await expect(dialog.getByText('This device only')).toBeVisible();
 });
 
 test('the licenses section lists direct dependencies and opens their homepages', async ({

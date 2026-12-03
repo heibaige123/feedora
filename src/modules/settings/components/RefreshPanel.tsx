@@ -32,7 +32,7 @@ export function RefreshPanel({
 
   return (
     <Section title={t('settings.refresh.title')}>
-      <Row label={t('settings.refresh.auto')} description={t('settings.refresh.auto.hint')}>
+      <Row label={t('settings.refresh.auto')}>
         <Dropdown
           ariaLabel={t('settings.refresh.unitLabel')}
           options={UNIT_VALUES.map((value) => ({

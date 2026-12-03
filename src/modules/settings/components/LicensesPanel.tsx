@@ -10,9 +10,6 @@ export function LicensesPanel(): ReactElement {
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[11px] leading-relaxed text-muted-foreground select-text">
-        {t('settings.licenses.hint')}
-      </p>
       {LICENSES.map((group) => (
         <Section key={group.id} title={t(`settings.licenses.group.${group.id}`)}>
           <ul className="flex flex-col">
