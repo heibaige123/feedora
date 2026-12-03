@@ -58,19 +58,33 @@ test('the mark rests at the end of the document when the reader is at the end', 
   await page.getByRole('button', { name: /First post/ }).click();
   const frame = bodyFrame(page);
 
+  // The body paints before every image settles, and `scrollTo` clamps against
+  // whatever the document measures at that instant: scroll only once it is tall
+  // enough, or the mark would never leave the top.
+  await expect
+    .poll(() =>
+      frame.evaluate(() => {
+        const root = document.documentElement;
+        return root.scrollHeight - root.clientHeight;
+      }),
+    )
+    .toBeGreaterThan(0);
+
   const viewport = await frame.evaluate(() => {
     const root = document.documentElement;
     window.scrollTo(0, root.scrollHeight - root.clientHeight);
     return root.clientHeight;
   });
+  // `translateY(0px)` is already a non-empty transform, so waiting for "set" read
+  // the mark before the scroll listener had moved it (the flake this replaced).
   await expect
     .poll(() =>
       frame.evaluate(() => {
         const node = document.querySelector<HTMLElement>('.scroll-mark');
-        return node ? node.style.transform : '';
+        return node ? Number.parseFloat(node.style.transform.replace(/[^\d.-]/g, '')) : 0;
       }),
     )
-    .not.toBe('');
+    .toBeGreaterThan(0);
 
   const { height, offset } = await frame.evaluate(() => {
     const node = document.querySelector<HTMLElement>('.scroll-mark');
