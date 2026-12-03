@@ -39,6 +39,7 @@ more.
 | T14 | Scheduled digest → email / Notion | L | T07, T08, T10 |
 | T15 | Error trail | M | — |
 | T16 | Performance budget | M | — |
+| T17 | Coverage thresholds enforced | M | — |
 
 ---
 
@@ -284,7 +285,7 @@ first.
 **Done when** — a 7-day digest over 3 feeds arrives once per window; nothing is sent while the feature is
 off; a failed send does not mark articles read.
 
-## P6 — observability and speed
+## P6 — observability, quality and speed
 
 ### T15 · An error trail we can actually follow · M
 
@@ -339,6 +340,21 @@ Measure first, then fix only what misses.
 
 **Done when** — numbers exist in `docs/PERF.md`, one verdict line per suspect (fix / leave with a number),
 and the two frontend budgets are asserted once.
+
+### T17 · Enforce the coverage thresholds · M
+
+**Why** — AGENTS §8 promises `crates/shared` ≥ 90% and the other core crates ≥ 80% statements / 75% branches,
+but `pnpm test:coverage` only prints the table: `cargo llvm-cov` runs without `--fail-under-*`, and a
+workspace-wide floor would be dragged down by `src-tauri` (an uncovered UI shell), so one global number
+cannot express the rule. A crate dropping from 85% to 60% still leaves CI green today.
+
+**Do** — read `cargo llvm-cov --json --summary-only`, aggregate per workspace crate (skip `src-tauri` and
+file-only test helpers), and fail naming the crate, metric and floor; keep `crates/shared` on its own 90%
+rule. Print the small table on a passing run too. Keep the aggregation in one tested function with a fixture
+JSON, and keep the script itself out of the measured set.
+
+**Done when** — pushing a real crate below its floor turns CI red with that crate in the message; the
+floors live in one place that the docs point at; a green run still shows the table.
 
 ---
 

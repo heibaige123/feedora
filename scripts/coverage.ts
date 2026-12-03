@@ -40,17 +40,35 @@ const release = rustcField(rustcInfo, 'release');
 const host = rustcField(rustcInfo, 'host');
 if (!release || !host) fail('failed to parse `rustc -vV`.');
 
-const toolchain = `${release}-${host}`;
-if (!existsSync(join(rustupHome, 'toolchains', toolchain))) {
+const rustup = findRustup();
+if (!rustup) fail('rustup not found: `brew install rustup`.');
+
+// A versioned install (this machine) and a rolling `stable` install (CI) can hold the
+// same rustc, so the directory name is not a reliable toolchain id: ask each one what
+// it actually is.
+function toolchainFor(binary: string, wanted: string, wantedHost: string): string | null {
+  const exact = `${wanted}-${wantedHost}`;
+  if (existsSync(join(rustupHome, 'toolchains', exact))) return exact;
+  const listed = capture(binary, ['toolchain', 'list']) ?? '';
+  for (const line of listed.split('\n')) {
+    const name = line.trim().split(/\s+/)[0];
+    if (!name) continue;
+    const info = capture(binary, ['run', name, 'rustc', '-vV']);
+    if (info && rustcField(info, 'release') === wanted && rustcField(info, 'host') === wantedHost) {
+      return name;
+    }
+  }
+  return null;
+}
+
+const toolchain = toolchainFor(rustup, release, host);
+if (!toolchain) {
   fail(
-    `missing a rustup toolchain matching rustc ${release}.\n` +
+    `missing a rustup toolchain matching rustc ${release} (${host}).\n` +
       `  rustup toolchain install ${release} --component llvm-tools-preview\n` +
       `(rustup is keg-only in Homebrew: /opt/homebrew/opt/rustup/bin/rustup)`,
   );
 }
-
-const rustup = findRustup();
-if (!rustup) fail('rustup not found: `brew install rustup`.');
 
 const result = spawnSync(
   rustup,

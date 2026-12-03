@@ -103,7 +103,9 @@ jobs:
       - uses: taiki-e/install-action@cargo-llvm-cov
 
       - run: pnpm install --frozen-lockfile
-      - name: cargo llvm-cov thresholds
+      - name: cargo llvm-cov
+        # Reports the per-crate targets in AGENTS §8 but does not fail on them yet;
+        # see TODO T17.
         run: pnpm test:coverage
 
   # No bundle job here on purpose. `release.yml` builds the macOS / Windows / Linux
