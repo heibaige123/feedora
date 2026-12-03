@@ -240,12 +240,16 @@ Full table: `docs/TRAPS.md`.
 Phase 1 done: root config; `crates/shared` + `crates/db` (migrator, `001_init`, repositories); `src/` +
 `src-tauri/` skeleton (three-pane shell, CSP, capabilities, shadcn `-b base`); the vertical slice
 discover → add → fetch → parse → sanitize → dedupe → store → list / reader / read-starred → web body
-fallback; the macOS menu-bar status item (unread title from `core.counts()`, tray menu, close-to-tray,
-four persisted switches); tauri-specta `bindings.ts` with a drift test; agent access through the
-lazily-opened loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
+fallback; OPML import/export, scheduled refresh and restorable `VACUUM INTO` backups in settings; the
+macOS menu-bar status item (unread title from `core.counts()`, tray menu, close-to-tray, four persisted
+switches); tauri-specta `bindings.ts` with a drift test; agent access through the lazily-opened
+loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
 
-Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) the release
-workflow (`.github/workflows/release.yml`) is manual by design — `workflow_dispatch` builds the macOS,
-Windows and Linux bundles (and doubles as the bundle smoke), never a push or a tag;
-(3) Phase 2: `app://progress` events, scheduled refresh, OPML import/export from the UI, and a settings
-toggle for the agent API (it is always armed today).
+**The queue is `TODO.md`**, not this section: one item per commit, each carrying its own "done when".
+Do not grow a second list here — a stale line in this file is what made the last session rewrite
+`TODO.md` first.
+
+Outside the queue, by decision: a mobile `tauri ios` smoke test (the `aarch64-apple-ios` target is
+installed; it is the only unexercised platform claim — Android still cannot build locally), and the
+release workflow (`.github/workflows/release.yml`) is manual by design — `workflow_dispatch` builds the
+macOS, Windows and Linux bundles and doubles as the bundle smoke; never a push or a tag.
