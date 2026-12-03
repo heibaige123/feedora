@@ -118,6 +118,9 @@ arguments validated on the Rust side (`AGENTS.md` §4).
 `crates/db/migrations/001_init.sql` is the whole schema: the pre-release 001–009 chain was squashed
 before the first release, so there is no upgrade path to carry and nothing older to migrate from.
 Every later change adds a numbered file; the baseline stays frozen and checksum-verified.
+`002_compress_bodies.sql` is the first of those: it rebuilds `article_contents`, and the row rewrite SQL
+cannot do (gzip) is attached to that version as a Rust step (`Migration::after`), so the conversion commits
+or rolls back together with the version row.
 
 ### Article bodies: one detail, two phases
 
@@ -139,6 +142,12 @@ readability pass — and that is far too slow to sit between a click and a rende
   is `source='readability'` and clears the attempts row.
 - **Agents await it.** `Core::get_article_with_body` fetches first, because an HTTP caller has no window to
   receive the event; `GET /api/articles/{id}` keeps its old synchronous contract.
+
+The body itself is stored gzipped: `article_contents.body` is a BLOB and `encoding` says how to read it
+(`crates/db/src/content.rs` is the only module that knows the difference). Sanitised HTML compresses about
+4x, which is what turns the 200 MB cap from roughly ten thousand articles into thirty thousand. The codec
+stays inside `crates/db` on purpose — `article_summaries.content_hash` is `sha256(html)`, so a caller that
+saw the stored bytes instead of the text would invalidate every cached summary on every open.
 
 A release build has no console, so `src/logging.rs` writes `feedora.<date>.log` to `<app data>/logs`
 (daily rotation, five files kept) and a debug build logs to the terminal instead. The file stays on the

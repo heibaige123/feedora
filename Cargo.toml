@@ -51,6 +51,9 @@ jieba-rs = "0.7"
 quick-xml = "0.42"
 ammonia = "4.2"
 dom_smoothie = "0.20"
+# Article bodies are stored gzipped: sanitised HTML compresses about 4x, and the
+# backend is miniz_oxide, so desktop and mobile build the same pure-Rust code.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 scraper = { version = "0.29", default-features = false }
 ego-tree = "0.11"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }

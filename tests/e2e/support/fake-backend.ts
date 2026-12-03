@@ -144,7 +144,7 @@ export function installFakeBackend(state: Fixtures): void {
       os: 'macos',
       arch: 'aarch64',
       dbPath: '/tmp/feedora-e2e/feedora.db',
-      schemaVersion: 1,
+      schemaVersion: 2,
     }),
     storage_usage: () => storageUsage(),
     storage_set_limit: (args) => {

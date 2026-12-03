@@ -3,6 +3,8 @@
 pub mod migrations;
 pub mod repo;
 
+mod content;
+
 pub use migrations::{LATEST_VERSION, migrate, migrate as migrate_conn};
 
 use std::path::Path;
@@ -118,7 +120,16 @@ fn configure(conn: &Connection) -> AppResult<()> {
         "PRAGMA foreign_keys = ON;
          PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
-         PRAGMA busy_timeout = 5000;",
+         PRAGMA busy_timeout = 5000;
+         -- A library is a few hundred MB of bodies; the 2 MB default cache would
+         -- turn every body read into a page-cache miss of its own.
+         PRAGMA cache_size = -20000;
+         -- File-backed mapping for body reads: no copy through the page cache, and
+         -- 128 MB is small enough that iOS never sees a reservation it dislikes.
+         PRAGMA mmap_size = 134217728;
+         -- The WAL is a scratch file, not storage: cap it instead of letting a
+         -- long-lived reader keep every checkpointed frame around.
+         PRAGMA journal_size_limit = 33554432;",
     )
     .map_err(db_error("Could not configure the database connection"))
 }

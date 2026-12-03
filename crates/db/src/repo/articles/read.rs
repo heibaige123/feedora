@@ -91,21 +91,22 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<ArticleDetail>> {
 
     let content = conn
         .query_row(
-            "SELECT html, source, word_count FROM article_contents WHERE article_id = ?1",
+            "SELECT body, encoding, source, word_count FROM article_contents WHERE article_id = ?1",
             params![id],
             |row| {
                 Ok((
-                    row.get::<_, String>(0)?,
+                    row.get::<_, Vec<u8>>(0)?,
                     row.get::<_, String>(1)?,
-                    row.get::<_, Option<i32>>(2)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, Option<i32>>(3)?,
                 ))
             },
         )
         .optional()
         .map_err(db_error)?;
 
-    if let Some((html, source, word_count)) = content {
-        detail.content_html = Some(html);
+    if let Some((body, encoding, source, word_count)) = content {
+        detail.content_html = Some(crate::content::decode(&body, &encoding)?);
         detail.content_source = Some(source);
         detail.word_count = word_count;
     }

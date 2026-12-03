@@ -65,15 +65,17 @@ pub fn save_content(
     word_count: i32,
     now: &str,
 ) -> AppResult<()> {
+    let (body, encoding) = crate::content::encode(html)?;
     conn.execute(
-        "INSERT INTO article_contents (article_id, format, html, source, word_count, updated_at)
-         VALUES (?1, 'html', ?2, ?3, ?4, ?5)
+        "INSERT INTO article_contents (article_id, format, encoding, body, source, word_count, updated_at)
+         VALUES (?1, 'html', ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT(article_id) DO UPDATE SET
-             html = excluded.html,
+             body = excluded.body,
+             encoding = excluded.encoding,
              source = excluded.source,
              word_count = excluded.word_count,
              updated_at = excluded.updated_at",
-        params![article_id, html, source, word_count, now],
+        params![article_id, encoding, body, source, word_count, now],
     )
     .map_err(db_error)?;
     Ok(())
@@ -161,6 +163,40 @@ mod tests {
                 "another feed still references it, so keep it"
             );
             assert!(!exists(conn, &only_f1)?);
+            Ok(())
+        })
+        .expect("repository operation");
+    }
+
+    #[test]
+    fn stored_bodies_are_compressed_and_read_back_verbatim() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            let id = insert_or_get(conn, &article("a1"))?;
+            let html = format!("<p>{}</p>", "uncompressed article body. ".repeat(100));
+            save_content(conn, &id, &html, "feed", 40, "2026-12-01T00:00:00.000Z")?;
+
+            let (encoding, bytes): (String, Vec<u8>) = conn
+                .query_row(
+                    "SELECT encoding, body FROM article_contents WHERE article_id = ?1",
+                    rusqlite::params![id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .expect("read the stored body");
+            assert_eq!(encoding, "gzip", "bodies are stored compressed");
+            assert!(
+                bytes.len() < html.len() / 2,
+                "expected compression, got {} of {} bytes",
+                bytes.len(),
+                html.len()
+            );
+
+            let detail = crate::repo::articles::get(conn, &id)?.expect("article detail");
+            assert_eq!(
+                detail.content_html.as_deref(),
+                Some(html.as_str()),
+                "callers must see the text they stored, not the compressed bytes"
+            );
             Ok(())
         })
         .expect("repository operation");

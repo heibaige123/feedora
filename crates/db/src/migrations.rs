@@ -3,19 +3,39 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db_error;
 
-pub const LATEST_VERSION: u32 = 1;
+pub const LATEST_VERSION: u32 = 2;
+
+/// A step SQL cannot express. SQLite has no gzip, so `002` declares every body it
+/// copies as `plain` and this hook re-encodes them in Rust — inside the migration's
+/// own transaction, so a crash halfway leaves neither the version row nor a
+/// half-converted table behind.
+type After = fn(&Connection) -> AppResult<()>;
 
 struct Migration {
     version: u32,
     name: &'static str,
     sql: &'static str,
+    after: Option<After>,
 }
 
-const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "init",
-    sql: include_str!("../migrations/001_init.sql"),
-}];
+const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "init",
+        sql: include_str!("../migrations/001_init.sql"),
+        after: None,
+    },
+    Migration {
+        version: 2,
+        name: "compress_bodies",
+        sql: include_str!("../migrations/002_compress_bodies.sql"),
+        after: Some(compress_bodies),
+    },
+];
+
+fn compress_bodies(conn: &Connection) -> AppResult<()> {
+    crate::content::backfill(conn).map(|_| ())
+}
 
 // A changed migration file is fatal: SQLite would silently skip it and leave a
 // schema that cannot be reproduced from the repository.
@@ -66,6 +86,9 @@ fn apply(conn: &Connection, migration: &Migration, checksum: &str) -> AppResult<
         .map_err(db_error("Could not start the migration transaction"))?;
     tx.execute_batch(migration.sql)
         .map_err(db_error("Migration SQL failed"))?;
+    if let Some(after) = migration.after {
+        after(&tx)?;
+    }
     tx.execute(
         "INSERT INTO schema_migrations (version, name, checksum, applied_at)
          VALUES (?1, ?2, ?3, ?4)",

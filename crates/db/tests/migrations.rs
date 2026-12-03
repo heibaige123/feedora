@@ -58,7 +58,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 1);
+    assert_eq!(LATEST_VERSION, 2, "bumped by 002_compress_bodies.sql");
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {
@@ -124,6 +124,62 @@ fn second_migrate_is_noop() {
         scalar_i64(&db, "SELECT count(*) FROM schema_migrations"),
         i64::from(LATEST_VERSION),
         "repeated migrate must not duplicate version rows"
+    );
+}
+
+#[test]
+fn a_version_one_body_is_compressed_on_upgrade() {
+    let conn = rusqlite::Connection::open_in_memory().expect("open in-memory db");
+    let baseline = include_str!("../migrations/001_init.sql");
+    conn.execute_batch(baseline).expect("apply the baseline");
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL,
+           checksum TEXT NOT NULL, applied_at TEXT NOT NULL);",
+    )
+    .expect("create the bookkeeping table");
+    conn.execute(
+        "INSERT INTO schema_migrations VALUES (1, 'init', ?1, '2026-12-01T00:00:00.000Z')",
+        [feedora_shared::sha256_hex(baseline)],
+    )
+    .expect("record the baseline as applied");
+    conn.execute(
+        "INSERT INTO articles (id, title, first_seen_at, updated_at)
+         VALUES ('a1', 'Title', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')",
+        [],
+    )
+    .expect("insert the article");
+    let html = format!("<p>{}</p>", "正文 body text. ".repeat(50));
+    conn.execute(
+        "INSERT INTO article_contents (article_id, format, html, source, word_count, updated_at)
+         VALUES ('a1', 'html', ?1, 'feed', 10, '2026-12-01T00:00:00.000Z')",
+        [&html],
+    )
+    .expect("insert a body in the pre-compression shape");
+
+    assert_eq!(feedora_db::migrate(&conn).expect("upgrade"), LATEST_VERSION);
+
+    let (encoding, body): (String, Vec<u8>) = conn
+        .query_row(
+            "SELECT encoding, body FROM article_contents WHERE article_id = 'a1'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .expect("read the converted row");
+    assert_eq!(encoding, "gzip", "the backfill re-encodes every plain row");
+    assert!(
+        body.len() < html.len(),
+        "expected compression: {} of {} bytes",
+        body.len(),
+        html.len()
+    );
+
+    let detail = feedora_db::repo::articles::get(&conn, "a1")
+        .expect("read the article")
+        .expect("the article exists");
+    assert_eq!(
+        detail.content_html.as_deref(),
+        Some(html.as_str()),
+        "the text must survive the upgrade byte for byte; the summary hash is computed on it"
     );
 }
 

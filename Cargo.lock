@@ -1346,6 +1346,7 @@ name = "feedora-db"
 version = "0.1.0"
 dependencies = [
  "feedora-shared",
+ "flate2",
  "rusqlite",
  "serde",
  "serde_json",

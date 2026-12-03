@@ -11,8 +11,29 @@ fn core() -> Core {
     Core::new(Arc::new(db)).expect("core")
 }
 
+/// Bodies are stored gzipped, so a fixture of one repeated character would shrink to
+/// almost nothing and never reach the cap. One long hex buffer is sliced per row
+/// instead: hex carries four bits per character and every row is a different window,
+/// so a body keeps roughly its own size while the fixture still builds in
+/// milliseconds.
+fn filler() -> String {
+    let mut out = String::with_capacity((1 << 20) + 64);
+    let mut counter = 0;
+    while out.len() < (1 << 20) {
+        out.push_str(&feedora_shared::sha256_hex(&format!("seed-{counter}")));
+        counter += 1;
+    }
+    out
+}
+
+fn body(filler: &str, index: i32, bytes: usize) -> String {
+    let span = filler.len() - bytes;
+    let start = (usize::try_from(index).unwrap_or(0) * 7919) % span;
+    filler[start..start + bytes].to_string()
+}
+
 fn seed(core: &Core, count: i32, body_bytes: usize) {
-    let body = format!("<p>{}</p>", "x".repeat(body_bytes));
+    let filler = filler();
     core.db()
         .with_conn(|conn| {
             for index in 0..count {
@@ -37,7 +58,7 @@ fn seed(core: &Core, count: i32, body_bytes: usize) {
                 repo::articles::save_content(
                     conn,
                     &id,
-                    &body,
+                    &body(&filler, index, body_bytes),
                     "feed",
                     10,
                     "2026-01-01T00:00:00.000Z",
@@ -76,7 +97,9 @@ fn an_unlimited_cap_never_evicts() {
 #[test]
 fn shrinking_the_cap_evicts_the_oldest_and_keeps_starred() {
     let core = core();
-    seed(&core, 60, 200_000);
+    // 60 x 400 KB of hex is ~24 MB before compression and ~14 MB after it, so the
+    // library starts above the 10 MB floor a cap is allowed to have.
+    seed(&core, 60, 400_000);
     core.db()
         .with_conn(|conn| {
             repo::reading::set_starred(conn, "a000", true, "2026-01-01T00:00:00.000Z")
@@ -94,7 +117,7 @@ fn shrinking_the_cap_evicts_the_oldest_and_keeps_starred() {
 #[test]
 fn a_starred_only_library_stays_above_the_cap() {
     let core = core();
-    seed(&core, 60, 200_000);
+    seed(&core, 60, 400_000);
     core.db()
         .with_conn(|conn| {
             for index in 0..60 {

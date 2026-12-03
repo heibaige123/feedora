@@ -132,17 +132,30 @@ mod tests {
         .expect("cascade delete");
     }
 
+    /// Bodies are stored gzipped, so a fixture that repeats one line shrinks to
+    /// almost nothing and frees no page. Each row gets its own hex payload instead:
+    /// hex carries four bits per character, so it barely compresses.
+    fn body(index: usize) -> String {
+        let mut out = String::with_capacity(8 * 1024);
+        let mut counter = 0;
+        while out.len() < 8 * 1024 {
+            out.push_str(&feedora_shared::sha256_hex(&format!("{index}-{counter}")));
+            counter += 1;
+        }
+        out
+    }
+
     #[test]
     fn usage_reports_live_pages_and_a_vacuum_frees_them() {
         let db = test_db();
         db.with_conn(|conn| {
-            for index in 0..20 {
+            for index in 0..40 {
                 let id = format!("bulk-{index}");
                 repo::articles::insert_or_get(conn, &article(&id, "2026-01-01T00:00:00Z"))?;
                 repo::articles::save_content(
                     conn,
                     &id,
-                    &"<p>filler</p>".repeat(400),
+                    &body(index),
                     "feed",
                     10,
                     "2026-01-01T00:00:00Z",
