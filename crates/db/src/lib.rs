@@ -55,7 +55,9 @@ impl Database {
 
     pub fn migrate(&self) -> AppResult<u32> {
         let conn = self.lock()?;
-        migrations::migrate(&conn)
+        let version = migrations::migrate(&conn)?;
+        reclaim_freed_pages(&conn)?;
+        Ok(version)
     }
 
     pub fn schema_version(&self) -> AppResult<u32> {
@@ -132,6 +134,20 @@ fn configure(conn: &Connection) -> AppResult<()> {
          PRAGMA journal_size_limit = 33554432;",
     )
     .map_err(db_error("Could not configure the database connection"))
+}
+
+/// A migration that rewrites rows (`002` compressed every body) hands the pages it
+/// replaced to the freelist instead of the disk, so the file can end up **larger**
+/// than before even though every row got smaller. Hand them back here, at the end of
+/// migrate, rather than waiting for the storage cap to evict something.
+const RECLAIM_THRESHOLD_BYTES: i64 = 8 * 1024 * 1024;
+
+fn reclaim_freed_pages(conn: &Connection) -> AppResult<()> {
+    if repo::storage::usage(conn)?.free_bytes < RECLAIM_THRESHOLD_BYTES {
+        return Ok(());
+    }
+    repo::storage::vacuum(conn)?;
+    repo::storage::checkpoint(conn)
 }
 
 fn current_version(conn: &Connection) -> AppResult<u32> {
