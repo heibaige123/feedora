@@ -9,7 +9,7 @@ Base URL: `http://127.0.0.1:<port>/api`, where `<port>` comes from `~/.feedora/e
 | --- | --- | --- |
 | `~/.feedora/token` | Feedora, once | 64 hex chars, mode 0600. Send as `Authorization: Bearer <token>` |
 | `~/.feedora/wake` | agent | Any non-empty content; a new value asks for a listener |
-| `~/.feedora/endpoint.json` | Feedora | `{"port": 4710, "version": "0.1.0"}` — exists only while listening |
+| `~/.feedora/endpoint.json` | Feedora | `{"port": 4710, "version": "1.0.0"}` — exists only while listening |
 
 The listener closes after 15 minutes without a request, so an agent run starts with:
 

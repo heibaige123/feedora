@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from '@playwright/test';
 
 import { installFakeBackend } from '../tests/e2e/support/fake-backend.ts';
+import { installArticleBackend } from '../tests/e2e/support/article-backend.ts';
 import { demoLibrary } from './demo-library.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -53,6 +54,9 @@ async function openPage(browser: Browser, options: PageOptions): Promise<Page> {
     reducedMotion: 'reduce',
   });
   await page.addInitScript(installFakeBackend, structuredClone(demoLibrary()));
+  // The base backend no longer carries `article_get`; the article tail installs it
+  // (and the summary commands) the same way the reader suites do.
+  await page.addInitScript(installArticleBackend);
   await page.goto(APP_URL);
   await page.getByRole('complementary').waitFor();
   return page;

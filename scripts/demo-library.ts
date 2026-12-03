@@ -361,9 +361,12 @@ export function demoLibrary(): DemoLibrary {
         contentHtml: ASYNC_BODY.trim(),
         contentSource: 'feed',
         digest: {
-          text: 'Async Rust 的写法正在变得更接近同步代码，代价是编译时间。编译器现在会为每个 async 函数生成状态机，团队因此在小型 crate 上做了取舍。',
-          sentences: ['一句话。'],
-          language: 'zh',
+          text: 'Compile time is the honest answer. On the workloads the team measured, the median crate in the ecosystem builds 3% slower, and the worst case — a large trait with a dozen async methods — was 11%.',
+          sentences: [
+            'Compile time is the honest answer.',
+            'On the workloads the team measured, the median crate in the ecosystem builds 3% slower, and the worst case — a large trait with a dozen async methods — was 11%.',
+          ],
+          language: 'en',
           sentenceCount: 18,
           summarySentenceCount: 2,
           algorithm: 'textrank-v1',

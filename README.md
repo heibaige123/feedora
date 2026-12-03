@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop.png" alt="Feedora's three-pane reader: groups and feeds on the left, a dense article list in the middle, and a sanitized article with syntax highlighting on the right" width="100%">
+  <img src="docs/screenshots/desktop.png" alt="Feedora's three-pane reader: groups and feeds on the left, a dense article list in the middle, and a sanitized article with its on-device summary and the section rail on the right" width="100%">
 </p>
 
 Your subscriptions and reading state live in **one SQLite file on your machine**. No sign-up, no sync server,
@@ -26,18 +26,27 @@ Built as **Tauri 2** shell + **React 19** UI + **Rust** core, so the same codeba
 on macOS, Windows and Linux, and as a mobile app on iOS and Android.
 
 > Status: Phase 1 wrap-up. The core reading loop works end to end; packaging, scheduling and mobile polish are
-> in progress. CI workflows are parked as `.yml.disabled` until the project stabilizes.
+> in progress. CI runs on every push and pull request; installers are built only from the manual
+> `Release (manual)` workflow.
 
 ## Features
 
 - **Subscribe from a site URL** — RSS / Atom / JSON Feed discovery, with a common-path probe.
 - **Safe fetching** — ETag / Last-Modified, timeouts, size caps, and SSRF protection at DNS resolution and on
   every redirect hop.
-- **Three-pane reading** — groups and tags in the sidebar, a dense list, a 44rem reading column. A keyboard-first
-  flow with `j` / `k`, `?` for shortcuts, and a progress rail you can jump from.
-- **Reader** — sanitized bodies in a sandboxed iframe, syntax highlighting, an optional in-app web preview.
+- **Three-pane reading** — groups and tags in the sidebar, a dense list, a 44rem reading column. Keyboard-first
+  (`j` / `k`, `?`), with a progress rail, the heading list and a to-top glyph.
+- **Reader** — sanitized bodies in a sandboxed iframe, syntax highlighting, Mermaid diagrams drawn by the app,
+  and an image overlay with wheel/pinch zoom and pan.
+- **The whole article, not the teaser** — when a feed ships only an excerpt, Rust fetches and extracts the page;
+  a failed page backs off instead of re-timing out on every open. An optional extractive summary sits above the
+  body, computed on the device with no model and no network.
 - **Organize and keep state** — one group and many tags per feed, drag ordering, read/unread/starred, per-view
   filters, OPML import/export, `VACUUM INTO` backups.
+- **Storage that trims itself** — a size cap evicts the oldest unstarred articles first, starred ones never go,
+  and **Clear now** empties everything the cap is allowed to touch.
+- **A badge, not a window** — on macOS a menu-bar item carries the unread count, Refresh All and Mark All as Read;
+  closing the window hides it instead of quitting.
 - **Make it yours** — light/dark/system, list density, code wrapping, interval auto refresh, English and Chinese
   UI.
 - **Agent-friendly by design** — reads and writes go through a token-guarded loopback API, never raw SQL.
@@ -45,7 +54,7 @@ on macOS, Windows and Linux, and as a mobile app on iOS and Android.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/desktop-dark.png" alt="Dark mode reader with the outline rail and syntax-highlighted code" width="100%">
+  <img src="docs/screenshots/desktop-dark.png" alt="Dark mode mid-article: the outline rail, reading progress and syntax-highlighted code" width="100%">
 </p>
 
 <p align="center">
@@ -88,6 +97,10 @@ pnpm test:e2e      # Playwright against a production build (fake Tauri core)
 pnpm test:coverage # cargo llvm-cov + vitest coverage
 pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 ```
+
+Installers are never built on a push. In the Actions tab, run **Release (manual)** and pick a platform: it
+verifies the tree, then produces the macOS universal, Windows or Linux bundles. Nothing is published; attach
+the artifacts to a draft release only by asking for one with a tag.
 
 ## Documentation
 

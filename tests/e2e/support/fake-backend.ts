@@ -139,7 +139,7 @@ export function installFakeBackend(state: Fixtures): void {
   const handlers: Record<string, (args: Params) => unknown> = {
     app_info: () => ({
       name: 'Feedora',
-      version: '0.1.0',
+      version: '1.0.0',
       tauriVersion: '2.13.0',
       os: 'macos',
       arch: 'aarch64',

@@ -1,6 +1,6 @@
 {
   "name": "feedora",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Local-first, account-free RSS reader built with Tauri 2, React 19, and Rust.",
   "homepage": "https://github.com/heibaige123/feedora#readme",

@@ -12,7 +12,7 @@ Feedora has **no MCP server**. It exposes a loopback-only HTTP API that opens on
 ```
 ~/.feedora/token          # 0600, created on first app launch
 ~/.feedora/wake           # agent writes a timestamp here to ask for a listener
-~/.feedora/endpoint.json  # {"port": 4710, "version": "0.1.0"} while listening
+~/.feedora/endpoint.json  # {"port": 4710, "version": "1.0.0"} while listening
 ```
 
 The listener is **lazy**: the app binds a port only after `wake` changes, and closes it after
