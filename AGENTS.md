@@ -48,6 +48,10 @@ pnpm check            # typecheck + lint + format:check + test
 
 Run `pnpm check` before committing. **Never claim a check passed unless you ran it.**
 
+`pnpm install` also wires Git hooks through `simple-git-hooks` (configured in `package.json`): pre-commit runs
+`pnpm lint-staged` (oxlint/oxfmt on staged files), pre-push runs `pnpm typecheck && pnpm test`. They cover a
+subset of `pnpm check`; CI is still the authority.
+
 ## 4. Architecture red lines (non-negotiable)
 
 1. **SQL exists only in `crates/db`** — never frontend, `src-tauri` commands, `crates/core`, or agents.

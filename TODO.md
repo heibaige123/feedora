@@ -29,7 +29,6 @@ more.
 | T03 | Refresh progress | M | — |
 | T04 | Storage usage honesty | S | — |
 | T05 | Docs drift | S | — |
-| T06 | Local regression gate | S | — |
 | T07 | AI provider layer + secrets | L | — |
 | T08 | AI profiles + per-scenario bindings | M | T07 |
 | T09 | Real translation | M | T07, T08 |
@@ -120,21 +119,6 @@ their current limits.
 
 **Done when** — §12 contains no shipped work, and PRODUCT explains both placeholder behaviours without the
 reader opening the code. Do this one first if a session starts cold.
-
-## P4 — engineering
-
-### T06 · Optional fast local gate · S
-
-**Why** — CI (`.github/workflows/ci.yml`) now runs `pnpm check`, e2e, supply and coverage on every push and
-pull request, so a regression is caught without a local hook. A pre-push hook remains worth it only for the
-cases CI does not cover well: offline work, and catching a typo before spending a CI round trip.
-
-**Do** — a pre-push hook running `pnpm check`, plus an installer (`scripts/install-hooks.sh` or a
-`prepare` script) because hooks are not versioned. No recursion on commits made by the check; print the
-failing stage, not a bare exit code. Skip this item if the CI round trip feels fast enough.
-
-**Done when** — the hook blocks a deliberately broken push and passes a clean tree on this machine; the
-installer is documented where a new clone will see it; the wall time is noted so nobody disables it.
 
 ## P5 — the AI direction (a product decision gates the whole section)
 
