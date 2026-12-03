@@ -49,8 +49,10 @@ pnpm check            # typecheck + lint + format:check + test
 Run `pnpm check` before committing. **Never claim a check passed unless you ran it.**
 
 `pnpm install` also wires Git hooks through `simple-git-hooks` (configured in `package.json`): pre-commit runs
-`pnpm lint-staged` (oxlint/oxfmt on staged files), pre-push runs `pnpm typecheck && pnpm test`. They cover a
-subset of `pnpm check`; CI is still the authority.
+`pnpm lint-staged` (oxlint/oxfmt on staged files); pre-push runs `scripts/pre-push.ts`, which mirrors the CI
+jobs for the pushed commits — `pnpm check` + Playwright by default, plus `cargo deny` and
+`cargo llvm-cov` with `FEEDORA_PUSH_FULL=1`. Docs-only and tag-only pushes skip; `--no-verify` still
+bypasses everything, and the CI run on the pushed commit remains the authority.
 
 ## 4. Architecture red lines (non-negotiable)
 
