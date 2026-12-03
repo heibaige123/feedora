@@ -70,8 +70,9 @@ sparingly and link with `url` when present.
 ### Triage
 
 - `POST /api/articles/{id}/read` `{"value": true}` and `POST /api/articles/{id}/star` `{"value": true}`.
-- `POST /api/articles/mark-all-read` `{"feedId": "…"}` — or `categoryId`, or `tagIds`; an empty body
-  means **the whole library**, so always pass the scope the user actually named and confirm first.
+- `POST /api/articles/mark-all-read` `{"feedId": "…", "categoryId": null, "tagIds": []}` — the
+  three fields are required; pass exactly one scope, or all `null`/empty for **the whole library**.
+  Confirm destructive scope with the user before calling.
 
 ### Organise feeds
 

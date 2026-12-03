@@ -166,7 +166,8 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
 - `src-tauri` validation tests live in `tests/src-tauri/` and exercise `pub` functions — no test backdoors.
 - Rust `#[cfg(test)] mod tests` stays in the original module.
 - Rust coverage: DB tests on real SQLite (`Connection::open_in_memory()`); migrations cover empty-DB run,
-  stepwise upgrade, idempotency and tampered checksum. Feed fixtures: broken XML, Atom, JSON Feed, missing
+  idempotency and tampered checksum (the baseline is the whole schema; no upgrade path ships
+  pre-release). Feed fixtures: broken XML, Atom, JSON Feed, missing
   dates, oversized bodies. Sanitizer attack vectors and extraction fixtures. Agent API
   (`crates/api/tests/`): auth/loopback/browser guards, strict bodies and ids, the wake-then-idle
   listener lifecycle (`tower::oneshot` drives the router, no socket).

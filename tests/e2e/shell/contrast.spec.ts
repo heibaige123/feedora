@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /* eslint-disable unicorn/consistent-function-scoping -- functions passed to page.evaluate are serialized into the browser; module-scope references are undefined there */
 
 import { baseFixtures } from '../support/fixtures';
-import { openApp } from '../support/harness';
+import { openApp, seedPreferences } from '../support/harness';
 
 interface Reading {
   label: string;
@@ -112,9 +112,7 @@ test('selected list row metadata passes AA on the tinted background', async ({ p
 });
 
 test('the same spot still passes AA in dark mode', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('feedora.preferences.v1', JSON.stringify({ theme: 'dark' }));
-  });
+  await seedPreferences(page, { theme: 'dark' });
   await openApp(page, baseFixtures);
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.keyboard.press('Meta+Comma');

@@ -115,6 +115,10 @@ thread at startup (`feedora_summary::warm_up`), so the first article open never 
 SQL only in `crates/db`, business policy only in `crates/core`, `crates/*` never depend on `tauri`, IPC
 arguments validated on the Rust side (`AGENTS.md` §4).
 
+`crates/db/migrations/001_init.sql` is the whole schema: the pre-release 001–009 chain was squashed
+before the first release, so there is no upgrade path to carry and nothing older to migrate from.
+Every later change adds a numbered file; the baseline stays frozen and checksum-verified.
+
 ### Article bodies: one detail, two phases
 
 A feed either carries the whole article (stored as `article_contents.source='feed'`) or only a teaser.

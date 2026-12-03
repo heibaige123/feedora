@@ -286,11 +286,22 @@ async fn articles_are_filtered_and_marked() {
 
     let mark = request("POST", "/api/articles/mark-all-read")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "feedId": "f1" }).to_string()))
+        .body(Body::from(
+            json!({ "feedId": "f1", "categoryId": null, "tagIds": [] }).to_string(),
+        ))
         .unwrap();
     let (status, body) = send(&app, mark).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["changed"], 0);
+
+    // The scope fields are required: a partial body is a client error, not a
+    // silent "whole library".
+    let partial = request("POST", "/api/articles/mark-all-read")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(json!({ "feedId": "f1" }).to_string()))
+        .unwrap();
+    let (status, _) = send(&app, partial).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

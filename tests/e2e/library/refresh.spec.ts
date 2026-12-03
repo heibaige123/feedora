@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
 import type { Fixtures } from '../support/fixtures';
-import { callsOf, openApp } from '../support/harness';
-
-const PREFERENCES_KEY = 'feedora.preferences.v1';
+import { callsOf, openApp, seedPreferences } from '../support/harness';
 
 const callsOfCommand = async (page: Parameters<typeof callsOf>[0], cmd: string): Promise<number> =>
   (await callsOf(page)).filter((call) => call.cmd === cmd).length;
@@ -26,10 +24,7 @@ const emptyFeedFixtures: Fixtures = {
 
 test('auto refresh fires for all feeds when due', async ({ page }) => {
   await page.clock.install();
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
-    PREFERENCES_KEY,
-    JSON.stringify({ refreshUnit: 'minute', refreshCount: 5 }),
-  ] as const);
+  await seedPreferences(page, { refreshUnit: 'minute', refreshCount: 5 });
   await openApp(page, baseFixtures);
 
   await expect.poll(() => refreshAllCalls(page)).toBe(1);

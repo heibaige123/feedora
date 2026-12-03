@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
 import type { Fixtures } from '../support/fixtures';
-import { bodyFrame, callsOf, openApp } from '../support/harness';
+import { bodyFrame, callsOf, openApp, seedPreferences } from '../support/harness';
 
 const DIGEST = {
   text: '本地摘要抽取了这篇文章最关键的两句话。它不联网，也不改写原文。',
@@ -44,9 +44,7 @@ test('the reader shows the extracted summary above the body', async ({ page }) =
 });
 
 test('the app asks for no summary once the setting is off', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('feedora.preferences.v1', JSON.stringify({ articleSummary: false }));
-  });
+  await seedPreferences(page, { articleSummary: false });
   await openApp(page, withDigest());
   await page.getByRole('button', { name: /First post/ }).click();
 

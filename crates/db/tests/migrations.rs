@@ -58,7 +58,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 9);
+    assert_eq!(LATEST_VERSION, 1);
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {
@@ -257,34 +257,6 @@ fn foreign_keys_are_enforced() {
         1,
         "deleting a feed should keep articles"
     );
-}
-
-#[test]
-fn orphan_articles_are_pruned_when_a_v3_database_upgrades() {
-    let db = migrated_db();
-    db.with_conn(|conn| {
-        conn.execute(
-            "INSERT INTO articles (id, title, first_seen_at, updated_at)
-             VALUES ('orphan', 'Orphan article', '2026-11-30T00:00:00.000Z', '2026-11-30T00:00:00.000Z')",
-            [],
-        )
-        .map_err(db_error)?;
-        conn.execute("DELETE FROM schema_migrations WHERE version = 4", [])
-            .map_err(db_error)?;
-        Ok(())
-    })
-    .expect("prepare old database");
-
-    assert_eq!(db.migrate().expect("upgrade"), LATEST_VERSION);
-
-    db.with_conn(|conn| {
-        let left: i64 = conn
-            .query_row("SELECT count(*) FROM articles", [], |row| row.get(0))
-            .map_err(db_error)?;
-        assert_eq!(left, 0, "upgrade should prune orphan articles");
-        Ok(())
-    })
-    .expect("read back");
 }
 
 #[test]

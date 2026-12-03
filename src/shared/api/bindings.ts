@@ -132,8 +132,8 @@ export type ArticleQuery = {
 	view: ArticleView,
 	feedId: string | null,
 	categoryId: string | null,
-	tagIds?: string[],
-	ungrouped?: boolean,
+	tagIds: string[],
+	ungrouped: boolean,
 	limit: number | null,
 	offset: number | null,
 };

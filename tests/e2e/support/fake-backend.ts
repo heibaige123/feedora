@@ -105,7 +105,11 @@ export function installFakeBackend(state: Fixtures): void {
     });
     const offset = num(query['offset']) ?? 0;
     const limit = num(query['limit']) ?? 100;
-    return { items: items.slice(offset, offset + limit), counts: counts() };
+    return {
+      items: items.slice(offset, offset + limit),
+      // Matches the real backend: only the first page pays for the counts.
+      counts: offset === 0 ? counts() : null,
+    };
   };
 
   const patch = <T extends { id: string }>(rows: T[], id: string, apply: (row: T) => void) => {
@@ -140,7 +144,7 @@ export function installFakeBackend(state: Fixtures): void {
       os: 'macos',
       arch: 'aarch64',
       dbPath: '/tmp/feedora-e2e/feedora.db',
-      schemaVersion: 3,
+      schemaVersion: 1,
     }),
     storage_usage: () => storageUsage(),
     storage_set_limit: (args) => {

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
 import type { Fixtures } from '../support/fixtures';
-import { openApp } from '../support/harness';
+import { openApp, seedPreferences } from '../support/harness';
 
 const CHAPTER_PARAGRAPH =
   'A paragraph long enough to make the article scroll inside the reader pane. ';
@@ -85,9 +85,7 @@ test('settings dialog has no WCAG A/AA violations', async ({ page }) => {
 });
 
 test('dark mode has no WCAG A/AA violations', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('feedora.preferences.v1', JSON.stringify({ theme: 'dark' }));
-  });
+  await seedPreferences(page, { theme: 'dark' });
   await openApp(page, baseFixtures);
   await expect(page.locator('html')).toHaveClass(/dark/);
 

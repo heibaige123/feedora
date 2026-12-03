@@ -71,60 +71,96 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function parseTheme(value: unknown): ThemeMode {
-  return value === 'light' || value === 'dark' || value === 'system'
-    ? value
-    : DEFAULT_PREFERENCES.theme;
+// The stored blob is written by this build and nothing else: Feedora has no
+// released predecessor, so there is no older shape to merge into. A blob that
+// does not match the current key set and value ranges is discarded as a whole.
+const KEYS = Object.keys(DEFAULT_PREFERENCES);
+
+function hasCurrentKeys(value: Record<string, unknown>): boolean {
+  const keys = Object.keys(value);
+  return keys.length === KEYS.length && KEYS.every((key) => key in value);
 }
 
-function parseTranslateTarget(value: unknown): TranslateTarget {
-  return value === 'app' || isLanguageCode(value) ? value : DEFAULT_PREFERENCES.translateTarget;
+function oneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value);
 }
 
-function parseLocale(value: unknown): LocalePreference {
-  return value === 'zh' || value === 'en' ? value : DEFAULT_PREFERENCES.locale;
-}
-
-function parseRefreshUnit(value: unknown): RefreshUnit {
-  return value === 'hour' || value === 'day' || value === 'week' || value === 'minute'
-    ? value
-    : DEFAULT_PREFERENCES.refreshUnit;
-}
-
-function parseRefreshCount(value: unknown, unit: RefreshUnit): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    return DEFAULT_PREFERENCES.refreshCount;
-  }
-  return Math.min(value, maxCountFor(unit));
-}
+const THEMES = ['system', 'light', 'dark'] as const;
+const DENSITIES = ['comfortable', 'compact'] as const;
+const OPEN_MODES = ['reader', 'browser'] as const;
+const REFRESH_UNITS = ['off', 'hour', 'day', 'week', 'minute'] as const;
+const LOCALES = ['system', 'zh', 'en'] as const;
+const TRAY_CLICKS = ['menu', 'window'] as const;
 
 export function parsePreferences(value: unknown): Preferences {
-  if (!isRecord(value)) return DEFAULT_PREFERENCES;
-  const refreshUnit = parseRefreshUnit(value.refreshUnit);
-  return {
-    theme: parseTheme(value.theme),
-    density: value.density === 'compact' ? 'compact' : 'comfortable',
-    codeWrap: value.codeWrap === true,
-    showCodeLanguage: value.showCodeLanguage !== false,
-    highlightCode: value.highlightCode !== false,
-    openMode: value.openMode === 'browser' ? 'browser' : 'reader',
+  if (!isRecord(value) || !hasCurrentKeys(value)) return DEFAULT_PREFERENCES;
+
+  const {
+    theme,
+    density,
+    codeWrap,
+    showCodeLanguage,
+    highlightCode,
+    openMode,
     refreshUnit,
-    refreshCount: parseRefreshCount(value.refreshCount, refreshUnit),
-    locale: parseLocale(value.locale),
-    translateTarget: parseTranslateTarget(value.translateTarget),
-    translateReplace: value.translateReplace === true,
-    // Summaries ship on: the block is quiet and one toggle turns it off.
-    articleSummary: value.articleSummary !== false,
-    sidebarWidth: clampSidebarWidth(
-      typeof value.sidebarWidth === 'number' ? value.sidebarWidth : SIDEBAR_WIDTH_DEFAULT,
-    ),
-    listWidth: clampListWidth(
-      typeof value.listWidth === 'number' ? value.listWidth : LIST_WIDTH_DEFAULT,
-    ),
-    // The icon and its count are on by default; the zero state is opt-in noise.
-    trayShowIcon: value.trayShowIcon !== false,
-    trayShowCount: value.trayShowCount !== false,
-    trayShowZero: value.trayShowZero === true,
-    trayClick: value.trayClick === 'window' ? 'window' : 'menu',
+    refreshCount,
+    locale,
+    translateTarget,
+    translateReplace,
+    articleSummary,
+    sidebarWidth,
+    listWidth,
+    trayShowIcon,
+    trayShowCount,
+    trayShowZero,
+    trayClick,
+  } = value;
+
+  if (
+    !oneOf(THEMES, theme) ||
+    !oneOf(DENSITIES, density) ||
+    typeof codeWrap !== 'boolean' ||
+    typeof showCodeLanguage !== 'boolean' ||
+    typeof highlightCode !== 'boolean' ||
+    !oneOf(OPEN_MODES, openMode) ||
+    !oneOf(REFRESH_UNITS, refreshUnit) ||
+    typeof refreshCount !== 'number' ||
+    !Number.isInteger(refreshCount) ||
+    refreshCount < 1 ||
+    !oneOf(LOCALES, locale) ||
+    (translateTarget !== 'app' && !isLanguageCode(translateTarget)) ||
+    typeof translateReplace !== 'boolean' ||
+    typeof articleSummary !== 'boolean' ||
+    typeof sidebarWidth !== 'number' ||
+    !Number.isFinite(sidebarWidth) ||
+    typeof listWidth !== 'number' ||
+    !Number.isFinite(listWidth) ||
+    typeof trayShowIcon !== 'boolean' ||
+    typeof trayShowCount !== 'boolean' ||
+    typeof trayShowZero !== 'boolean' ||
+    !oneOf(TRAY_CLICKS, trayClick)
+  ) {
+    return DEFAULT_PREFERENCES;
+  }
+
+  return {
+    theme,
+    density,
+    codeWrap,
+    showCodeLanguage,
+    highlightCode,
+    openMode,
+    refreshUnit,
+    refreshCount: Math.min(refreshCount, maxCountFor(refreshUnit)),
+    locale,
+    translateTarget,
+    translateReplace,
+    articleSummary,
+    sidebarWidth: clampSidebarWidth(sidebarWidth),
+    listWidth: clampListWidth(listWidth),
+    trayShowIcon,
+    trayShowCount,
+    trayShowZero,
+    trayClick,
   };
 }

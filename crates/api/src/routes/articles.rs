@@ -43,11 +43,8 @@ pub struct FlagBody {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MarkAllBody {
-    #[serde(default)]
     pub feed_id: Option<String>,
-    #[serde(default)]
     pub category_id: Option<String>,
-    #[serde(default)]
     pub tag_ids: Vec<String>,
 }
 

@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db_error;
 
-pub const LATEST_VERSION: u32 = 9;
+pub const LATEST_VERSION: u32 = 1;
 
 struct Migration {
     version: u32,
@@ -11,53 +11,11 @@ struct Migration {
     sql: &'static str,
 }
 
-const MIGRATIONS: &[Migration] = &[
-    Migration {
-        version: 1,
-        name: "init",
-        sql: include_str!("../migrations/001_init.sql"),
-    },
-    Migration {
-        version: 2,
-        name: "groups_tags",
-        sql: include_str!("../migrations/002_groups_tags.sql"),
-    },
-    Migration {
-        version: 3,
-        name: "query_indexes",
-        sql: include_str!("../migrations/003_query_indexes.sql"),
-    },
-    Migration {
-        version: 4,
-        name: "prune_orphan_articles",
-        sql: include_str!("../migrations/004_prune_orphan_articles.sql"),
-    },
-    Migration {
-        version: 5,
-        name: "drop_unused",
-        sql: include_str!("../migrations/005_drop_unused.sql"),
-    },
-    Migration {
-        version: 6,
-        name: "drop_feed_pause",
-        sql: include_str!("../migrations/006_drop_feed_pause.sql"),
-    },
-    Migration {
-        version: 7,
-        name: "app_settings",
-        sql: include_str!("../migrations/007_app_settings.sql"),
-    },
-    Migration {
-        version: 8,
-        name: "summaries",
-        sql: include_str!("../migrations/008_summaries.sql"),
-    },
-    Migration {
-        version: 9,
-        name: "body_attempts",
-        sql: include_str!("../migrations/009_body_attempts.sql"),
-    },
-];
+const MIGRATIONS: &[Migration] = &[Migration {
+    version: 1,
+    name: "init",
+    sql: include_str!("../migrations/001_init.sql"),
+}];
 
 // A changed migration file is fatal: SQLite would silently skip it and leave a
 // schema that cannot be reproduced from the repository.

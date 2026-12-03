@@ -37,6 +37,39 @@ export async function openApp(
   await page.getByRole('complementary').waitFor();
 }
 
+// Mirrors `DEFAULT_PREFERENCES`: the parser accepts only a complete current
+// shape, so a test seed has to carry every key, not just the one it changes.
+const DEFAULT_TEST_PREFERENCES = {
+  theme: 'system',
+  density: 'comfortable',
+  codeWrap: false,
+  showCodeLanguage: true,
+  highlightCode: true,
+  openMode: 'reader',
+  refreshUnit: 'off',
+  refreshCount: 1,
+  locale: 'system',
+  translateTarget: 'app',
+  translateReplace: false,
+  articleSummary: true,
+  sidebarWidth: 256,
+  listWidth: 380,
+  trayShowIcon: true,
+  trayShowCount: true,
+  trayShowZero: false,
+  trayClick: 'menu',
+};
+
+export async function seedPreferences(
+  page: Page,
+  overrides: Record<string, unknown> = {},
+): Promise<void> {
+  await page.addInitScript(
+    (value: string) => localStorage.setItem('feedora.preferences.v1', value),
+    JSON.stringify({ ...DEFAULT_TEST_PREFERENCES, ...overrides }),
+  );
+}
+
 export async function chooseOption(page: Page, label: string, option: string): Promise<void> {
   await page.getByRole('combobox', { name: label }).click();
   await page.getByRole('option', { name: option, exact: true }).click();

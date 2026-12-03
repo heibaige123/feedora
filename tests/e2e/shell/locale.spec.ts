@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
-import { chooseOption, openApp } from '../support/harness';
+import { chooseOption, openApp, seedPreferences } from '../support/harness';
 
 test('follows the browser locale by default', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -24,9 +24,7 @@ test('persists an explicit language choice across reloads', async ({ page }) => 
 });
 
 test('a stored Chinese preference switches the document language', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('feedora.preferences.v1', JSON.stringify({ locale: 'zh' }));
-  });
+  await seedPreferences(page, { locale: 'zh' });
   await openApp(page, baseFixtures);
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');

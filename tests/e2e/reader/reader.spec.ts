@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
-import { callsOf, openApp } from '../support/harness';
+import { callsOf, openApp, seedPreferences } from '../support/harness';
 
 test('opening an article shows the toolbar and marks it read', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -171,9 +171,7 @@ test('switching scope never flashes a loading copy in the reader', async ({ page
 });
 
 test('opening mode Browser goes straight to the in-app web preview', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('feedora.preferences.v1', JSON.stringify({ openMode: 'browser' }));
-  });
+  await seedPreferences(page, { openMode: 'browser' });
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: /First post/ }).click();
 

@@ -111,7 +111,7 @@ Tags are created implicitly by `POST /api/feeds/{id}/tags`.
 | GET | `/api/articles/{id}` | — | `ArticleDetail` |
 | POST | `/api/articles/{id}/read` | `{value: bool}` | 204 |
 | POST | `/api/articles/{id}/star` | `{value: bool}` | 204 |
-| POST | `/api/articles/mark-all-read` | `{feedId?, categoryId?, tagIds?}` | `{changed}` |
+| POST | `/api/articles/mark-all-read` | `{feedId: string\|null, categoryId: string\|null, tagIds: string[]}` | `{changed}` |
 
 Query rules:
 
@@ -125,8 +125,9 @@ Query rules:
 isRead, isStarred, feedId, feedTitle}`. `ArticleDetail` adds `contentHtml`, `contentSource`
 (`feed` \| `readability`), `wordCount`.
 
-`mark-all-read` with no scope marks the **entire library**; always pass `feedId`, `categoryId` or
-`tagIds` that the user actually selected.
+`mark-all-read` requires all three fields: pass `feedId`, `categoryId` or `tagIds` for one scope, or
+`{"feedId": null, "categoryId": null, "tagIds": []}` to mark the **entire library**. Always pass the
+scope the user actually selected, and confirm before a bulk write.
 
 ### OPML
 
