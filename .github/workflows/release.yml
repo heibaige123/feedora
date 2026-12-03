@@ -1,0 +1,200 @@
+# Manual packaging. Nothing is built, uploaded or published on push or tag: the
+# workflow only runs from Actions → "Release (manual)" → Run workflow.
+#
+# It does not bump the version. Bump `package.json`, the root `Cargo.toml`
+# (`[workspace.package]`) and `src-tauri/tauri.conf.json` in one commit first, then
+# run this with the matching tag.
+name: Release (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: What to build
+        type: choice
+        options: [macos-universal, windows, linux, all]
+        default: macos-universal
+      tag:
+        description: 'Release tag, e.g. v1.0.0 (only used when draft_release is true)'
+        type: string
+        required: false
+        default: ''
+      draft_release:
+        description: Attach the bundles to a draft GitHub Release (never publishes)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/linux-deps
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck / lint / format / test
+        run: pnpm check
+
+  bundle-macos:
+    needs: verify
+    if: ${{ inputs.platform == 'macos-universal' || inputs.platform == 'all' }}
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+      # Universal binary so Apple Silicon and Intel both run the same download.
+      # Unsigned: add APPLE_CERTIFICATE / APPLE_SIGNING_IDENTITY / APPLE_ID /
+      # APPLE_PASSWORD / APPLE_TEAM_ID as repository secrets before signing or
+      # notarizing. Without them the bundle still builds and runs.
+      - name: Build
+        run: pnpm exec tauri build --target universal-apple-darwin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feedora-macos
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+
+  bundle-windows:
+    needs: verify
+    if: ${{ inputs.platform == 'windows' || inputs.platform == 'all' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm exec tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feedora-windows
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+
+  bundle-linux:
+    needs: verify
+    if: ${{ inputs.platform == 'linux' || inputs.platform == 'all' }}
+    # 22.04 on purpose: binaries built on 24.04 would require a newer glibc than
+    # many users run.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/linux-deps
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm exec tauri build --bundles appimage,deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feedora-linux
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb
+
+  draft-release:
+    needs: [verify, bundle-macos, bundle-windows, bundle-linux]
+    # Skipped bundle jobs are not failures, so success() stays true when only one
+    # platform was requested; a failed verify or build still blocks the release.
+    if: ${{ inputs.draft_release && success() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Require a tag
+        if: ${{ inputs.tag == '' }}
+        run: |
+          echo "::error::draft_release needs a tag (for example v1.0.0)"
+          exit 1
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: feedora-*
+          path: bundles
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Feedora ${{ inputs.tag }}
+          draft: true
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: bundles/**/*

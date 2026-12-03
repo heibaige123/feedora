@@ -237,7 +237,8 @@ fallback; the macOS menu-bar status item (unread title from `core.counts()`, tra
 four persisted switches); tauri-specta `bindings.ts` with a drift test; agent access through the
 lazily-opened loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.
 
-Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) the CI workflow
-exists but is disabled (`.github/workflows/ci.yml.disabled`) and still lacks a Windows bundle smoke;
+Remaining: (1) mobile `tauri ios` smoke test (`rustup target add aarch64-apple-ios`); (2) the release
+workflow (`.github/workflows/release.yml`) is manual by design — `workflow_dispatch` builds the macOS,
+Windows and Linux bundles (and doubles as the bundle smoke), never a push or a tag;
 (3) Phase 2: `app://progress` events, scheduled refresh, OPML import/export from the UI, and a settings
 toggle for the agent API (it is always armed today).
