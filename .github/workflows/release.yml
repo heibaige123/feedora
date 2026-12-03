@@ -61,7 +61,11 @@ jobs:
   bundle-macos:
     needs: verify
     if: ${{ inputs.platform == 'macos-universal' || inputs.platform == 'all' }}
-    runs-on: macos-14
+    # macOS 14 images were retired on 2026-11-02: a `macos-14` job is cancelled at
+    # startup with "The configuration 'macos-14-arm64-us-default' is not supported".
+    # macos-15 is the oldest arm64 image GitHub still hosts; pin it instead of
+    # `macos-latest` so an image rollover cannot change the Xcode default unannounced.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
