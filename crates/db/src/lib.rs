@@ -1,5 +1,6 @@
 #![deny(unsafe_code)]
 
+pub mod backup;
 pub mod migrations;
 pub mod repo;
 
@@ -104,6 +105,20 @@ impl Database {
                 .map_err(db_error("Could not write the database snapshot"))?;
             Ok(())
         })
+    }
+
+    /// Swaps the live library for a backup file without closing the connection.
+    /// SQLite's backup API copies into the destination inside one transaction, so
+    /// a failure halfway leaves the current library byte-identical; the caller is
+    /// still expected to snapshot first, because a successful restore is just as
+    /// destructive when the wrong file was picked.
+    pub fn restore_from(&self, source: &Path) -> AppResult<()> {
+        let from = backup::open_read_only(source)?;
+        let mut to = self.lock()?;
+        let copy = rusqlite::backup::Backup::new(&from, &mut to)
+            .map_err(db_error("Could not start restoring the backup"))?;
+        copy.run_to_completion(256, std::time::Duration::from_millis(0), None)
+            .map_err(db_error("Could not restore the library from that backup"))
     }
 
     fn lock(&self) -> AppResult<MutexGuard<'_, Connection>> {

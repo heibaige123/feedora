@@ -1,27 +1,44 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import { commands } from '@/shared/api/bindings';
+import { commands, type BackupEntry } from '@/shared/api/bindings';
 import { toAppError } from '@/shared/api/ipc';
 import { useI18n } from '@/shared/i18n';
 
 interface UseTransferOptions {
   onDataChanged: () => void;
+  onLibraryReplaced: () => void;
 }
 
 export interface Transfer {
   busy: boolean;
   notice: string | null;
   error: string | null;
+  backups: BackupEntry[];
   exportOpml: () => Promise<void>;
   backup: () => Promise<void>;
   importOpmlFile: (file: File) => Promise<void>;
+  /** `true` when the library was replaced, so the confirmation can close. */
+  restore: (path: string) => Promise<boolean>;
 }
 
-export function useTransfer({ onDataChanged }: UseTransferOptions): Transfer {
+export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOptions): Transfer {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [backups, setBackups] = useState<BackupEntry[]>([]);
   const { t } = useI18n();
+
+  const loadBackups = useCallback(async () => {
+    try {
+      setBackups(await commands.backupList());
+    } catch (cause) {
+      setError(toAppError(cause).userMessage);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBackups();
+  }, [loadBackups]);
 
   const run = useCallback(async (action: () => Promise<string>) => {
     setBusy(true);
@@ -41,10 +58,11 @@ export function useTransfer({ onDataChanged }: UseTransferOptions): Transfer {
     [run, t],
   );
 
-  const backup = useCallback(
-    () => run(async () => t('settings.transfer.backedUp', { path: await commands.backupCreate() })),
-    [run, t],
-  );
+  const backup = useCallback(async () => {
+    await run(async () => t('settings.transfer.backedUp', { path: await commands.backupCreate() }));
+    // A new snapshot becomes a restorable row immediately.
+    await loadBackups();
+  }, [loadBackups, run, t]);
 
   const importOpmlFile = useCallback(
     async (file: File) => {
@@ -60,5 +78,36 @@ export function useTransfer({ onDataChanged }: UseTransferOptions): Transfer {
     [onDataChanged, run, t],
   );
 
-  return { busy, notice, error, exportOpml, backup, importOpmlFile };
+  const restore = useCallback(
+    async (path: string): Promise<boolean> => {
+      setBusy(true);
+      setNotice(null);
+      setError(null);
+      try {
+        const outcome = await commands.backupRestore(path);
+        // The rows behind the reader are gone now: drop every cached detail before
+        // the library refetches, or a stale body could answer for a deleted article.
+        onLibraryReplaced();
+        setNotice(
+          t('settings.transfer.restored', {
+            name: outcome.name,
+            feeds: outcome.feeds,
+            articles: outcome.articles,
+            count: outcome.articles,
+            safety: outcome.safetyCopy,
+          }),
+        );
+        await loadBackups();
+        return true;
+      } catch (cause) {
+        setError(toAppError(cause).userMessage);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadBackups, onLibraryReplaced, t],
+  );
+
+  return { busy, notice, error, backups, exportOpml, backup, importOpmlFile, restore };
 }

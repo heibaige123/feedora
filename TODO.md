@@ -24,11 +24,9 @@ more.
 
 | ID | Item | Size | Depends on |
 | --- | --- | --- | --- |
-| T01 | Backup restore | M | — |
 | T02 | Reading position (+ eviction key) | M | — |
 | T03 | Refresh progress | M | — |
 | T04 | Storage usage honesty | S | — |
-| T05 | Docs drift | S | — |
 | T07 | AI provider layer + secrets | L | — |
 | T08 | AI profiles + per-scenario bindings | M | T07 |
 | T09 | Real translation | M | T07, T08 |
@@ -44,23 +42,6 @@ more.
 ---
 
 ## P1 — close the promises the UI already makes
-
-### T01 · Backup restore · M
-
-**Why** — `backup_create` writes a snapshot (`src-tauri/src/commands/transfer.rs:32` →
-`crates/db/src/lib.rs:100`) and nothing can read it back: no command, no UI row. A backup that cannot be
-restored is a placebo, and PRODUCT job 5 is "keep data on my machine, with a way to export it".
-
-**Do**
-
-- `backup_restore`: verify `formatVersion`/`schemaVersion`, run `PRAGMA integrity_check`, snapshot the live
-  library first, then swap and reopen the connection (or ask for a restart).
-- A corrupt or newer-format file leaves the current library untouched and surfaces as `AppError`.
-- One settings row beside `settings.data.backup` (`src/modules/settings/components/panels.tsx:175`), with a
-  single confirmation that names the file and the current library size.
-
-**Done when** — a backup restores into a scratch library and the app lists it; a corrupt and a
-newer-schema file are both rejected with the live library intact; DB test + frontend busy/error path.
 
 ### T02 · Reading position (+ the eviction key) · M
 
@@ -108,18 +89,6 @@ T02's new eviction rule.
 
 **Done when** — the panel's number matches the data directory within a few percent on a library with known
 icons; the cap test covers the directory, not just pages.
-
-### T05 · Docs drift · S
-
-**Why** — `AGENTS.md` §12 still lists OPML import/export and scheduled refresh as remaining work;
-`useTransfer` and `useAutoRefresh` shipped. PRODUCT also omits that translation records only and that a
-backup cannot be restored. The next session reads these first, so a stale line costs real work.
-
-**Do** — rewrite §12 to point at this file; add the two missing PRODUCT rows (translation, backup) with
-their current limits.
-
-**Done when** — §12 contains no shipped work, and PRODUCT explains both placeholder behaviours without the
-reader opening the code. Do this one first if a session starts cold.
 
 ## P5 — the AI direction (a product decision gates the whole section)
 

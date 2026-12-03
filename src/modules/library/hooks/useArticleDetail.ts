@@ -20,6 +20,9 @@ interface ArticleDetailController {
   close: () => void;
   /** Drops one cached detail so the next open refetches it. */
   invalidate: (articleId: string) => void;
+  /** Forgets every cached detail and closes the reader: the rows behind them may
+   * no longer exist (a backup was restored over the library). */
+  reset: () => void;
 }
 
 const CACHE_LIMIT = 20;
@@ -149,8 +152,13 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     setDetailLoading(false);
   }, []);
 
+  const reset = useCallback(() => {
+    cacheRef.current.clear();
+    close();
+  }, [close]);
+
   return useMemo<ArticleDetailController>(
-    () => ({ selectedId, detail, detailLoading, setDetail, load, close, invalidate }),
-    [selectedId, detail, detailLoading, setDetail, load, close, invalidate],
+    () => ({ selectedId, detail, detailLoading, setDetail, load, close, invalidate, reset }),
+    [selectedId, detail, detailLoading, setDetail, load, close, invalidate, reset],
   );
 }

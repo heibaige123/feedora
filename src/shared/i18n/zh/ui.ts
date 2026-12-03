@@ -247,6 +247,15 @@ export const zhUi = {
   'settings.data.backup': '数据库备份',
   'settings.data.backup.hint': '完整副本，含已读状态与缓存正文（VACUUM INTO）',
   'settings.data.backupNow': '立即备份',
+  'settings.data.restore': '恢复备份',
+  'settings.data.restore.hint': '用备份文件夹里的快照替换整个资料库',
+  'settings.data.restore.empty': '还没有备份，先点「立即备份」',
+  'settings.data.restore.entry': '订阅 {feeds} · 文章 {articles} · {size}',
+  'settings.data.restoreAction': '恢复',
+  'settings.data.restore.title': '恢复这个备份？',
+  'settings.data.restore.body':
+    '用 {name}（订阅 {feeds} · 文章 {articles} · {size}）替换当前资料库（{currentSize}）。替换前会把当前资料库另存到备份文件夹，选错了还能恢复回来。',
+  'settings.data.restore.confirm': '恢复',
 
   'settings.about.title': '关于',
   'settings.about.privacy': '数据存放',
@@ -263,6 +272,8 @@ export const zhUi = {
 
   'settings.transfer.exported': '已导出 OPML：{path}',
   'settings.transfer.backedUp': '已备份数据库：{path}',
+  'settings.transfer.restored':
+    '已恢复 {name}（订阅 {feeds} · 文章 {articles}）；替换前的资料库已另存为 {safety}',
   'settings.transfer.imported':
     '已导入 {imported} 个订阅（新建 {groups} 个分组）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
   'settings.transfer.importedSkipped':

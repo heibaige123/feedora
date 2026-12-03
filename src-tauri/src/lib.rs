@@ -43,6 +43,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::transfer::opml_export,
             commands::transfer::opml_import,
             commands::transfer::backup_create,
+            commands::transfer::backup_list,
+            commands::transfer::backup_restore,
             commands::articles::articles_list,
             commands::articles::article_get,
             commands::articles::articles_prefetch_bodies,

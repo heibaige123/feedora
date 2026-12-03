@@ -261,7 +261,6 @@ export function installFakeBackend(state: Fixtures): void {
     opml_export: () => '/tmp/feedora-e2e/backups/feedora.opml',
     opml_import: () => ({ imported: 0, skipped: 0, groupsCreated: 0 }),
     backup_create: () => '/tmp/feedora-e2e/backups/feedora.db',
-
     'plugin:event|listen': () => nextHandler++,
     'plugin:event|unlisten': () => null,
     'plugin:opener|open_url': (args) => {

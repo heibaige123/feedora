@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 
 import { BlockRow, Dropdown, Row, Section, Toggle } from './primitives';
+import { RestoreRow } from './RestoreRow';
 import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
 import { useI18n } from '@/shared/i18n';
@@ -247,6 +248,7 @@ export function DataPanel({
             {t('settings.data.backupNow')}
           </Button>
         </Row>
+        <RestoreRow transfer={transfer} />
         {transfer.notice ? (
           <p className="text-[11px] leading-relaxed break-all text-muted-foreground select-all">
             {transfer.notice}

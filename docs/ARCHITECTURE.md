@@ -85,12 +85,14 @@ crates/
 ├── shared/    AppError, ids, time, url, text, base64 — no I/O
 ├── db/        the only crate allowed to write SQL
 │   ├── migrations/  immutable, checksum-verified
-│   └── src/repo/    one module per aggregate; articles/ splits read/write
+│   ├── src/repo/    one module per aggregate; articles/ splits read/write
+│   └── src/backup.rs  inspect a snapshot file, copy one into the live connection
 ├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
 ├── summary/   extractive summarizer (TextRank); plain text in, sentences out, no db
 ├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage,
-│              summary cache, body fetch, types
+│              backup (where snapshots live, which are restorable), summary cache, body
+│              fetch, types
 └── api/       loopback HTTP surface for local agents (axum), no Tauri, no SQL
 src-tauri/
 ├── src/lib.rs       builder, binding export, event loop

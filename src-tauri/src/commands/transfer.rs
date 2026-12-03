@@ -1,6 +1,5 @@
-use std::path::PathBuf;
-
 use feedora_core::types::ImportSummary;
+use feedora_core::{BackupEntry, RestoreOutcome};
 use feedora_shared::{AppError, AppResult};
 use tauri::State;
 
@@ -11,11 +10,7 @@ const MAX_OPML_BYTES: usize = 10 * 1024 * 1024;
 #[tauri::command]
 #[specta::specta]
 pub async fn opml_export(state: State<'_, AppState>) -> AppResult<String> {
-    let xml = state.core.export_opml()?;
-    let path = backups_dir(&state)?.join(format!("feedora-opml-{}.opml", timestamp_slug()));
-    std::fs::write(&path, xml)
-        .map_err(|source| AppError::io("Could not write the OPML file").with_source(source))?;
-    Ok(path.to_string_lossy().to_string())
+    state.core.export_opml_file()
 }
 
 #[tauri::command]
@@ -27,33 +22,26 @@ pub async fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<I
     state.core.import_opml(&xml)
 }
 
+/// Freezes the library into the backups folder. Restoring it is
+/// `backup_restore`; the naming and the folder belong to core, so the two
+/// commands cannot drift apart.
 #[tauri::command]
 #[specta::specta]
 pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
-    let destination: PathBuf =
-        backups_dir(&state)?.join(format!("feedora-{}.db", timestamp_slug()));
-    state.db.snapshot(&destination)?;
-
-    Ok(destination.to_string_lossy().to_string())
+    state.core.create_backup()
 }
 
-fn backups_dir(state: &AppState) -> AppResult<PathBuf> {
-    let dir = state
-        .db_path
-        .parent()
-        .map(|parent| parent.join("backups"))
-        .ok_or_else(|| AppError::io("Could not locate the backup directory"))?;
-    std::fs::create_dir_all(&dir).map_err(|source| {
-        AppError::io("Could not create the backup directory").with_source(source)
-    })?;
-    Ok(dir)
+#[tauri::command]
+#[specta::specta]
+pub async fn backup_list(state: State<'_, AppState>) -> AppResult<Vec<BackupEntry>> {
+    state.core.list_backups()
 }
 
-fn timestamp_slug() -> String {
-    let now = feedora_shared::now_utc_iso();
-    let digits: String = now.chars().filter(|ch| ch.is_ascii_digit()).collect();
-    match (digits.get(0..8), digits.get(8..17)) {
-        (Some(date), Some(clock)) => format!("{date}-{clock}"),
-        _ => "backup".to_string(),
-    }
+/// Replaces the whole library with a file from the backups folder. The current
+/// library is snapshotted first, so a wrong pick is undone by restoring that
+/// snapshot.
+#[tauri::command]
+#[specta::specta]
+pub async fn backup_restore(state: State<'_, AppState>, path: String) -> AppResult<RestoreOutcome> {
+    state.core.restore_backup(&path)
 }

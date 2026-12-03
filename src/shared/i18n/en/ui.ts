@@ -259,6 +259,16 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.backup': 'Database backup',
   'settings.data.backup.hint': 'Full copy including read state and cached text (VACUUM INTO)',
   'settings.data.backupNow': 'Back up now',
+  'settings.data.restore': 'Restore a backup',
+  'settings.data.restore.hint':
+    'Replaces the whole library with a snapshot from the backups folder',
+  'settings.data.restore.empty': 'No backups yet — back up first',
+  'settings.data.restore.entry': 'Feeds {feeds} · Articles {articles} · {size}',
+  'settings.data.restoreAction': 'Restore',
+  'settings.data.restore.title': 'Restore this backup?',
+  'settings.data.restore.body':
+    'Replaces the current library ({currentSize}) with {name} (feeds {feeds} · articles {articles} · {size}). The current library is saved into the backups folder first, so a wrong pick can be restored back.',
+  'settings.data.restore.confirm': 'Restore',
 
   'settings.about.title': 'About',
   'settings.about.privacy': 'Data location',
@@ -275,6 +285,8 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.transfer.exported': 'OPML exported: {path}',
   'settings.transfer.backedUp': 'Database backed up: {path}',
+  'settings.transfer.restored':
+    'Restored {name} (feeds {feeds} · articles {articles}); the library it replaced is saved as {safety}',
   'settings.transfer.imported':
     'Imported {imported} feeds ({groups} new groups). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
   'settings.transfer.importedSkipped':

@@ -6,6 +6,7 @@ import { installArticleBackend } from './article-backend';
 import { installEventBackend } from './event-backend';
 import { installFakeBackend } from './fake-backend';
 import { installTrayBackend } from './tray-backend';
+import { installBackupBackend } from './backup-backend';
 
 export type Call = { cmd: string; args: Record<string, unknown> };
 
@@ -26,6 +27,7 @@ export async function openApp(
   await page.addInitScript(installArticleBackend);
   await page.addInitScript(installEventBackend);
   await page.addInitScript(installTrayBackend);
+  await page.addInitScript(installBackupBackend);
   // Registered last, so the delay table exists before the app's first command and
   // a test can hold the boot queries back without touching the real handlers.
   if (options.delays) {

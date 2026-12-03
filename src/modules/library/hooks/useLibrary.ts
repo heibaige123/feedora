@@ -78,9 +78,7 @@ export function useLibrary(): UseLibrary {
   const taxonomy = useTaxonomy({ reload: reloadForTaxonomy, setError });
   const refresh = useRefresh({ reload: reloadForTaxonomy, setError });
 
-  const relist = useCallback(async () => {
-    await loadArticles(selectionRef.current);
-  }, [loadArticles]);
+  const relist = useCallback(() => loadArticles(selectionRef.current), [loadArticles]);
 
   const reload = useCallback(async () => {
     try {
@@ -264,6 +262,11 @@ export function useLibrary(): UseLibrary {
       reorderGroups: taxonomy.reorderGroups,
       reorderFeeds: taxonomy.reorderFeeds,
       reload,
+      // The database was replaced by a restore: drop cached details before the refetch.
+      replaceLibrary: () => {
+        articleDetail.reset();
+        void reload();
+      },
     }),
     [
       feeds,

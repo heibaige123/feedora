@@ -57,4 +57,6 @@ export interface UseLibrary {
   reorderGroups: (groupIds: string[]) => Promise<void>;
   reorderFeeds: (feedIds: string[]) => Promise<void>;
   reload: () => Promise<void>;
+  /** The database was replaced (a backup restore): drop cached details, refetch. */
+  replaceLibrary: () => void;
 }

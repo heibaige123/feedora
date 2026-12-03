@@ -1,5 +1,6 @@
 #![deny(unsafe_code)]
 
+pub mod backup;
 pub mod body;
 pub mod icons;
 pub mod opml;
@@ -18,6 +19,7 @@ use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
+pub use backup::{BackupEntry, RestoreOutcome};
 pub use body::{BodyEvent, BodyFetched, BodyListener};
 pub use storage::{DEFAULT_STORAGE_LIMIT_BYTES, PurgeOutcome, StorageUsage};
 pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};
@@ -34,6 +36,9 @@ pub struct Core {
     db: Arc<Database>,
     pub(crate) http: FeedClient,
     icons: Option<icons::IconCache>,
+    /// Where `backup_create` writes and `backup_restore` may read: one folder, set
+    /// once at startup.
+    backup_dir: Option<std::path::PathBuf>,
     /// One eviction pass at a time: the refresh pool deletes in parallel otherwise.
     storage_lock: Mutex<()>,
     on_change: Mutex<Option<ChangeListener>>,
@@ -49,6 +54,7 @@ impl Core {
             db,
             http: FeedClient::new()?,
             icons: None,
+            backup_dir: None,
             storage_lock: Mutex::new(()),
             on_change: Mutex::new(None),
             bodies_in_flight: Mutex::new(HashSet::new()),

@@ -34,8 +34,12 @@ export function App(): ReactElement {
   const tray = useTray(library);
   useAutoRefresh(preferences.preferences, library.refreshAll);
   const reload = library.reload;
+  const replaceLibrary = library.replaceLibrary;
   const onDataChanged = useCallback(() => void reload(), [reload]);
-  const transfer = useTransfer({ onDataChanged });
+  // A restore replaces the database, so the list refetch is not enough: the reader's
+  // cached bodies describe rows that may be gone.
+  const onLibraryReplaced = useCallback(() => replaceLibrary(), [replaceLibrary]);
+  const transfer = useTransfer({ onDataChanged, onLibraryReplaced });
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const appInfo = useAppInfo();

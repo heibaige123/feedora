@@ -30,7 +30,19 @@ export const commands = {
 	tagsRemove: (tagId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tags_remove", { tagId }, options),
 	opmlExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("opml_export", undefined, options),
 	opmlImport: (xml: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("opml_import", { xml }, options),
+	/**
+	 *  Freezes the library into the backups folder. Restoring it is
+	 *  `backup_restore`; the naming and the folder belong to core, so the two
+	 *  commands cannot drift apart.
+	 */
 	backupCreate: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_create", undefined, options),
+	backupList: (options?: InvokeOptions) => __TAURI_INVOKE<BackupEntry[]>("backup_list", undefined, options),
+	/**
+	 *  Replaces the whole library with a file from the backups folder. The current
+	 *  library is snapshotted first, so a wrong pick is undone by restoring that
+	 *  snapshot.
+	 */
+	backupRestore: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreOutcome>("backup_restore", { path }, options),
 	articlesList: (query: ArticleQuery, options?: InvokeOptions) => __TAURI_INVOKE<ArticleListResult>("articles_list", { query }, options),
 	/**
 	 *  Returns the article from SQLite and starts the body fetch in the background when
@@ -178,6 +190,25 @@ export type ArticleSummaryView = {
 
 export type ArticleView = "all" | "unread" | "starred";
 
+/**
+ *  One row of the settings list. A file that cannot be restored still shows up —
+ *  silently vanishing from the list would read as "the backup was never made".
+ */
+export type BackupEntry = {
+	name: string,
+	path: string,
+	/**
+	 *  `f64` because specta refuses to export 64-bit integers; a byte count stays
+	 *  exact far beyond any library this app can hold.
+	 */
+	bytes: number,
+	schemaVersion: number,
+	feeds: number,
+	articles: number,
+	/**  Why this file is not restorable; `None` when it is. */
+	problem: string | null,
+};
+
 export type Candidate = {
 	title: string,
 	url: string,
@@ -266,6 +297,22 @@ export type RefreshResult = {
 };
 
 export type RefreshStatus = "ok" | "not_modified" | "error";
+
+export type RestoreOutcome = {
+	name: string,
+	feeds: number,
+	articles: number,
+	/**
+	 *  The schema the library ended up on, after a backup older than this build
+	 *  was migrated forward.
+	 */
+	schemaVersion: number,
+	/**
+	 *  Snapshot of the library this restore replaced, so a wrong pick can be
+	 *  undone by restoring it the same way.
+	 */
+	safetyCopy: string,
+};
 
 export type StorageUsage = {
 	usedBytes: number,

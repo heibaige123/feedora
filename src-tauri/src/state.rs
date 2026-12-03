@@ -26,7 +26,11 @@ pub fn init(app: &tauri::AppHandle) -> AppResult<AppState> {
         "database opened and migrated to the current version"
     );
 
-    let core = Arc::new(Core::new(Arc::clone(&db))?.with_icon_dir(data_dir.join("icons")));
+    let core = Arc::new(
+        Core::new(Arc::clone(&db))?
+            .with_icon_dir(data_dir.join("icons"))
+            .with_backup_dir(data_dir.join("backups")),
+    );
     match core.prune_logs(50) {
         Ok(0) => {}
         Ok(removed) => tracing::info!(removed, "pruned expired fetch logs"),

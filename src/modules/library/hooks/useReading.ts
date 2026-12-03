@@ -17,7 +17,8 @@ interface ReadingDeps {
   setDetail: Dispatch<SetStateAction<ArticleDetail | null>>;
   setFeeds: Dispatch<SetStateAction<FeedSummary[]>>;
   setError: Dispatch<SetStateAction<AppError | null>>;
-  relist: () => Promise<void>;
+  /** Reloads the current rows; `false` when a newer request superseded it. */
+  relist: () => Promise<boolean>;
 }
 
 export interface StarTarget {
