@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { Row } from './primitives';
+import { CONTROL_WIDTH, Row } from './primitives';
 import type { Transfer } from '@/modules/transfer';
 import type { BackupEntry, BackupProblem } from '@/shared/api/bindings';
 import { storageUsage } from '@/shared/api/api';
@@ -57,38 +57,38 @@ export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement 
           {t('settings.data.restore.empty')}
         </p>
       ) : (
-        <ul className="flex min-w-0 flex-col divide-y divide-border/70 rounded-lg border border-border/70">
-          {transfer.backups.map((entry) => (
-            <li key={entry.path} className="px-2.5 py-1.5">
-              {entry.problem === null ? (
-                <Row
-                  label={formatDateTime(entry.createdAt, locale)}
-                  description={t('settings.data.restore.entry', {
-                    feeds: entry.feeds,
-                    articles: entry.articles,
-                    size: formatBytes(entry.bytes, locale),
-                  })}
+        <div className="flex min-w-0 flex-col gap-2.5">
+          {transfer.backups.map((entry) =>
+            entry.problem === null ? (
+              <Row
+                key={entry.path}
+                label={formatDateTime(entry.createdAt, locale)}
+                description={t('settings.data.restore.entry', {
+                  feeds: entry.feeds,
+                  articles: entry.articles,
+                  size: formatBytes(entry.bytes, locale),
+                })}
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={CONTROL_WIDTH}
+                  disabled={transfer.busy}
+                  onClick={() => setPending(entry)}
                 >
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-w-20"
-                    disabled={transfer.busy}
-                    onClick={() => setPending(entry)}
-                  >
-                    {t('settings.data.restoreAction')}
-                  </Button>
-                </Row>
-              ) : (
-                <Row
-                  label={formatDateTime(entry.createdAt, locale)}
-                  description={t(PROBLEM_KEY[entry.problem])}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+                  {t('settings.data.restoreAction')}
+                </Button>
+              </Row>
+            ) : (
+              <Row
+                key={entry.path}
+                label={formatDateTime(entry.createdAt, locale)}
+                description={t(PROBLEM_KEY[entry.problem])}
+              />
+            ),
+          )}
+        </div>
       )}
 
       <AlertDialog

@@ -50,3 +50,29 @@ test('clearing the library asks first and reports what went', async ({ page }) =
   const calls = await callsOf(page);
   expect(calls.some((call) => call.cmd === 'storage_purge')).toBe(true);
 });
+
+test('every control in the data section shares one column', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  // The rail is a column of buttons too, so measure only the content pane.
+  const column = await dialog.evaluate((sheet) => {
+    const pane = sheet.querySelector('[data-slot="dialog-content"]') ?? sheet;
+    return (
+      Array.from(pane.querySelectorAll<HTMLElement>('[data-slot="select-trigger"], button'))
+        .filter((el) => el.closest('nav') === null)
+        .map((el) => {
+          const rect = el.getBoundingClientRect();
+          return { width: Math.round(rect.width), right: Math.round(rect.right) };
+        })
+        // The dialog's close button is 28px; every row control is 144.
+        .filter((box) => box.width > 100)
+    );
+  });
+
+  expect(column.length).toBeGreaterThan(4);
+  expect(new Set(column.map((box) => box.width)).size).toBe(1);
+  expect(new Set(column.map((box) => box.right)).size).toBe(1);
+});

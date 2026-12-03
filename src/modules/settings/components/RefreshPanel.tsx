@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-import { Dropdown, Row, Section } from './primitives';
+import { CONTROL_WIDTH, Dropdown, Row, Section } from './primitives';
 import { Input } from '@/shared/ui/input';
 import { useI18n } from '@/shared/i18n';
 import { MIN_REFRESH_MINUTES, maxCountFor } from '@/shared/lib/autoRefresh';
@@ -70,7 +70,9 @@ function IntervalRow({
   // unit and read as a second control. Arrow keys still step the value.
   return (
     <Row label={t('settings.refresh.interval')}>
-      <div className="flex h-7 w-36 shrink-0 items-center rounded-lg border border-input bg-transparent pr-2 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+      <div
+        className={`flex h-7 ${CONTROL_WIDTH} shrink-0 items-center rounded-lg border border-input bg-transparent pr-2 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30`}
+      >
         <Input
           type="number"
           inputMode="numeric"

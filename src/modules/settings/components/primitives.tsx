@@ -67,6 +67,10 @@ export function Toggle({ label, checked, onChange }: ToggleProps): ReactElement 
   return <Switch aria-label={label} size="sm" checked={checked} onCheckedChange={onChange} />;
 }
 
+/// Every control a settings row can place on its right shares this width, so the
+/// select, the number field and the action buttons form one column.
+export const CONTROL_WIDTH = 'w-36';
+
 interface DropdownProps<T extends string> {
   ariaLabel: string;
   options: { value: T; label: string }[];
@@ -92,7 +96,7 @@ export function Dropdown<T extends string>({
       <SelectTrigger
         size="sm"
         aria-label={ariaLabel}
-        className="h-7 w-36 shrink-0 rounded-lg! text-[13px]"
+        className={`h-7 ${CONTROL_WIDTH} shrink-0 rounded-lg! text-[13px]`}
       >
         <SelectValue />
       </SelectTrigger>

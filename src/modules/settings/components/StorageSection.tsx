@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { Dropdown, Row, Section } from './primitives';
+import { CONTROL_WIDTH, Dropdown, Row, Section } from './primitives';
 import { purgeStorage, setStorageLimit, storageUsage } from '@/shared/api/api';
 import type { StorageUsage } from '@/shared/api/bindings';
 import { toAppError } from '@/shared/api/ipc';
@@ -131,7 +131,7 @@ export function StorageSection({
           type="button"
           variant="outline"
           size="sm"
-          className="min-w-28"
+          className={CONTROL_WIDTH}
           disabled={removable === 0}
           onClick={() => setConfirmOpen(true)}
         >

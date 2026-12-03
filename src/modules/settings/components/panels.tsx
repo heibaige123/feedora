@@ -1,6 +1,6 @@
 import { useRef, type ReactElement } from 'react';
 
-import { BlockRow, Dropdown, Row, Section, Toggle } from './primitives';
+import { BlockRow, CONTROL_WIDTH, Dropdown, Row, Section, Toggle } from './primitives';
 import { RestoreList } from './RestoreList';
 import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
@@ -157,7 +157,6 @@ export function DataPanel({
 }): ReactElement {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
-  const actionWidth = 'min-w-28';
 
   return (
     <div className="flex flex-col gap-5">
@@ -186,7 +185,7 @@ export function DataPanel({
             type="button"
             variant="outline"
             size="sm"
-            className={actionWidth}
+            className={CONTROL_WIDTH}
             disabled={transfer.busy}
             onClick={() => void transfer.exportOpml()}
           >
@@ -212,7 +211,7 @@ export function DataPanel({
             type="button"
             variant="outline"
             size="sm"
-            className={actionWidth}
+            className={CONTROL_WIDTH}
             disabled={transfer.busy}
             onClick={() => fileInput.current?.click()}
           >
@@ -224,7 +223,7 @@ export function DataPanel({
             type="button"
             variant="outline"
             size="sm"
-            className={actionWidth}
+            className={CONTROL_WIDTH}
             disabled={transfer.busy}
             onClick={() => void transfer.backup()}
           >
