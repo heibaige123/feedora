@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Dropdown, Row, Section } from './primitives';
 import { Input } from '@/shared/ui/input';
 import { useI18n } from '@/shared/i18n';
-import { MIN_REFRESH_MINUTES, maxCountFor, refreshIntervalMinutes } from '@/shared/lib/autoRefresh';
+import { MIN_REFRESH_MINUTES, maxCountFor } from '@/shared/lib/autoRefresh';
 import type { RefreshUnit } from '@/shared/lib/autoRefresh';
 
 const UNIT_VALUES: readonly RefreshUnit[] = ['off', 'hour', 'day', 'week', 'minute'];
@@ -64,18 +64,12 @@ function IntervalRow({
   const { t } = useI18n();
 
   const suffix = t(UNIT_SUFFIX[unit], { count });
-  const minutes = refreshIntervalMinutes(unit, count) ?? MIN_REFRESH_MINUTES;
 
+  // The unit lives inside the field so this box is exactly as wide as the
+  // frequency `Dropdown` above it (`w-36`) and the two right edges line up.
   return (
-    <Row
-      label={t('settings.refresh.interval')}
-      description={t('settings.refresh.every', {
-        count,
-        unit: suffix,
-        minutes: t('settings.refresh.minutes', { count: minutes }),
-      })}
-    >
-      <div className="flex shrink-0 items-center gap-1.5">
+    <Row label={t('settings.refresh.interval')}>
+      <div className="flex h-7 w-36 shrink-0 items-center rounded-lg border border-input bg-transparent pr-2 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
         <Input
           type="number"
           inputMode="numeric"
@@ -84,14 +78,14 @@ function IntervalRow({
           step={1}
           value={String(count)}
           aria-label={t('settings.refresh.intervalInput', { unit: suffix })}
-          className="h-7 w-20 text-right text-[13px]! tabular-nums"
+          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-left text-[13px]! tabular-nums shadow-none focus-visible:ring-0 dark:bg-transparent"
           onChange={(event) => {
             const next = Number(event.target.value);
             if (!Number.isFinite(next) || next < 1) return;
             onCountChange(next);
           }}
         />
-        <span className="text-xs text-muted-foreground">{suffix}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span>
       </div>
     </Row>
   );

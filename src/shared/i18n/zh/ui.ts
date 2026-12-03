@@ -179,9 +179,6 @@ export const zhUi = {
   'settings.refresh.suffix.minute': '分钟',
   'settings.refresh.interval': '间隔',
   'settings.refresh.intervalInput': '刷新间隔（{unit}）',
-  'settings.refresh.every': '每 {count} {unit}刷新一次（{minutes}）',
-  'settings.refresh.minutes': '{count} 分钟',
-  'settings.refresh.minutes_one': '{count} 分钟',
 
   'settings.menuBar.title': '菜单栏',
   'settings.menuBar.showIcon': '在菜单栏显示图标',

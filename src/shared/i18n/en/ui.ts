@@ -186,9 +186,6 @@ export const enUi: Record<MessageKey, string> = {
   'settings.refresh.suffix.minute': 'min',
   'settings.refresh.interval': 'Interval',
   'settings.refresh.intervalInput': 'Refresh interval ({unit})',
-  'settings.refresh.every': 'Every {count} {unit} ({minutes})',
-  'settings.refresh.minutes': '{count} minutes',
-  'settings.refresh.minutes_one': '{count} minute',
 
   'settings.menuBar.title': 'Menu bar',
   'settings.menuBar.showIcon': 'Show the icon in the menu bar',

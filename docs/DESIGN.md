@@ -272,6 +272,8 @@ sections. Below 768px it becomes the full-screen sheet described under Layout.
 under a row: an explanation belongs to the confirmation dialog of the action it guards (clear, restore,
 mark every article read), not under every switch. A row may still carry data on the right (a size, a
 count, `schema v2`), and a list row carries its own summary (a snapshot's date, feeds, articles, size).
+A number with a unit keeps the unit inside the field's border, and that field is as wide as the select
+above it, so a column of controls shares one right edge.
 State-machine dialogs allow exactly one primary action per state and cannot be dismissed while working. Close is a
 28px ghost icon button, top-right.
 

@@ -104,7 +104,7 @@ test('OPML import opens the file picker and reports the summary', async ({ page 
   await expect(dialog.getByText(/^Imported 0 feeds/)).toBeVisible();
 });
 
-test('auto refresh frequency is converted to minutes in preferences', async ({ page }) => {
+test('auto refresh frequency and interval persist as preferences', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -114,9 +114,13 @@ test('auto refresh frequency is converted to minutes in preferences', async ({ p
   await expect(dialog.getByRole('spinbutton')).toHaveCount(0);
 
   await chooseOption(page, 'Auto refresh frequency', 'Hours');
-  const hours = dialog.getByRole('spinbutton', { name: 'Refresh interval (hour)' });
+  // The accessible name carries the unit, which changes with the count, so the
+  // locator is re-resolved rather than pinned to the singular label.
+  const hours = dialog.getByRole('spinbutton');
   await hours.fill('2');
-  await expect(dialog.getByText('Every 2 hours (120 minutes)')).toBeVisible();
+  await expect(hours).toHaveValue('2');
+  // The unit sits in the field itself, on the same baseline as the number.
+  await expect(dialog.getByText('hours', { exact: true })).toBeVisible();
 
   const stored = await page.evaluate(() => localStorage.getItem('feedora.preferences.v1'));
   expect(stored).toContain('"refreshUnit":"hour"');
@@ -162,8 +166,11 @@ test('the frequency menu drops below its trigger, inside the dialog, at the same
     });
 
   await expect.poll(async () => (await measured())?.gap).toBe(4);
-  expect(await measured()).toMatchObject({ popupWidth: 144, triggerWidth: 144, radius: '14px' });
-  expect((await measured())?.overflowRight).toBeLessThanOrEqual(0);
+  const box = await measured();
+  expect(box).toMatchObject({ triggerWidth: 144, radius: '14px' });
+  // Sub-pixel anchor widths round either way; one pixel is the whole tolerance.
+  expect(Math.abs((box?.popupWidth ?? 0) - (box?.triggerWidth ?? 0))).toBeLessThanOrEqual(1);
+  expect(box?.overflowRight).toBeLessThanOrEqual(0);
 });
 
 test('the settings dialog keeps its height across sections', async ({ page }) => {
