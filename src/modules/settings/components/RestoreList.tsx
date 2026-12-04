@@ -34,7 +34,11 @@ const PROBLEM_KEY: Record<BackupProblem, MessageKey> = {
 /// dropdown: a snapshot is identified by when it was written, not by a 28-character
 /// file name, and a file this build cannot read stays visible with its reason
 /// instead of hiding inside a menu.
-export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement {
+///
+/// With nothing on disk the whole block is absent: a "restore" heading over a
+/// sentence telling the reader to back up is a second label for the button already
+/// above it.
+export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement | null {
   const { t, locale } = useI18n();
   const [pending, setPending] = useState<BackupEntry | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BackupEntry | null>(null);
@@ -58,61 +62,57 @@ export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement 
     if (entry) void transfer.deleteBackup(entry.path);
   };
 
+  if (transfer.backups.length === 0) return null;
+
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Row label={t('settings.data.restore')} />
-      {transfer.backups.length === 0 ? (
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          {t('settings.data.restore.empty')}
-        </p>
-      ) : (
-        <div className="flex min-w-0 flex-col gap-2.5">
-          {transfer.backups.map((entry) =>
-            entry.problem === null ? (
-              <Row
-                key={entry.path}
-                label={formatDateTime(entry.createdAt, locale)}
-                description={t('settings.data.restore.entry', {
-                  feeds: entry.feeds,
-                  articles: entry.articles,
-                  size: formatBytes(entry.bytes, locale),
-                })}
-              >
-                <div className="flex shrink-0 items-center gap-1">
-                  <Hint label={t('settings.data.deleteBackup')}>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('settings.data.deleteBackup')}
-                      disabled={transfer.busy}
-                      onClick={() => setPendingDelete(entry)}
-                    >
-                      <IconDelete aria-hidden className="size-[15px]" />
-                    </Button>
-                  </Hint>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        {transfer.backups.map((entry) =>
+          entry.problem === null ? (
+            <Row
+              key={entry.path}
+              label={formatDateTime(entry.createdAt, locale)}
+              description={t('settings.data.restore.entry', {
+                feeds: entry.feeds,
+                articles: entry.articles,
+                size: formatBytes(entry.bytes, locale),
+              })}
+            >
+              <div className="flex shrink-0 items-center gap-1">
+                <Hint label={t('settings.data.deleteBackup')}>
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className={CONTROL_WIDTH}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('settings.data.deleteBackup')}
                     disabled={transfer.busy}
-                    onClick={() => setPending(entry)}
+                    onClick={() => setPendingDelete(entry)}
                   >
-                    {t('settings.data.restoreAction')}
+                    <IconDelete aria-hidden className="size-[15px]" />
                   </Button>
-                </div>
-              </Row>
-            ) : (
-              <Row
-                key={entry.path}
-                label={formatDateTime(entry.createdAt, locale)}
-                description={t(PROBLEM_KEY[entry.problem])}
-              />
-            ),
-          )}
-        </div>
-      )}
+                </Hint>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={CONTROL_WIDTH}
+                  disabled={transfer.busy}
+                  onClick={() => setPending(entry)}
+                >
+                  {t('settings.data.restoreAction')}
+                </Button>
+              </div>
+            </Row>
+          ) : (
+            <Row
+              key={entry.path}
+              label={formatDateTime(entry.createdAt, locale)}
+              description={t(PROBLEM_KEY[entry.problem])}
+            />
+          ),
+        )}
+      </div>
 
       <AlertDialog
         open={pending !== null}

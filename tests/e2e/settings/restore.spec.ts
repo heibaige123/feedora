@@ -40,7 +40,7 @@ test('a backup this build cannot read is listed with its reason and no action', 
   await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(1);
 });
 
-test('the empty state points at the backup button', async ({ page }) => {
+test('an empty backups folder shows no restore heading at all', async ({ page }) => {
   await openApp(page, baseFixtures);
   // A fresh install has no backups folder at all; the next navigation runs this
   // after the harness scripts, so the override wins.
@@ -54,8 +54,11 @@ test('the empty state points at the backup button', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Data' }).click();
 
-  await expect(dialog.getByText('No backups yet — back up first')).toBeVisible();
+  // Nothing to restore means no heading, no sentence and no button: the backup row
+  // above already carries the only action, and a second label for it reads as clutter.
+  await expect(dialog.getByText('Restore a backup')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Back up now' })).toBeVisible();
 });
 
 test('a snapshot can be deleted, but only after a confirmation that names it', async ({ page }) => {
@@ -71,7 +74,11 @@ test('a snapshot can be deleted, but only after a confirmation that names it', a
 
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(dialog.getByText('Backup deleted')).toBeVisible();
+  // The row goes and nothing is said about it: a sentence left under the list read as
+  // if the snapshot were still there. The remaining row proves the list was refreshed.
+  await expect(dialog.getByText('Feeds 2 · Articles 3 · 2 MB')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Written by a newer version — cannot be read')).toBeVisible();
 
   const calls = await callsOf(page);
   const deleted = calls.find((call) => call.cmd === 'backup_delete');

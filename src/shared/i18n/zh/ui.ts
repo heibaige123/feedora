@@ -246,7 +246,6 @@ export const zhUi = {
   'settings.data.backupNow': '立即备份',
   'settings.data.restore': '恢复备份',
 
-  'settings.data.restore.empty': '还没有备份，先点「立即备份」',
   'settings.data.restore.entry': '订阅 {feeds} · 文章 {articles} · {size}',
   'settings.data.restore.newer': '由更新的版本创建，无法读取',
   'settings.data.restore.unversioned': '不是有效的备份',
@@ -278,7 +277,6 @@ export const zhUi = {
 
   'settings.transfer.exported': '已导出 OPML：{path}',
   'settings.transfer.backedUp': '已备份数据库：{path}',
-  'settings.transfer.backupDeleted': '已删除这个备份',
   'settings.transfer.restored':
     '已恢复 {name}（订阅 {feeds} · 文章 {articles}）；替换前的资料库已另存为 {safety}',
   'settings.transfer.imported':

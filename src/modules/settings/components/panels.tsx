@@ -194,7 +194,11 @@ export function DataPanel({
         <Row label={t('settings.data.schema')} value={`schema v${appInfo?.schemaVersion ?? '—'}`} />
       </Section>
 
-      <StorageSection starredCount={counts?.starred ?? 0} onChanged={onStorageChanged} />
+      <StorageSection
+        starredCount={counts?.starred ?? 0}
+        refreshKey={transfer.storageRevision}
+        onChanged={onStorageChanged}
+      />
 
       <Section title={t('settings.data.export.title')}>
         <Row label={t('settings.data.opml')}>

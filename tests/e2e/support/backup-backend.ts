@@ -38,6 +38,10 @@ export function installBackupBackend(): void {
     if (Object.keys(args).length !== 1 || typeof args['path'] !== 'string') {
       throw `unknown args ${Object.keys(args).join(', ')}`;
     }
+    // The real command removes the file, so the next list must not still carry the
+    // row — the row's absence is the whole feedback for a delete.
+    const index = backups.findIndex((entry) => entry.path === args['path']);
+    if (index >= 0) backups.splice(index, 1);
     return null;
   };
   handlers['backup_restore'] = (args) => {

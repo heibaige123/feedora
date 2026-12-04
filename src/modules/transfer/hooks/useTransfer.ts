@@ -15,6 +15,10 @@ export interface Transfer {
   notice: string | null;
   error: string | null;
   backups: BackupEntry[];
+  /// Bumped after anything that rewrites the backups folder, so the storage
+  /// breakdown beside this panel re-reads it instead of describing a list that
+  /// has already changed.
+  storageRevision: number;
   exportOpml: () => Promise<void>;
   backup: () => Promise<void>;
   importOpmlFile: (file: File) => Promise<void>;
@@ -28,7 +32,10 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [backups, setBackups] = useState<BackupEntry[]>([]);
+  const [storageRevision, setStorageRevision] = useState(0);
   const { t } = useI18n();
+
+  const markStorageChanged = useCallback(() => setStorageRevision((revision) => revision + 1), []);
 
   const loadBackups = useCallback(async () => {
     try {
@@ -42,18 +49,23 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
     void loadBackups();
   }, [loadBackups]);
 
-  const run = useCallback(async (action: () => Promise<string>) => {
-    setBusy(true);
-    setNotice(null);
-    setError(null);
-    try {
-      setNotice(await action());
-    } catch (cause) {
-      setError(toAppError(cause).userMessage);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  /** `null` = the action needs no sentence, because the panel already shows it. */
+  const run = useCallback(
+    async (action: () => Promise<string | null>) => {
+      setBusy(true);
+      setNotice(null);
+      setError(null);
+      try {
+        setNotice(await action());
+        markStorageChanged();
+      } catch (cause) {
+        setError(toAppError(cause).userMessage);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [markStorageChanged],
+  );
 
   const exportOpml = useCallback(
     () => run(async () => t('settings.transfer.exported', { path: await commands.opmlExport() })),
@@ -99,6 +111,7 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
             safety: outcome.safetyCopy,
           }),
         );
+        markStorageChanged();
         await loadBackups();
         return true;
       } catch (cause) {
@@ -108,18 +121,20 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
         setBusy(false);
       }
     },
-    [loadBackups, onLibraryReplaced, t],
+    [loadBackups, markStorageChanged, onLibraryReplaced, t],
   );
 
+  // No sentence for a delete: the row leaving the list is the feedback, and a line
+  // left behind under an empty list reads as if the folder still held something.
   const deleteBackup = useCallback(
     async (path: string) => {
       await run(async () => {
         await api.backupDelete(path);
-        return t('settings.transfer.backupDeleted');
+        return null;
       });
       await loadBackups();
     },
-    [loadBackups, run, t],
+    [loadBackups, run],
   );
 
   return {
@@ -127,6 +142,7 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
     notice,
     error,
     backups,
+    storageRevision,
     exportOpml,
     backup,
     importOpmlFile,

@@ -255,7 +255,6 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.backupNow': 'Back up now',
   'settings.data.restore': 'Restore a backup',
 
-  'settings.data.restore.empty': 'No backups yet — back up first',
   'settings.data.restore.entry': 'Feeds {feeds} · Articles {articles} · {size}',
   'settings.data.restore.newer': 'Written by a newer version — cannot be read',
   'settings.data.restore.unversioned': 'Not a valid backup',
@@ -287,7 +286,6 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.transfer.exported': 'OPML exported: {path}',
   'settings.transfer.backedUp': 'Database backed up: {path}',
-  'settings.transfer.backupDeleted': 'Backup deleted',
   'settings.transfer.restored':
     'Restored {name} (feeds {feeds} · articles {articles}); the library it replaced is saved as {safety}',
   'settings.transfer.imported':

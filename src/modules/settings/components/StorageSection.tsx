@@ -40,9 +40,14 @@ function limitKey(limitBytes: number | null): string {
 
 export function StorageSection({
   starredCount,
+  refreshKey,
   onChanged,
 }: {
   starredCount: number;
+  /// Bumped by the transfer panel whenever the backups folder changed: this
+  /// breakdown counts that folder, so it has to re-read it rather than keep
+  /// saying "2 backups" beside a list that now says "none".
+  refreshKey: number;
   onChanged: () => void;
 }): ReactElement {
   const { t, locale } = useI18n();
@@ -55,7 +60,7 @@ export function StorageSection({
     void storageUsage()
       .then(setUsage)
       .catch((cause: unknown) => setError(toAppError(cause).userMessage));
-  }, []);
+  }, [refreshKey]);
 
   const current = usage === null ? null : limitKey(usage.limitBytes);
   const options = sizeOptions(locale, t('settings.data.storage.unlimited'));
