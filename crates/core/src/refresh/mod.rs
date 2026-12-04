@@ -1,6 +1,11 @@
 mod fetch;
+mod progress;
 mod store;
 
+pub use progress::RefreshListener;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::Instant;
 
 use feedora_db::repo::{self, FeedFetchSuccess};
@@ -9,7 +14,7 @@ use feedora_shared::{AppError, AppResult, now_utc_iso};
 use futures_util::stream::{self, StreamExt};
 
 use crate::Core;
-use crate::types::{RefreshResult, RefreshStatus};
+use crate::types::{RefreshProgress, RefreshResult, RefreshStatus};
 
 /// Three at a time: polite to sites we do not own, and low enough that the single
 /// SQLite connection is never what the batch waits on.
@@ -218,18 +223,35 @@ impl Core {
     pub async fn refresh_all(&self) -> AppResult<Vec<RefreshResult>> {
         let feeds = self.db.with_conn(repo::feeds::list)?;
         let now = now_utc_iso();
-        let due = feeds.into_iter().filter(|feed| {
-            !is_backing_off(
-                feed.last_status.as_deref(),
-                feed.next_fetch_at.as_deref(),
-                &now,
-            )
-        });
+        let due: Vec<_> = feeds
+            .into_iter()
+            .filter(|feed| {
+                !is_backing_off(
+                    feed.last_status.as_deref(),
+                    feed.next_fetch_at.as_deref(),
+                    &now,
+                )
+            })
+            .collect();
+        // Every feed of the run is announced before the first one starts, so the
+        // header can show `0/10` from the click rather than from the first answer.
+        let total = i32::try_from(due.len()).unwrap_or(i32::MAX);
+        let finished = Arc::new(AtomicI32::new(0));
+        for feed in &due {
+            self.notify_refresh(RefreshProgress::step(&feed.id, 0, total, true));
+        }
 
         let results = stream::iter(due)
-            .map(|feed| async move {
-                let result = self.refresh(&feed.id).await;
-                (feed, result)
+            .map(|feed| {
+                let finished = Arc::clone(&finished);
+                async move {
+                    let result = self.refresh(&feed.id).await;
+                    // The count is the number *finished*, so two lanes cannot both
+                    // claim the same step.
+                    let done = finished.fetch_add(1, Ordering::SeqCst) + 1;
+                    self.notify_refresh(RefreshProgress::step(&feed.id, done, total, false));
+                    (feed, result)
+                }
             })
             .buffer_unordered(REFRESH_CONCURRENCY)
             .map(|(feed, result)| match result {

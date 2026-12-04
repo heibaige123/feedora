@@ -9,7 +9,9 @@ use std::path::Path;
 use tauri::Manager;
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
-use platform::events::{ArticleBody, LibraryChanged, OpenSettings, TrayMarkAllRead};
+use platform::events::{
+    ArticleBody, LibraryChanged, OpenSettings, RefreshProgress, TrayMarkAllRead,
+};
 
 // Only the debug build writes bindings; a release build would flag this as dead code.
 #[cfg(debug_assertions)]
@@ -68,7 +70,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenSettings,
             TrayMarkAllRead,
             LibraryChanged,
-            ArticleBody
+            ArticleBody,
+            RefreshProgress
         ])
         .semantic_types(semantic_config())
         .disable_serde_phases()
@@ -101,6 +104,33 @@ fn start_desktop_services(app: &tauri::App, core: &feedora_core::Core) {
 
 #[cfg(not(desktop))]
 fn start_desktop_services(_app: &tauri::App, _core: &feedora_core::Core) {}
+
+/// Forwards batch-refresh steps to the window, and only to a window the reader can
+/// see: `close to tray` means nobody is watching, and a hidden run must not wake the
+/// webview once per feed.
+fn relay_refresh_progress(app: &tauri::App, core: &feedora_core::Core) {
+    let handle = app.handle().clone();
+    core.observe_refresh_progress(std::sync::Arc::new(
+        move |step: feedora_core::RefreshProgress| {
+            let visible = handle
+                .get_webview_window("main")
+                .and_then(|window| window.is_visible().ok())
+                .unwrap_or(false);
+            if !visible {
+                return;
+            }
+            let payload = RefreshProgress {
+                feed_id: step.feed_id,
+                done: step.done,
+                total: step.total,
+                running: step.running,
+            };
+            if let Err(error) = payload.emit(&handle) {
+                tracing::warn!(%error, "failed to emit a refresh progress event");
+            }
+        },
+    ));
+}
 
 /// Forwards every finished body fetch to the window. Registered on every platform,
 /// unlike the tray: a mobile reader waits for the same text.
@@ -165,6 +195,7 @@ pub fn run() {
             let core = std::sync::Arc::clone(&state.core);
             app.manage(state);
             relay_body_events(app, &core);
+            relay_refresh_progress(app, &core);
             start_desktop_services(app, &core);
             platform::menu::install(app.handle())?;
             Ok(())

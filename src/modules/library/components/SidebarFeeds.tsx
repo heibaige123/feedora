@@ -13,6 +13,7 @@ interface SidebarFeedsProps {
   groups: CategorySummary[];
   selection: Selection;
   feedErrors: Record<string, string>;
+  refreshingFeeds: string[];
   onSelect: (selection: Selection) => void;
   onEdit: (feed: FeedSummary) => void;
   onRemove: (feed: FeedSummary) => void;
@@ -40,6 +41,7 @@ export function SidebarFeeds({
   groups,
   selection,
   feedErrors,
+  refreshingFeeds,
   onSelect,
   onEdit,
   onRemove,
@@ -192,6 +194,7 @@ export function SidebarFeeds({
       key={feed.id}
       feed={feed}
       active={selection.kind === 'feed' && selection.feedId === feed.id}
+      refreshing={refreshingFeeds.includes(feed.id)}
       error={
         feedErrors[feed.id] ??
         (feed.lastStatus === 'error'

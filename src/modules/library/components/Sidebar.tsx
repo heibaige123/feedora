@@ -37,6 +37,8 @@ interface SidebarProps {
   loading: boolean;
   selection: Selection;
   feedErrors: Record<string, string>;
+  /** Feeds a batch refresh is working on right now. */
+  refreshingFeeds: string[];
   onSelect: (selection: Selection) => void;
   onAdd: () => void;
   onOpenSettings: () => void;
@@ -57,6 +59,7 @@ export function Sidebar({
   loading,
   selection,
   feedErrors,
+  refreshingFeeds,
   onSelect,
   onAdd,
   onOpenSettings,
@@ -184,6 +187,7 @@ export function Sidebar({
             groups={groups}
             selection={selection}
             feedErrors={feedErrors}
+            refreshingFeeds={refreshingFeeds}
             onSelect={onSelect}
             onEdit={onEditFeed}
             onRemove={onRemove}

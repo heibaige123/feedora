@@ -39,6 +39,7 @@ export const zhUi = {
   'articles.listLabel': '文章',
   'articles.openSidebar': '打开侧栏',
   'articles.sidebar': '侧栏',
+  'articles.refreshProgress': '{done}/{total}',
   'articles.refreshFeed': '刷新订阅',
   'articles.unreadOnly': '仅显示未读',
   'articles.markAllRead': '标记全部为已读',

@@ -43,6 +43,7 @@ export const enUi: Record<MessageKey, string> = {
   'articles.listLabel': 'Articles',
   'articles.openSidebar': 'Open sidebar',
   'articles.sidebar': 'Sidebar',
+  'articles.refreshProgress': '{done}/{total}',
   'articles.refreshFeed': 'Refresh feed',
   'articles.unreadOnly': 'Unread only',
   'articles.markAllRead': 'Mark all as read',

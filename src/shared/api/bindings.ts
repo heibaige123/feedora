@@ -97,6 +97,7 @@ export const events = {
 	feedoraArticleBody: makeEvent<ArticleBody, ArticleBody>("feedora://article-body"),
 	feedoraLibraryChanged: makeEvent<LibraryChanged, LibraryChanged>("feedora://library-changed"),
 	feedoraOpenSettings: makeEvent<OpenSettings, OpenSettings>("feedora://open-settings"),
+	feedoraRefreshProgress: makeEvent<RefreshProgress, RefreshProgress>("feedora://refresh-progress"),
 	feedoraTrayMarkAllRead: makeEvent<TrayMarkAllRead, TrayMarkAllRead>("feedora://tray-mark-all-read"),
 };
 
@@ -326,6 +327,17 @@ export type PreviewBounds = {
 export type PurgeOutcome = {
 	removed: number,
 	usage: StorageUsage,
+};
+
+/**
+ *  One step of a batch refresh. Emitted only while the window is visible: a run in the
+ *  tray has no counter to feed, and events cost a webview round trip each.
+ */
+export type RefreshProgress = {
+	feedId: string,
+	done: number,
+	total: number,
+	running: boolean,
 };
 
 export type RefreshResult = {

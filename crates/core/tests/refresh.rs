@@ -66,3 +66,57 @@ fn a_failed_fetch_marks_the_feed_and_backs_off() {
         "a feed inside its error backoff is skipped by a bulk refresh"
     );
 }
+
+#[test]
+fn a_bulk_refresh_announces_every_feed_and_every_finish() {
+    let db = Database::open_in_memory().expect("in-memory db");
+    db.migrate().expect("migrate");
+    db.with_conn(|conn| {
+        for index in 0..3 {
+            let id = format!("f{index}");
+            repo::feeds::insert(
+                conn,
+                &repo::NewFeed {
+                    id: id.clone(),
+                    url: format!("http://127.0.0.1:9/{index}.xml"),
+                    url_normalized: format!("http://127.0.0.1:9/{index}.xml"),
+                    site_url: None,
+                    title: id,
+                    description: None,
+                    icon_url: None,
+                    feed_type: "rss".into(),
+                    created_at: "2026-12-01T00:00:00.000Z".into(),
+                },
+            )?;
+        }
+        Ok(())
+    })
+    .expect("insert feeds");
+
+    let core = Core::new(Arc::new(db)).expect("core");
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    core.observe_refresh_progress(Arc::new(move |step| {
+        sink.lock().expect("progress lock").push(step);
+    }));
+
+    let runtime = tokio::runtime::Runtime::new().expect("runtime");
+    let results = runtime.block_on(core.refresh_all()).expect("refresh all");
+    assert_eq!(results.len(), 3, "every feed fails, none is skipped");
+
+    let steps = seen.lock().expect("progress lock");
+    assert_eq!(steps.len(), 6, "one start and one finish per feed");
+    let starts: Vec<_> = steps.iter().filter(|step| step.running).collect();
+    assert_eq!(starts.len(), 3);
+    assert!(starts.iter().all(|step| step.total == 3 && step.done == 0));
+    // The count is monotonic and reaches the total: three lanes finish out of order,
+    // so `done` is the only thing the header can sort of trust.
+    let mut finished: Vec<i32> = steps
+        .iter()
+        .filter(|step| !step.running)
+        .map(|step| step.done)
+        .collect();
+    finished.sort_unstable();
+    assert_eq!(finished, vec![1, 2, 3]);
+    assert!(steps.iter().all(|step| step.total == 3));
+}

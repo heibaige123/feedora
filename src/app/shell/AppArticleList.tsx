@@ -61,6 +61,7 @@ export const AppArticleList = memo(function AppArticleList({
       canToggleUnread={canToggleUnread}
       canMarkAllRead={canMarkAllRead}
       refreshing={library.refreshing}
+      refreshProgress={library.refreshProgress}
       onRefreshFeed={onRefreshFeed}
       onToggleUnreadOnly={onToggleUnreadOnly}
       onMarkAllRead={onMarkAllRead}

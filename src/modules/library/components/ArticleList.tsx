@@ -29,6 +29,8 @@ interface ArticleListProps {
   canToggleUnread: boolean;
   canMarkAllRead: boolean;
   refreshing: boolean;
+  /** `3/10` while a batch refresh runs; null when nothing is in flight. */
+  refreshProgress: { done: number; total: number } | null;
   onRefreshFeed: () => void;
   onToggleUnreadOnly: () => void;
   onMarkAllRead: () => void;
@@ -58,6 +60,7 @@ function ArticleListView({
   canToggleUnread,
   canMarkAllRead,
   refreshing,
+  refreshProgress,
   onRefreshFeed,
   onToggleUnreadOnly,
   onMarkAllRead,
@@ -126,6 +129,20 @@ function ArticleListView({
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={subtitle ?? title}>
           {title}
         </h1>
+        {/* A batch run is otherwise silent: ten feeds can take a minute and the only
+            sign was one glyph turning. The counter is the progress, and it leaves with
+            the last answer. */}
+        {refreshProgress === null ? null : (
+          <span
+            aria-live="polite"
+            className="shrink-0 text-[11px] text-muted-foreground tabular-nums"
+          >
+            {t('articles.refreshProgress', {
+              done: refreshProgress.done,
+              total: refreshProgress.total,
+            })}
+          </span>
+        )}
         <div className="flex shrink-0 items-center gap-0.5">
           {feed ? (
             <Hint label={t('articles.refreshFeed')}>

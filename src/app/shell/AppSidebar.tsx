@@ -44,6 +44,7 @@ export const AppSidebar = memo(function AppSidebar({
       loading={library.loading}
       selection={library.selection}
       feedErrors={library.feedErrors}
+      refreshingFeeds={library.refreshingFeeds}
       onSelect={onSelect}
       onAdd={onAdd}
       onOpenSettings={onOpenSettings}

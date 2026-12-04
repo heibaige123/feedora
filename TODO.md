@@ -24,7 +24,6 @@ more.
 
 | ID | Item | Size | Depends on |
 | --- | --- | --- | --- |
-| T03 | Refresh progress | M | — |
 | T07 | AI provider layer + secrets | L | — |
 | T08 | AI profiles + per-scenario bindings | M | T07 |
 | T09 | Real translation | M | T07, T08 |
@@ -42,21 +41,6 @@ more.
 ## P1 — close the promises the UI already makes
 
 ## P2 — product gaps
-
-### T03 · Refresh progress · M
-
-**Why** — a batch run is silent except for the current feed's spinning glyph; ten feeds can take a minute
-and the user cannot tell "working" from "stuck".
-
-**Do**
-
-- Emit progress from `refresh_all` (`crates/core/src/refresh/mod.rs:216`) as `app://progress` with a small
-  payload (feed id, done/total).
-- Per-feed state plus a `3/10` counter in the list header; no events emitted while the window is hidden in
-  the tray.
-
-**Done when** — a ten-feed run shows the live counter and per-row state; a hidden window produces no
-events; a cancelled/aborted run leaves no row stuck "refreshing".
 
 ## P3 — trust and docs
 

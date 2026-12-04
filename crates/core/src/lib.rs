@@ -21,11 +21,12 @@ use feedora_shared::{AppError, AppResult, now_utc_iso};
 
 pub use backup::{BackupEntry, BackupProblem, RestoreOutcome};
 pub use body::{BodyEvent, BodyFetched, BodyListener};
+pub use refresh::RefreshListener;
 pub use storage::{DEFAULT_STORAGE_LIMIT_BYTES, PurgeOutcome, StorageUsage};
 pub use subscribe::{MAX_SUBSCRIBE_INPUT_LEN, validate_input};
 pub use types::{
     AddResult, ArticleListResult, ArticleQuery, ArticleView, Candidate, CategorySummary,
-    DiscoverResult, FeedSummary, RefreshResult, RefreshStatus, TagRef, TagSummary,
+    DiscoverResult, FeedSummary, RefreshProgress, RefreshResult, RefreshStatus, TagRef, TagSummary,
 };
 
 /// "The article set changed" notification. The shell turns it into one debounced
@@ -46,6 +47,7 @@ pub struct Core {
     /// path must not race on the same page.
     bodies_in_flight: Mutex<HashSet<String>>,
     on_body: Mutex<Option<BodyListener>>,
+    pub(crate) on_refresh: Mutex<Option<RefreshListener>>,
 }
 
 impl Core {
@@ -59,6 +61,7 @@ impl Core {
             on_change: Mutex::new(None),
             bodies_in_flight: Mutex::new(HashSet::new()),
             on_body: Mutex::new(None),
+            on_refresh: Mutex::new(None),
         })
     }
 

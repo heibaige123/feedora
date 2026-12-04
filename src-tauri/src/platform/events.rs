@@ -27,3 +27,15 @@ pub struct ArticleBody {
     /// False when the fetch failed: the reader stops waiting and shows the excerpt.
     pub stored: bool,
 }
+
+/// One step of a batch refresh. Emitted only while the window is visible: a run in the
+/// tray has no counter to feed, and events cost a webview round trip each.
+#[derive(Clone, Serialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "feedora://refresh-progress")]
+#[serde(rename_all = "camelCase")]
+pub struct RefreshProgress {
+    pub feed_id: String,
+    pub done: i32,
+    pub total: i32,
+    pub running: bool,
+}

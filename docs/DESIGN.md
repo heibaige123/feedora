@@ -118,6 +118,8 @@ on release.
   A refresh in flight keeps full contrast (`focusableWhenDisabled`, so shadcn's `disabled:opacity-50`
   never lands), carries `aria-busy` and a progress cursor, and turns the glyph once every 2s: MingCute's
   refresh repeats every 180°, so the stock 1s spin reads as a 2 Hz flicker. Reduced motion fades it instead.
+  A batch run adds a `3/10` count right of the title (11px, tabular, muted) and puts the same turning
+  MingCute `loading-line` at 13px in each sidebar row the run is fetching — one animation, two places.
 - **Traffic-light inset.** macOS gives the leftmost bar 88px of left padding (`.titlebar-inset`);
   other platforms 12px.
 - **Reading column.** 44rem max-width, centered, `28px 32px 96px` padding (~43 CJK / ~89 Latin chars per

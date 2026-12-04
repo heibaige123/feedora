@@ -98,6 +98,32 @@ pub struct AddResult {
     pub warning: Option<String>,
 }
 
+/// One step of a batch refresh, for the list header's `3/10` and the row spinner.
+///
+/// `running` is what tells the two events apart: `true` when a feed starts, `false`
+/// when it has finished (either way), so a feed that failed still clears its spinner.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RefreshProgress {
+    pub feed_id: String,
+    /// How many feeds of this run have finished, including this one when `running`
+    /// is false.
+    pub done: i32,
+    pub total: i32,
+    pub running: bool,
+}
+
+impl RefreshProgress {
+    pub fn step(feed_id: &str, done: i32, total: i32, running: bool) -> Self {
+        Self {
+            feed_id: feed_id.to_string(),
+            done,
+            total,
+            running,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub enum RefreshStatus {

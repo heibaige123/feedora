@@ -26,6 +26,8 @@ export interface UseLibrary {
   listGeneration: number;
   unreadOnly: boolean;
   refreshing: boolean;
+  refreshingFeeds: string[];
+  refreshProgress: { done: number; total: number } | null;
   error: AppError | null;
   dismissError: () => void;
   feedErrors: Record<string, string>;

@@ -221,6 +221,8 @@ export function useLibrary(): UseLibrary {
       hasMore,
       loadingMore,
       refreshing: refresh.refreshing,
+      refreshingFeeds: refresh.refreshingFeeds,
+      refreshProgress: refresh.progress,
       error,
       dismissError,
       feedErrors: refresh.feedErrors,
