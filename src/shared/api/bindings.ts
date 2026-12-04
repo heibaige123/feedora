@@ -107,8 +107,6 @@ export type AppInfo = {
 	tauriVersion: string,
 	os: string,
 	arch: string,
-	dbPath: string,
-	schemaVersion: number,
 };
 
 /**

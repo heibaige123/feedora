@@ -68,7 +68,7 @@ test('selecting the entire shell yields no characters', async ({ page }) => {
   expect(selected).toBe(0);
 });
 
-test('inputs, database paths, and error reasons stay selectable for copying', async ({ page }) => {
+test('inputs stay selectable and the data panel shows no filesystem path', async ({ page }) => {
   await openApp(page, baseFixtures);
 
   await page.keyboard.press('Meta+n');
@@ -81,6 +81,7 @@ test('inputs, database paths, and error reasons stay selectable for copying', as
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Data' }).click();
-  await expect(dialog.getByText('Database location')).toBeVisible();
-  expect(await userSelect(dialog.locator('code'))).toBe('all');
+  await expect(dialog.getByText('Storage limit')).toBeVisible();
+  // The library path and schema version are internal: the panel never prints a path.
+  await expect(dialog.locator('code')).toHaveCount(0);
 });

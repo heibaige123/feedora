@@ -197,7 +197,6 @@ export function SettingsDialog({
             ) : null}
             {section === 'data' ? (
               <DataPanel
-                appInfo={appInfo}
                 counts={counts}
                 feedCount={feedCount}
                 transfer={transfer}

@@ -16,10 +16,29 @@ test('settings switch sections and the content follows', { tag: '@smoke' }, asyn
   await expect(dialog.getByText('List density')).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Data' }).click();
-  await expect(dialog.getByText('Database location')).toBeVisible();
+  await expect(dialog.getByText('Storage limit')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'About' }).click();
   await expect(dialog.getByText('This device only')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'GitHub' })).toBeVisible();
+});
+
+test('the about section links the repository', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+
+  await dialog.getByRole('button', { name: 'About' }).click();
+  await dialog.getByRole('button', { name: 'GitHub' }).click();
+
+  const calls = await callsOf(page);
+  expect(
+    calls.some(
+      (call) =>
+        call.cmd === 'plugin:opener|open_url' &&
+        call.args['url'] === 'https://github.com/heibaige123/feedora',
+    ),
+  ).toBe(true);
 });
 
 test('the licenses section lists direct dependencies and opens their homepages', async ({
@@ -237,7 +256,7 @@ test('narrow screens turn settings into a full-screen sheet with a horizontal na
   expect(panel?.width ?? 0).toBeGreaterThan(300);
 
   await dialog.getByRole('button', { name: 'Data' }).click();
-  await expect(dialog.getByText('Database location')).toBeVisible();
+  await expect(dialog.getByText('Storage limit')).toBeVisible();
   const scrolled = await dialog.locator('.overlay-scroll').boundingBox();
   expect((scrolled?.y ?? 0) + (scrolled?.height ?? 0)).toBeLessThanOrEqual(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

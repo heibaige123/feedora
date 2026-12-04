@@ -1,10 +1,12 @@
+import IconExternal from '~icons/mingcute/external-link-line';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
-import { BlockRow, CONTROL_WIDTH, Dropdown, Row, Section, Toggle } from './primitives';
+import { CONTROL_WIDTH, Dropdown, Row, Section, Toggle } from './primitives';
 import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
 import * as api from '@/shared/api/api';
 import { useI18n } from '@/shared/i18n';
+import { openExternal } from '@/shared/lib/open';
 import type { Transfer } from '@/modules/transfer';
 import { formatCount } from '@/shared/lib/format';
 import type {
@@ -16,6 +18,7 @@ import type {
 } from '@/shared/stores/preferences';
 import type { AppInfo, Counts } from '@/shared/api/bindings';
 
+const REPO_URL = 'https://github.com/heibaige123/feedora';
 const THEME_VALUES: readonly ThemeMode[] = ['system', 'light', 'dark'];
 const DENSITY_VALUES: readonly Density[] = ['comfortable', 'compact'];
 const LOCALE_VALUES: readonly LocalePreference[] = ['system', 'zh', 'en'];
@@ -143,13 +146,11 @@ export function ReadingPanel({
 }
 
 export function DataPanel({
-  appInfo,
   counts,
   feedCount,
   transfer,
   onStorageChanged,
 }: {
-  appInfo: AppInfo | null;
   counts: Counts | null;
   feedCount: number;
   transfer: Transfer;
@@ -185,12 +186,6 @@ export function DataPanel({
             count: feedCount,
           })}
         />
-        <BlockRow label={t('settings.data.dbPath')}>
-          <code className="block w-full rounded-md bg-muted/60 px-2 py-1.5 text-[11px] leading-relaxed break-all text-muted-foreground select-all">
-            {appInfo?.dbPath ?? t('common.loading')}
-          </code>
-        </BlockRow>
-        <Row label={t('settings.data.schema')} value={`schema v${appInfo?.schemaVersion ?? '—'}`} />
       </Section>
 
       <StorageSection
@@ -267,6 +262,18 @@ export function AboutPanel({ appInfo }: { appInfo: AppInfo | null }): ReactEleme
         value={`v${appInfo?.version ?? '—'}`}
       />
       <Row label={t('settings.about.privacy')} value={t('settings.about.localOnly')} />
+      <Row label={t('settings.about.source')}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={`${CONTROL_WIDTH} gap-1`}
+          onClick={() => void openExternal(REPO_URL)}
+        >
+          GitHub
+          <IconExternal className="size-[13px]" />
+        </Button>
+      </Row>
     </Section>
   );
 }

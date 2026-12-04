@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use feedora_core::Core;
@@ -9,7 +8,6 @@ use tauri::Manager;
 pub struct AppState {
     pub core: Arc<Core>,
     pub db: Arc<Database>,
-    pub db_path: PathBuf,
 }
 
 pub fn init(app: &tauri::AppHandle) -> AppResult<AppState> {
@@ -33,5 +31,5 @@ pub fn init(app: &tauri::AppHandle) -> AppResult<AppState> {
         Err(error) => tracing::warn!(error = %error.message, "Could not prune fetch logs"),
     }
 
-    Ok(AppState { core, db, db_path })
+    Ok(AppState { core, db })
 }

@@ -39,24 +39,6 @@ export function Row({ label, description, value, children }: RowProps): ReactEle
   );
 }
 
-interface BlockRowProps {
-  label: string;
-  hint?: string;
-  children: ReactNode;
-}
-
-export function BlockRow({ label, hint, children }: BlockRowProps): ReactElement {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <p className="text-[13px] leading-tight">{label}</p>
-        {hint ? <p className="shrink-0 text-[11px] text-muted-foreground">{hint}</p> : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 interface ToggleProps {
   label: string;
   checked: boolean;

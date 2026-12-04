@@ -137,8 +137,6 @@ export function installFakeBackend(state: Fixtures): void {
       tauriVersion: '2.13.0',
       os: 'macos',
       arch: 'aarch64',
-      dbPath: '/tmp/feedora-e2e/feedora.db',
-      schemaVersion: 2,
     }),
     feeds_list: () => {
       syncUnread();
