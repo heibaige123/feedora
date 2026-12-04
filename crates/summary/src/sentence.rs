@@ -1,8 +1,11 @@
 //! Sentence segmentation for Chinese and English prose.
 //!
-//! The plain text arrives from Readability through `to_plain_text`, so paragraphs
-//! are already collapsed into one line; every boundary this module finds is either
-//! a terminator or a paragraph break.
+//! The boundaries are UAX #29's (`unicode-segmentation`), which already handles the
+//! cases a hand-written period scanner gets wrong: decimals (`3.5`), abbreviations
+//! followed by a capital, and the CJK terminators `。！？`. Paragraph breaks stay a
+//! separate boundary because they end a sentence with no punctuation at all.
+
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::language::is_cjk;
 
@@ -11,63 +14,42 @@ use crate::language::is_cjk;
 /// truncation — selected sentences are never cut.
 const MAX_SENTENCE_CHARS: usize = 600;
 
-const CLOSERS: &[char] = &['”', '’', '」', '』', '）', ')', '"', '\'', '】', '》'];
-
 /// Splits text into sentences, dropping fragments that carry no prose (headings
 /// like "Share", captions, table cells, a lone "e.g.").
 #[must_use]
 pub fn split(text: &str) -> Vec<String> {
     let mut sentences = Vec::new();
-    let mut current = String::new();
-    let mut chars = text.chars().peekable();
-
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\n' | '\r' => flush(&mut current, &mut sentences),
-            '。' | '！' | '？' | '；' | '!' | '?' | ';' | '…' | '．' => {
-                current.push(ch);
-                while chars.peek().is_some_and(|next| CLOSERS.contains(next)) {
-                    if let Some(closer) = chars.next() {
-                        current.push(closer);
-                    }
-                }
-                flush(&mut current, &mut sentences);
-            }
-            '.' => {
-                current.push(ch);
-                // "3.5" and "v1.2" keep going: a terminator after a digit is a decimal.
-                let next = chars.peek().copied();
-                let boundary =
-                    next.is_none_or(|next| next.is_whitespace() || CLOSERS.contains(&next));
-                if boundary
-                    && !current
-                        .chars()
-                        .rev()
-                        .nth(1)
-                        .is_some_and(|prev| prev.is_ascii_digit())
-                {
-                    flush(&mut current, &mut sentences);
-                }
-            }
-            _ => {
-                current.push(ch);
-                if current.chars().count() >= MAX_SENTENCE_CHARS {
-                    flush(&mut current, &mut sentences);
+    for paragraph in text.split(['\n', '\r']) {
+        for sentence in paragraph.unicode_sentences() {
+            for chunk in chunks(sentence) {
+                let trimmed = chunk.trim();
+                if meaningful(trimmed) {
+                    sentences.push(trimmed.to_string());
                 }
             }
         }
     }
-
-    flush(&mut current, &mut sentences);
     sentences
 }
 
-fn flush(current: &mut String, out: &mut Vec<String>) {
-    let sentence = current.trim();
-    if meaningful(sentence) {
-        out.push(sentence.to_string());
+/// One sentence cut at the safety valve. Whole graphemes only, so a combining mark
+/// is never separated from its base character.
+fn chunks(sentence: &str) -> Vec<&str> {
+    if sentence.chars().count() <= MAX_SENTENCE_CHARS {
+        return vec![sentence];
     }
-    current.clear();
+    let mut out = Vec::new();
+    let mut rest = sentence;
+    while rest.chars().count() > MAX_SENTENCE_CHARS {
+        let cut = rest
+            .char_indices()
+            .nth(MAX_SENTENCE_CHARS)
+            .map_or(rest.len(), |(index, _)| index);
+        out.push(&rest[..cut]);
+        rest = &rest[cut..];
+    }
+    out.push(rest);
+    out
 }
 
 /// A sentence needs enough letters to carry meaning: eight CJK characters, or about

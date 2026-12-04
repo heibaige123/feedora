@@ -95,18 +95,11 @@ pub struct BodyEvent {
 
 impl Core {
     pub fn observe_bodies(&self, listener: BodyListener) {
-        *self
-            .on_body
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(listener);
+        *self.on_body.lock() = Some(listener);
     }
 
     fn notify_body(&self, event: &BodyEvent) {
-        let listener = self
-            .on_body
-            .lock()
-            .ok()
-            .and_then(|registered| registered.clone());
+        let listener = self.on_body.lock().clone();
         if let Some(listener) = listener {
             listener(event);
         }
@@ -243,19 +236,11 @@ impl Core {
     /// False when another task is already fetching this article: two fetches of the
     /// same page would race, and only one of them could report the outcome.
     fn begin_body_fetch(&self, article_id: &str) -> bool {
-        let mut busy = self
-            .bodies_in_flight
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        busy.insert(article_id.to_string())
+        self.bodies_in_flight.insert(article_id.to_string())
     }
 
     fn end_body_fetch(&self, article_id: &str) {
-        let mut busy = self
-            .bodies_in_flight
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        busy.remove(article_id);
+        self.bodies_in_flight.remove(article_id);
     }
 }
 

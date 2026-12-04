@@ -7,12 +7,11 @@ use feedora_api::{ApiConfig, ApiServer, RuntimeFiles};
 use feedora_core::Core;
 use feedora_db::Database;
 
-fn temp_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "feedora-api-lazy-{}-{}",
-        std::process::id(),
-        uuid::Uuid::new_v4().simple()
-    ))
+fn temp_dir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("feedora-api-lazy-")
+        .tempdir()
+        .expect("temp dir")
 }
 
 fn core() -> Arc<Core> {
@@ -39,9 +38,9 @@ fn published_port(path: &std::path::Path) -> u16 {
 #[tokio::test]
 async fn the_listener_opens_on_wake_and_closes_when_idle() {
     let dir = temp_dir();
-    let server = ApiServer::start(config(&dir), core(), "Feedora", "0.1.0").expect("server");
+    let server = ApiServer::start(config(dir.path()), core(), "Feedora", "0.1.0").expect("server");
     let endpoint_path = server.endpoint_path();
-    let files = RuntimeFiles::new(&dir);
+    let files = RuntimeFiles::new(dir.path());
     let task = tokio::spawn(server.run());
 
     assert!(!endpoint_path.exists(), "must stay closed until woken");
@@ -52,7 +51,7 @@ async fn the_listener_opens_on_wake_and_closes_when_idle() {
     );
 
     // Agents wake the app by writing this marker; the app never writes it itself.
-    std::fs::write(dir.join("wake"), "1").expect("wake");
+    std::fs::write(dir.path().join("wake"), "1").expect("wake");
     wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
     let port = published_port(&endpoint_path);
     let token = files.token().expect("token");
@@ -65,13 +64,12 @@ async fn the_listener_opens_on_wake_and_closes_when_idle() {
 
     wait_until(Duration::from_secs(5), || !endpoint_path.exists()).await;
     task.abort();
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn a_stale_endpoint_is_cleared_on_start() {
     let dir = temp_dir();
-    let files = RuntimeFiles::new(&dir);
+    let files = RuntimeFiles::new(dir.path());
     files.ensure_dir().expect("dir");
     files
         .publish(&feedora_api::Endpoint {
@@ -80,13 +78,12 @@ async fn a_stale_endpoint_is_cleared_on_start() {
         })
         .expect("stale endpoint");
 
-    let server = ApiServer::start(config(&dir), core(), "Feedora", "0.1.0").expect("server");
+    let server = ApiServer::start(config(dir.path()), core(), "Feedora", "0.1.0").expect("server");
 
     assert!(
         !server.endpoint_path().exists(),
         "a crash leaves an endpoint that points at a dead port"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
@@ -97,17 +94,17 @@ async fn a_taken_port_falls_back_to_a_free_one() {
         .expect("blocker");
     let taken = blocker.local_addr().expect("blocker addr").port();
 
-    let mut config = config(&dir);
+    let mut config = config(dir.path());
     config.port = taken;
     let server = ApiServer::start(config, core(), "Feedora", "0.1.0").expect("server");
     let endpoint_path = server.endpoint_path();
-    let files = RuntimeFiles::new(&dir);
+    let files = RuntimeFiles::new(dir.path());
     let task = tokio::spawn(server.run());
 
     // `run` seeds its comparison from the marker it finds on the first tick.
     tokio::time::sleep(Duration::from_millis(80)).await;
     // Agents wake the app by writing this marker; the app never writes it itself.
-    std::fs::write(dir.join("wake"), "1").expect("wake");
+    std::fs::write(dir.path().join("wake"), "1").expect("wake");
     wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
     let port = published_port(&endpoint_path);
     assert_ne!(port, taken, "the published endpoint must be the real port");
@@ -117,7 +114,6 @@ async fn a_taken_port_falls_back_to_a_free_one() {
 
     task.abort();
     drop(blocker);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 async fn http_get(port: u16, path: &str, token: &str) -> String {

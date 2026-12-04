@@ -16,7 +16,9 @@ use crate::tokenizer;
 
 /// Version stamp written next to cached summaries: bump it whenever the algorithm
 /// changes, because an old cache would otherwise keep serving the old output.
-pub const ALGORITHM: &str = "textrank-v1";
+/// Bumped when the text pipeline changes in a way that changes the selected
+/// sentences. v2: UAX #29 sentence boundaries and the ISO stopword lists.
+pub const ALGORITHM: &str = "textrank-v2";
 
 /// One summarization result.
 #[derive(Debug, Clone, PartialEq)]

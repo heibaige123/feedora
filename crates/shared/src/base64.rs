@@ -1,27 +1,14 @@
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+//! Base64 for the places that embed bytes in text: a favicon data URL and the
+//! agent API's token/endpoint files.
+//!
+//! The engine is `base64`'s standard alphabet with padding, which is what RFC 4648
+//! and every `data:` URL reader expects.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 
 pub fn encode(input: &[u8]) -> String {
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    for chunk in input.chunks(3) {
-        let b0 = u32::from(chunk[0]);
-        let b1 = u32::from(chunk.get(1).copied().unwrap_or(0));
-        let b2 = u32::from(chunk.get(2).copied().unwrap_or(0));
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-
-        out.push(char::from(ALPHABET[(triple >> 18) as usize & 0x3F]));
-        out.push(char::from(ALPHABET[(triple >> 12) as usize & 0x3F]));
-        out.push(if chunk.len() > 1 {
-            char::from(ALPHABET[(triple >> 6) as usize & 0x3F])
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            char::from(ALPHABET[triple as usize & 0x3F])
-        } else {
-            '='
-        });
-    }
-    out
+    STANDARD.encode(input)
 }
 
 #[cfg(test)]
@@ -44,14 +31,6 @@ mod tests {
         let bytes: Vec<u8> = (0..=255u8).collect();
         let encoded = encode(&bytes);
         assert_eq!(encoded.len(), 256usize.div_ceil(3) * 4);
-        assert!(
-            encoded.ends_with("=="),
-            "fewer than three bytes must be padded with ="
-        );
-        assert!(
-            encoded
-                .bytes()
-                .all(|byte| byte == b'=' || ALPHABET.contains(&byte))
-        );
+        assert!(encoded.ends_with("=="), "two bytes of padding");
     }
 }

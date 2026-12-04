@@ -10,8 +10,7 @@ license.workspace = true
 feedora-shared = { workspace = true }
 ammonia = { workspace = true }
 dom_smoothie = { workspace = true }
-ego-tree = { workspace = true }
-scraper = { workspace = true }
+html2text = { workspace = true }
 tracing = { workspace = true }
 unicode-segmentation = { workspace = true }
 

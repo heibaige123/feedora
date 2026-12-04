@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 jieba-rs = { workspace = true }
+stop-words = { workspace = true }
 unicode-segmentation = { workspace = true }
 
 [lints]

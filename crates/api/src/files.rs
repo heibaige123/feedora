@@ -72,17 +72,9 @@ impl RuntimeFiles {
         let body = serde_json::to_vec(endpoint).map_err(|source| {
             AppError::internal("Could not encode the agent endpoint").with_source(source)
         })?;
-        let temporary = self.dir.join(format!("{ENDPOINT_FILE}.tmp"));
-        write_private(&temporary, &body)?;
-        let target = self.endpoint_path();
-        // Windows refuses to rename onto an existing file, so clear the stale one first.
-        if fs::rename(&temporary, &target).is_err() {
-            let _ = fs::remove_file(&target);
-            fs::rename(&temporary, &target).map_err(|source| {
-                AppError::io("Could not publish the agent endpoint").with_source(source)
-            })?;
-        }
-        Ok(())
+        // Commit-in-place: a reader sees the previous endpoint or the new one, never a
+        // half-written file (and never a `.tmp` left behind by a crash).
+        write_private(&self.endpoint_path(), &body)
     }
 
     pub fn unpublish(&self) {
@@ -98,9 +90,10 @@ impl RuntimeFiles {
     }
 }
 
+/// Writes through `atomic-write-file`, so the agent never reads a half-written
+/// endpoint, and the file is created 0600 (the token is a bearer credential).
 fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    let mut options = atomic_write_file::OpenOptions::new();
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -109,7 +102,10 @@ fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let mut file = options.open(path).map_err(|source| {
         AppError::io("Could not write the agent API files").with_source(source)
     })?;
-    file.write_all(bytes)
+    file.write_all(bytes).map_err(|source| {
+        AppError::io("Could not write the agent API files").with_source(source)
+    })?;
+    file.commit()
         .map_err(|source| AppError::io("Could not write the agent API files").with_source(source))
 }
 
@@ -117,31 +113,29 @@ fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "feedora-api-{name}-{}-{}",
-            std::process::id(),
-            uuid::Uuid::new_v4().simple()
-        ))
+    fn temp_dir(name: &str) -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix(&format!("feedora-api-{name}-"))
+            .tempdir()
+            .expect("temp dir")
     }
 
     #[test]
     fn token_is_created_once_and_reused() {
         let dir = temp_dir("token");
-        let files = RuntimeFiles::new(&dir);
+        let files = RuntimeFiles::new(dir.path());
         files.ensure_dir().expect("dir");
         let first = files.token().expect("token");
         let second = files.token().expect("token");
         assert_eq!(first, second);
         assert_eq!(first.len(), 64);
         assert!(first.chars().all(|ch| ch.is_ascii_hexdigit()));
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn endpoint_round_trips_and_clears() {
         let dir = temp_dir("endpoint");
-        let files = RuntimeFiles::new(&dir);
+        let files = RuntimeFiles::new(dir.path());
         files.ensure_dir().expect("dir");
         files
             .publish(&Endpoint {
@@ -151,22 +145,20 @@ mod tests {
             .expect("publish");
         let raw = fs::read_to_string(files.endpoint_path()).expect("read endpoint");
         assert!(raw.contains("\"port\":4710"));
-        assert!(!dir.join(format!("{ENDPOINT_FILE}.tmp")).exists());
+        assert!(!dir.path().join(format!("{ENDPOINT_FILE}.tmp")).exists());
         files.unpublish();
         assert!(!files.endpoint_path().exists());
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn wake_marker_ignores_blank_files() {
         let dir = temp_dir("wake");
-        let files = RuntimeFiles::new(&dir);
+        let files = RuntimeFiles::new(dir.path());
         files.ensure_dir().expect("dir");
         assert!(files.wake_marker().is_none());
-        fs::write(dir.join(WAKE_FILE), "   \n").expect("blank wake");
+        fs::write(dir.path().join(WAKE_FILE), "   \n").expect("blank wake");
         assert!(files.wake_marker().is_none());
-        fs::write(dir.join(WAKE_FILE), "1").expect("touch");
+        fs::write(dir.path().join(WAKE_FILE), "1").expect("touch");
         assert_eq!(files.wake_marker().as_deref(), Some("1"));
-        let _ = fs::remove_dir_all(&dir);
     }
 }

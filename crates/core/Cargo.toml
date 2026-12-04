@@ -12,7 +12,10 @@ feedora-db = { workspace = true }
 feedora-feed = { workspace = true }
 feedora-shared = { workspace = true }
 feedora-summary = { workspace = true }
+atomic-write-file = { workspace = true }
+dashmap = { workspace = true }
 futures-util = { workspace = true }
+parking_lot = { workspace = true }
 quick-xml.workspace = true
 serde = { workspace = true }
 specta = { workspace = true }
@@ -23,6 +26,7 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 rusqlite = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

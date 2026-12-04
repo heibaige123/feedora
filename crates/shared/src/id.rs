@@ -22,13 +22,7 @@ pub fn validate_id(value: &str, label: &str) -> AppResult<()> {
 }
 
 pub fn sha256_hex(input: &str) -> String {
-    let digest = Sha256::digest(input.as_bytes());
-    let mut out = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        out.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0'));
-        out.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0'));
-    }
-    out
+    const_hex::encode(Sha256::digest(input.as_bytes()))
 }
 
 #[cfg(test)]

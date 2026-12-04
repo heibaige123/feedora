@@ -117,7 +117,16 @@ ESLint, Prettier, turbo, NativeWind.
   proxy (a proxy resolves names itself, so no address policy sees the real destination). Address policy at
   DNS time, for every client in `crates/feed`, is `pkix-net-guard`: `reqwest-ssrf-guard`, the 0.13 shape of
   the same idea, has no 0.12 release. It filters inside the resolver, which only works while
-  `dns_resolver` stays attached and `.no_proxy()` stays on the builder.
+  `dns_resolver` stays attached and `.no_proxy()` stays on the builder. That crate has no redirect
+  policy, so `FeedClient` carries its own `Policy::custom`: every hop is re-checked against
+  `ensure_public_url` and the hop limit is ours.
+
+- **Text plumbing is borrowed, not written.** `quick-xml` (feed repair, OPML), `html2text`
+  (HTML → plain text, with `TrivialDecorator` so headings stay undecorated), `mime` + `infer`
+  (content types, image magic), `base64`/`const-hex`, `parking_lot`/`dashmap` (no poison
+  branches, a concurrent in-flight set), `atomic-write-file` (runtime files, icon cache),
+  `tower-http` (`TraceLayer` on the agent API), `tempfile` (test scratch dirs) and
+  `stop-words` (summarizer lists). Each replaced a hand-rolled copy; keep it that way.
 
 - **Icons, two layers** (ADR A29): business icons are Iconify through unplugin-icons, MingCute by default
   (`~icons/mingcute/star-line`, `-fill` for filled). When no MingCute glyph says the thing, take another
@@ -268,7 +277,7 @@ the window chrome, or the fake backend.
 | Writing narrow-screen branches as `max-[767px]:` | Tailwind 4 compiles it to `(width < 767px)`, so at 767 nothing applies. Use `max-md:` / `md:`. The three-pane states are JS (`useViewportWidth` + `lib/layout`'s `SIDEBAR_DRAWER_MAX_WIDTH` / `THREE_PANE_MIN_WIDTH`) and must change together with `ReaderColumn`'s `min-[1080px]:` |
 | All shortcuts dead inside the body iframe | keydown does not cross documents. Forward only j/k/?/Esc from a listener the parent attaches to the body document (`src/modules/reader/lib/readerKeys.ts`); that listener only runs because the body sandbox has `allow-scripts` (§4.9). `tests/e2e/shell/keyboard.spec.ts` |
 | `os-theme-none` for OverlayScrollbars | Its CSS is `display: none !important` — the thumb vanishes. Use `os-theme-dark` and map `--os-*` to `--scrollbar-*` in an unlayered `.overlay-scroll .os-scrollbar` rule (layered loses to the library's `--os-size: 0`) |
-| Assuming SSRF is covered by pre-request validation | The real address appears at DNS time: `pkix_net_guard::GuardedAsyncResolver` must sit on `dns_resolver`, `.no_proxy()` must stay (a proxy resolving names itself disables the policy), and every redirect hop is re-validated by hand (`FeedClient` uses `Policy::none` + `final_url`). A literal address never reaches the resolver, so `ensure_public_url` checks literals itself |
+| Assuming SSRF is covered by pre-request validation | The real address appears at DNS time: `pkix_net_guard::GuardedAsyncResolver` must sit on `dns_resolver`, `.no_proxy()` must stay (a proxy resolving names itself disables the policy), and every redirect hop is re-validated by `FeedClient`'s `reqwest::redirect::Policy::custom` (`public_redirects`). A literal address never reaches the resolver, so `ensure_public_url` checks literals itself |
 | `tauri-plugin-http` with its default features | The defaults add `cookies` (a jar written to the app cache dir) and `system-proxy`. `default-features = false`, and `plugins.http.scopeRedirects` must be `true` — otherwise one 302 from an allowed host lands the response from a URL the scope denies. `pnpm lint:rules` checks both |
 | Editing an applied migration, even a comment | Checksums are verified at startup and startup fails. Migrations are immutable: new migration for schema changes; repair checksums only when the schema is known unchanged |
 

@@ -32,6 +32,36 @@ tracing-subscriber = { version = "0.3", features = ["fmt"] }
 tracing-appender = "0.2"
 
 feed-rs = "3.1"
+# Base64 for the favicon data URL and the JSON envelope of the agent endpoint: the
+# RFC 4648 table and its padding rules are not worth owning.
+base64 = "0.22"
+# Hex for sha256 ids. `const-hex` is the maintained encoder with no `unsafe`.
+const-hex = "1"
+# Content-Type parsing (charset, feed MIME) instead of splitting on ';' by hand.
+mime = "0.3"
+# Image magic bytes for favicons: a site can declare any type it likes.
+infer = "0.22"
+# HTML to plain text for excerpts and summarizer input. It owns the block-level
+# spacing and the script/style skipping that used to live in `article::text`.
+html2text = "0.17"
+# One lock type without poisoning: a panicking task must not turn every later
+# read of the library into an error.
+parking_lot = "0.12"
+# In-flight article-body fetches: a concurrent set with no outer mutex.
+dashmap = "6"
+# Constant-time token comparison for the agent API.
+subtle = "2"
+# Temp-file-then-rename for runtime files and the icon cache, mode 0600 included.
+atomic-write-file = "0.3"
+# Scratch directories for tests: pid-stamped names collide across parallel suites.
+tempfile = "3"
+# Request spans for the agent API. Its token/write guards stay ours; this only
+# wraps the router in `TraceLayer`.
+tower-http = { version = "0.6", default-features = false, features = ["trace"] }
+# Stopword lists (ISO): two hand-maintained arrays became two lookups.
+stop-words = "0.10"
+# base64 0.22, parking_lot 0.12 and tower-http 0.6 are the versions reqwest and
+# html5ever already carry, so none of them adds a second copy to the binary.
 # 0.12, not 0.13: `tauri-plugin-http` 2.x accepts only reqwest 0.12, and one HTTP
 # stack in the binary is worth more than the newer release. `rustls-tls-webpki-roots`
 # is the 0.12 name of the pair 0.13 calls `rustls` + `webpki-roots`.
@@ -53,14 +83,13 @@ unicode-segmentation = "1"
 # Chinese word segmentation for the summarizer: an embedded dictionary, no model
 # files and no runtime service. MIT, same family as the rest of the text stack.
 jieba-rs = "0.7"
-quick-xml = "0.42"
+quick-xml = { version = "0.42", features = ["serialize"] }
 ammonia = "4.2"
 dom_smoothie = "0.20"
 # Article bodies are stored gzipped: sanitised HTML compresses about 4x, and the
 # backend is miniz_oxide, so desktop and mobile build the same pure-Rust code.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 scraper = { version = "0.29", default-features = false }
-ego-tree = "0.11"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
 # Loopback agent API. axum carries the HTTP/1 server and JSON extractors; tower's
 # `util` feature is test-only (`oneshot` against the router without a socket).

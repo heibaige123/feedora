@@ -13,18 +13,11 @@ impl Core {
     /// whether anyone is watching (a tray-hidden window emits nothing) is the shell's
     /// business, not this callback's.
     pub fn observe_refresh_progress(&self, listener: RefreshListener) {
-        *self
-            .on_refresh
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(listener);
+        *self.on_refresh.lock() = Some(listener);
     }
 
     pub(crate) fn notify_refresh(&self, progress: RefreshProgress) {
-        let listener = self
-            .on_refresh
-            .lock()
-            .ok()
-            .and_then(|registered| registered.clone());
+        let listener = self.on_refresh.lock().clone();
         if let Some(listener) = listener {
             listener(progress);
         }

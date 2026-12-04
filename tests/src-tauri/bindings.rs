@@ -6,12 +6,9 @@ use std::path::PathBuf;
 const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/shared/api/bindings.ts");
 
 fn generate() -> String {
-    let dir = std::env::temp_dir().join(format!("feedora-bindings-{}", std::process::id()));
-    fs::create_dir_all(&dir).expect("create temp dir");
-    feedora_app_lib::export_bindings(&dir).expect("export TypeScript bindings");
-    let generated = fs::read_to_string(dir.join("bindings.ts")).expect("read generated bindings");
-    let _ = fs::remove_dir_all(&dir);
-    generated
+    let dir = tempfile::tempdir().expect("temp dir");
+    feedora_app_lib::export_bindings(dir.path()).expect("export TypeScript bindings");
+    fs::read_to_string(dir.path().join("bindings.ts")).expect("read generated bindings")
 }
 
 #[test]

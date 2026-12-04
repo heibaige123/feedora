@@ -10,15 +10,11 @@ use feedora_db::Database;
 
 #[tokio::test]
 async fn the_python_skill_wakes_and_reads() {
-    let dir = std::env::temp_dir().join(format!(
-        "feedora-skill-{}-{}",
-        std::process::id(),
-        uuid::Uuid::new_v4().simple()
-    ));
+    let dir = tempfile::tempdir().expect("temp dir");
     let db = Database::open_in_memory().expect("db");
     db.migrate().expect("migrate");
     let core = Arc::new(Core::new(Arc::new(db)).expect("core"));
-    let mut config = ApiConfig::new(&dir);
+    let mut config = ApiConfig::new(dir.path());
     config.port = 0;
     let server = ApiServer::start(config, core, "Feedora", "9.9.9").expect("server");
     let task = tokio::spawn(server.run());
@@ -29,11 +25,10 @@ async fn the_python_skill_wakes_and_reads() {
     if probe.map(|output| !output.status.success()).unwrap_or(true) {
         eprintln!("skipping: python3 is not available");
         task.abort();
-        let _ = std::fs::remove_dir_all(&dir);
         return;
     }
 
-    let home = dir.clone();
+    let home = dir.path().to_path_buf();
     let output = tokio::task::spawn_blocking(move || {
         Command::new("python3")
             .arg(&script)
@@ -54,5 +49,4 @@ async fn the_python_skill_wakes_and_reads() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("\"version\": \"9.9.9\""), "{stdout}");
     task.abort();
-    let _ = std::fs::remove_dir_all(&dir);
 }

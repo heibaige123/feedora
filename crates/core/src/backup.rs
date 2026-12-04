@@ -322,15 +322,11 @@ fn prune_regular_backups(dir: &Path) {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_nanos())
-            .unwrap_or_default();
-        std::env::temp_dir().join(format!(
-            "feedora-backup-unit-{name}-{}-{stamp}",
-            std::process::id()
-        ))
+    fn temp_dir(name: &str) -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix(&format!("feedora-backup-unit-{name}-"))
+            .tempdir()
+            .expect("temp dir")
     }
 
     #[test]
@@ -367,20 +363,19 @@ mod tests {
     #[test]
     fn pruning_keeps_the_newest_snapshots() {
         let dir = temp_dir("prune");
-        fs::create_dir_all(&dir).expect("temp dir");
         let names: Vec<String> = (1..=MAX_BACKUPS + 2)
             .map(|index| format!("feedora-202612{:02}-000000000.db", index))
             .collect();
         let safety = "feedora-pre-restore-20261201-000000000.db".to_string();
         for name in names.iter().chain(std::iter::once(&safety)) {
-            fs::write(dir.join(name), b"x").expect("write fixture");
+            fs::write(dir.path().join(name), b"x").expect("write fixture");
         }
 
-        prune_regular_backups(&dir);
+        prune_regular_backups(dir.path());
 
         let kept: Vec<String> = names
             .into_iter()
-            .filter(|name| dir.join(name).exists())
+            .filter(|name| dir.path().join(name).exists())
             .collect();
         assert_eq!(kept.len(), MAX_BACKUPS, "kept: {kept:?}");
         assert!(
@@ -388,9 +383,8 @@ mod tests {
             "the oldest snapshot goes first"
         );
         assert!(
-            dir.join(&safety).exists(),
+            dir.path().join(&safety).exists(),
             "the safety copy of a restore is never pruned"
         );
-        fs::remove_dir_all(&dir).expect("clean temp dir");
     }
 }

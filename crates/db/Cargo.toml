@@ -8,8 +8,8 @@ license.workspace = true
 
 [dependencies]
 feedora-shared = { workspace = true }
-rusqlite = { workspace = true }
 flate2 = { workspace = true }
+rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 specta = { workspace = true }
@@ -17,6 +17,7 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 rusqlite = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

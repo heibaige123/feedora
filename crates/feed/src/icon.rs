@@ -25,27 +25,15 @@ pub enum IconLookup {
 }
 
 pub fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
-    let starts = |signature: &[u8]| bytes.starts_with(signature);
-
-    if starts(b"\x89PNG\r\n\x1a\n") {
-        return Some("image/png");
+    let kind = infer::get(bytes)?;
+    let mime = kind.mime_type();
+    // `infer` names the legacy icon format `image/vnd.microsoft.icon`; the reader
+    // and the `data:` URL have always used `image/x-icon`, so keep that spelling.
+    match mime {
+        "image/vnd.microsoft.icon" => Some("image/x-icon"),
+        other if other.starts_with("image/") => Some(other),
+        _ => None,
     }
-    if starts(b"\x00\x00\x01\x00") {
-        return Some("image/x-icon");
-    }
-    if starts(b"GIF87a") || starts(b"GIF89a") {
-        return Some("image/gif");
-    }
-    if starts(b"\xff\xd8\xff") {
-        return Some("image/jpeg");
-    }
-    if starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        return Some("image/webp");
-    }
-    if starts(b"BM") {
-        return Some("image/bmp");
-    }
-    None
 }
 
 pub fn extract_icon_links(html: &str, base: &str) -> Vec<String> {

@@ -1,4 +1,4 @@
-use std::sync::MutexGuard;
+use parking_lot::MutexGuard;
 
 use feedora_db::repo;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
@@ -180,9 +180,7 @@ impl Core {
     }
 
     fn lock_storage(&self) -> MutexGuard<'_, ()> {
-        self.storage_lock
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
+        self.storage_lock.lock()
     }
 
     /// `remember` decides whether the deleted (feed, entry key) pairs become

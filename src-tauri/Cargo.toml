@@ -20,17 +20,21 @@ feedora-core.workspace = true
 feedora-db.workspace = true
 feedora-shared.workspace = true
 feedora-summary.workspace = true
+parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+specta-typescript.workspace = true
 specta.workspace = true
-tauri-specta.workspace = true
-tauri.workspace = true
 tauri-plugin-http.workspace = true
 tauri-plugin-opener.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
+tauri-specta.workspace = true
+tauri.workspace = true
 tracing-appender.workspace = true
-specta-typescript.workspace = true
+tracing-subscriber.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [[test]]
 name = "request_validation"

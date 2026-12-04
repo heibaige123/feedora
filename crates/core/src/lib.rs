@@ -11,8 +11,11 @@ pub mod summary;
 pub mod taxonomy;
 pub mod types;
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use dashmap::DashSet;
+use parking_lot::Mutex;
 
 use feedora_db::Database;
 use feedora_db::repo;
@@ -45,7 +48,7 @@ pub struct Core {
     on_change: Mutex<Option<ChangeListener>>,
     /// Articles whose body is being fetched right now; the prefetch and the open
     /// path must not race on the same page.
-    bodies_in_flight: Mutex<HashSet<String>>,
+    bodies_in_flight: DashSet<String>,
     on_body: Mutex<Option<BodyListener>>,
     pub(crate) on_refresh: Mutex<Option<RefreshListener>>,
 }
@@ -59,7 +62,7 @@ impl Core {
             backup_dir: None,
             storage_lock: Mutex::new(()),
             on_change: Mutex::new(None),
-            bodies_in_flight: Mutex::new(HashSet::new()),
+            bodies_in_flight: DashSet::new(),
             on_body: Mutex::new(None),
             on_refresh: Mutex::new(None),
         })
@@ -67,18 +70,11 @@ impl Core {
 
     /// Registers the one listener that cares about writes (today: the menu-bar badge).
     pub fn observe_changes(&self, listener: ChangeListener) {
-        *self
-            .on_change
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(listener);
+        *self.on_change.lock() = Some(listener);
     }
 
     pub(crate) fn notify_changes(&self) {
-        let listener = self
-            .on_change
-            .lock()
-            .ok()
-            .and_then(|registered| registered.clone());
+        let listener = self.on_change.lock().clone();
         if let Some(listener) = listener {
             listener();
         }

@@ -8,6 +8,7 @@ use axum::Router;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::middleware;
 use axum::routing::get;
+use tower_http::trace::TraceLayer;
 
 use crate::ApiState;
 use crate::auth;
@@ -25,6 +26,9 @@ pub fn router(state: ApiState) -> Router {
         .merge(transfer::routes())
         .route("/api", get(index))
         .fallback(not_found)
+        // One span per request: method, path, status and latency in the rotating log.
+        // The token and write guards stay below it and keep their own messages.
+        .layer(TraceLayer::new_for_http())
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         // Layer order is outer to inner: the token first, then the write switch, so a
         // request without the token cannot probe whether writes are enabled.

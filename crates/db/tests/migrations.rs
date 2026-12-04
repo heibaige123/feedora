@@ -80,15 +80,8 @@ fn empty_database_migrates_to_latest() {
 
 #[test]
 fn open_creates_parent_directory() {
-    let root = std::env::temp_dir().join(format!(
-        "feedora-db-test-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system time before UNIX epoch")
-            .as_nanos()
-    ));
-    let path = root.join("nested").join("feedora.db");
+    let root = tempfile::tempdir().expect("temp dir");
+    let path = root.path().join("nested").join("feedora.db");
 
     let db = Database::open(&path).expect("open on-disk db");
     db.migrate().expect("migrate");
@@ -99,7 +92,6 @@ fn open_creates_parent_directory() {
     );
 
     drop(db);
-    std::fs::remove_dir_all(&root).expect("remove temp dir");
 }
 
 #[test]
@@ -253,14 +245,8 @@ fn foreign_keys_are_enforced() {
 #[test]
 fn snapshot_writes_a_readable_copy() {
     let db = migrated_db();
-    let target = std::env::temp_dir().join(format!(
-        "feedora-snapshot-{}-{}.db",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system time before UNIX epoch")
-            .as_nanos()
-    ));
+    let root = tempfile::tempdir().expect("temp dir");
+    let target = root.path().join("snapshot.db");
 
     db.snapshot(&target).expect("write snapshot");
 
@@ -271,5 +257,4 @@ fn snapshot_writes_a_readable_copy() {
     );
 
     drop(copy);
-    std::fs::remove_file(&target).expect("remove snapshot");
 }

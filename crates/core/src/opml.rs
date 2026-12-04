@@ -1,78 +1,44 @@
 use std::collections::HashMap;
+use std::io;
 
 use feedora_db::repo::{self, NewFeed};
 use feedora_shared::{AppError, AppResult, new_id, normalize_http_url, now_utc_iso};
-use quick_xml::Reader;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesDecl, BytesText, Event};
+use quick_xml::{Reader, Writer};
 
 use crate::Core;
-use crate::types::ImportSummary;
+use crate::types::{ImportSummary, TagRef};
 
-const TAG_NS: &str = "xmlns:feedora=\"https://feedora.app/ns/opml\"";
+/// The namespace our own `feedora:tags` attribute lives in: an OPML reader that
+/// does not know it ignores the attribute instead of refusing the file.
+const TAG_NS: &str = "https://feedora.app/ns/opml";
 
 impl Core {
     pub fn export_opml(&self) -> AppResult<String> {
         let (categories, feeds) = self
             .db
             .with_conn(|conn| Ok((repo::categories::list(conn)?, repo::feeds::list(conn)?)))?;
+        let tags: HashMap<String, Vec<TagRef>> = feeds
+            .iter()
+            .map(|feed| Ok((feed.id.clone(), self.feed_tags(&feed.id)?)))
+            .collect::<AppResult<_>>()?;
 
-        let mut out = String::with_capacity(4096);
-        out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        out.push_str(&format!("<opml version=\"2.0\" {TAG_NS}>\n"));
-        out.push_str("  <head>\n    <title>Feedora subscriptions</title>\n");
-        out.push_str(&format!(
-            "    <dateCreated>{}</dateCreated>\n",
-            now_utc_iso()
-        ));
-        out.push_str("  </head>\n  <body>\n");
+        // The writer owns escaping and quoting, so a title with `&` or a URL with
+        // `"` cannot produce a file that no reader will open.
+        let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+        writer
+            .write_event(Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)))
+            .map_err(write_error)?;
+        writer
+            .create_element("opml")
+            .with_attribute(("version", "2.0"))
+            .with_attribute(("xmlns:feedora", TAG_NS))
+            .write_inner_content(|writer| write_document(writer, &categories, &feeds, &tags))
+            .map_err(write_error)?;
 
-        for category in &categories {
-            out.push_str(&format!(
-                "    <outline text=\"{}\">\n",
-                escape(&category.name)
-            ));
-            for feed in feeds
-                .iter()
-                .filter(|f| f.category_id.as_deref() == Some(&category.id))
-            {
-                out.push_str(&self.feed_outline(feed, "      ")?);
-            }
-            out.push_str("    </outline>\n");
-        }
-        for feed in feeds.iter().filter(|f| f.category_id.is_none()) {
-            out.push_str(&self.feed_outline(feed, "    ")?);
-        }
-
-        out.push_str("  </body>\n</opml>\n");
-        Ok(out)
-    }
-
-    fn feed_outline(&self, feed: &repo::FeedRow, indent: &str) -> AppResult<String> {
-        let tags = self.feed_tags(&feed.id)?;
-        let tag_attr = if tags.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " feedora:tags=\"{}\"",
-                escape(
-                    &tags
-                        .iter()
-                        .map(|t| t.name.clone())
-                        .collect::<Vec<_>>()
-                        .join(",")
-                )
-            )
-        };
-        let html = feed
-            .site_url
-            .as_deref()
-            .map(|url| format!(" htmlUrl=\"{}\"", escape(url)))
-            .unwrap_or_default();
-        Ok(format!(
-            "{indent}<outline type=\"rss\" text=\"{title}\" title=\"{title}\" xmlUrl=\"{url}\"{html}{tag_attr}/>\n",
-            title = escape(&feed.title),
-            url = escape(&feed.url_normalized),
-        ))
+        String::from_utf8(writer.into_inner()).map_err(|source| {
+            AppError::internal("The OPML export is not valid UTF-8").with_source(source)
+        })
     }
 
     pub fn import_opml(&self, xml: &str) -> AppResult<ImportSummary> {
@@ -174,6 +140,87 @@ impl Core {
 
         (imported, skipped)
     }
+}
+
+/// Head, body, groups and ungrouped feeds. Split out of `export_opml` only to keep
+/// each function inside the house line limit.
+fn write_document(
+    writer: &mut Writer<Vec<u8>>,
+    categories: &[repo::CategoryRow],
+    feeds: &[repo::FeedRow],
+    tags: &HashMap<String, Vec<TagRef>>,
+) -> io::Result<()> {
+    writer
+        .create_element("head")
+        .write_inner_content(|writer| {
+            writer
+                .create_element("title")
+                .write_text_content(BytesText::new("Feedora subscriptions"))?;
+            writer
+                .create_element("dateCreated")
+                .write_text_content(BytesText::new(&now_utc_iso()))?;
+            Ok(())
+        })?;
+
+    writer
+        .create_element("body")
+        .write_inner_content(|writer| {
+            for category in categories {
+                writer
+                    .create_element("outline")
+                    .with_attribute(("text", category.name.as_str()))
+                    .write_inner_content(|writer| {
+                        for feed in feeds
+                            .iter()
+                            .filter(|feed| feed.category_id.as_deref() == Some(&category.id))
+                        {
+                            write_feed(writer, feed, tag_slice(tags, feed))?;
+                        }
+                        Ok(())
+                    })?;
+            }
+            for feed in feeds.iter().filter(|feed| feed.category_id.is_none()) {
+                write_feed(writer, feed, tag_slice(tags, feed))?;
+            }
+            Ok(())
+        })?;
+    Ok(())
+}
+
+fn tag_slice<'a>(tags: &'a HashMap<String, Vec<TagRef>>, feed: &repo::FeedRow) -> &'a [TagRef] {
+    tags.get(&feed.id).map_or(&[], Vec::as_slice)
+}
+
+/// One subscription outline. The tag list rides along as a namespaced attribute;
+/// the importer ignores it today, other OPML tools simply skip it.
+fn write_feed(
+    writer: &mut Writer<Vec<u8>>,
+    feed: &repo::FeedRow,
+    tags: &[TagRef],
+) -> io::Result<()> {
+    let joined = tags
+        .iter()
+        .map(|tag| tag.name.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+
+    let mut element = writer
+        .create_element("outline")
+        .with_attribute(("type", "rss"))
+        .with_attribute(("text", feed.title.as_str()))
+        .with_attribute(("title", feed.title.as_str()))
+        .with_attribute(("xmlUrl", feed.url_normalized.as_str()));
+    if let Some(site_url) = feed.site_url.as_deref() {
+        element = element.with_attribute(("htmlUrl", site_url));
+    }
+    if !joined.is_empty() {
+        element = element.with_attribute(("feedora:tags", joined.as_str()));
+    }
+    element.write_empty().map(|_| ())
+}
+
+fn write_error(source: io::Error) -> AppError {
+    AppError::internal("Could not write the OPML export").with_source(source)
 }
 
 struct ParsedOutline {
@@ -289,22 +336,9 @@ fn read_attributes(element: &quick_xml::events::BytesStart<'_>) -> HashMap<Strin
     map
 }
 
-fn escape(input: &str) -> String {
-    input
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn escape_covers_attribute_breakers() {
-        assert_eq!(escape("a&b<c>\"d\""), "a&amp;b&lt;c&gt;&quot;d&quot;");
-    }
 
     #[test]
     fn parses_groups_and_flat_feeds() {

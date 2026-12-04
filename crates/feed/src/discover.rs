@@ -93,16 +93,11 @@ pub fn probe_candidates(base: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn kind_for_mime(mime: &str) -> Option<FeedKind> {
-    let lowered = mime
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
+pub fn kind_for_mime(mime_type: &str) -> Option<FeedKind> {
+    let essence: mime::Mime = mime_type.parse().ok()?;
     FEED_MIMES
         .iter()
-        .find(|(known, _)| *known == lowered)
+        .find(|(known, _)| essence.essence_str() == *known)
         .map(|(_, kind)| *kind)
 }
 

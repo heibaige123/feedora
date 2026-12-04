@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -98,9 +99,9 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let temp = path.with_extension("tmp");
-    std::fs::write(&temp, bytes)?;
-    std::fs::rename(&temp, path)
+    let mut file = atomic_write_file::AtomicWriteFile::open(path)?;
+    file.write_all(bytes)?;
+    file.commit()
 }
 
 fn fresh(path: &Path, ttl: Duration) -> bool {
@@ -164,15 +165,11 @@ mod tests {
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
 
-    fn temp_dir(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "feedora-icons-{name}-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .expect("system time before UNIX epoch")
-                .as_nanos()
-        ))
+    fn temp_dir(name: &str) -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix(&format!("feedora-icons-{name}-"))
+            .tempdir()
+            .expect("temp dir")
     }
 
     fn icon() -> SiteIcon {
@@ -185,36 +182,32 @@ mod tests {
     #[test]
     fn stores_and_reads_back() {
         let dir = temp_dir("roundtrip");
-        let cache = IconCache::new(&dir);
+        let cache = IconCache::new(dir.path());
         assert!(cache.read("feed-1").is_none());
 
         cache.store("feed-1", &icon());
         assert_eq!(cache.read("feed-1"), Some(icon()));
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 
     #[test]
     fn miss_marker_short_circuits_until_it_is_cleared() {
         let dir = temp_dir("miss");
-        let cache = IconCache::new(&dir);
+        let cache = IconCache::new(dir.path());
         cache.store_miss("feed-2");
         assert!(cache.has_miss("feed-2"));
 
         cache.store("feed-2", &icon());
         assert!(!cache.has_miss("feed-2"));
         assert_eq!(cache.read("feed-2"), Some(icon()));
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 
     #[test]
     fn expired_entries_are_dropped() {
         let dir = temp_dir("ttl");
-        let cache = IconCache::new(&dir);
+        let cache = IconCache::new(dir.path());
         cache.store("feed-3", &icon());
 
-        let path = dir.join("feed-3.img");
+        let path = dir.path().join("feed-3.img");
         let old = SystemTime::now() - ICON_TTL - Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
@@ -225,20 +218,16 @@ mod tests {
 
         assert!(cache.read("feed-3").is_none());
         assert!(!path.exists(), "expired file should be pruned");
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 
     #[test]
     fn remove_clears_both_files() {
         let dir = temp_dir("remove");
-        let cache = IconCache::new(&dir);
+        let cache = IconCache::new(dir.path());
         cache.store("feed-4", &icon());
         cache.remove("feed-4");
         assert!(cache.read("feed-4").is_none());
         assert!(!cache.has_miss("feed-4"));
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 
     #[test]
@@ -250,11 +239,12 @@ mod tests {
         assert_eq!(safe_name("2f1c9a44-7b3e"), Some("2f1c9a44-7b3e"));
 
         let dir = temp_dir("unsafe");
-        let cache = IconCache::new(&dir);
+        let cache = IconCache::new(dir.path());
         cache.store("../oops", &icon());
         cache.store_miss("../oops");
         cache.remove("../oops");
-        assert!(!dir.exists(), "invalid id must not create files");
+        let written = std::fs::read_dir(dir.path()).expect("temp dir").count();
+        assert_eq!(written, 0, "invalid id must not create files");
     }
 
     #[test]

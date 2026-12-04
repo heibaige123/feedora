@@ -47,14 +47,12 @@ mod tests {
 
     #[test]
     fn writes_a_daily_file() {
-        let dir = std::env::temp_dir().join(format!("feedora-logs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-
-        let guard = install_in(&dir).expect("the test process installs the only subscriber");
+        let dir = tempfile::tempdir().expect("temp dir");
+        let guard = install_in(dir.path()).expect("the test process installs the only subscriber");
         tracing::info!("hello from the log test");
         drop(guard);
 
-        let mut names: Vec<String> = std::fs::read_dir(&dir)
+        let mut names: Vec<String> = std::fs::read_dir(dir.path())
             .expect("log directory exists")
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .collect();
@@ -64,7 +62,7 @@ mod tests {
         let name = &names[0];
         assert!(name.starts_with("feedora."), "{name}");
         assert!(name.ends_with(".log"), "{name}");
-        let body = std::fs::read_to_string(dir.join(name)).expect("log file is readable");
+        let body = std::fs::read_to_string(dir.path().join(name)).expect("log file is readable");
         assert!(body.contains("hello from the log test"), "{body}");
     }
 }

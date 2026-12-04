@@ -5,6 +5,13 @@ use std::sync::Arc;
 use feedora_core::{Core, DEFAULT_STORAGE_LIMIT_BYTES};
 use feedora_db::{Database, repo};
 
+fn scratch_dir(name: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("feedora-core-storage-{name}-"))
+        .tempdir()
+        .expect("temp dir")
+}
+
 fn core() -> Core {
     let db = Database::open_in_memory().expect("in-memory db");
     db.migrate().expect("migrate");
@@ -166,19 +173,11 @@ fn a_purge_empties_everything_but_the_stars() {
     );
 }
 
-fn scratch_dir(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "feedora-core-storage-{name}-{}",
-        std::process::id()
-    ))
-}
-
 #[test]
 fn the_cap_counts_the_icon_cache_and_reports_the_backups() {
     let dir = scratch_dir("usage");
-    let icons = dir.join("icons");
-    let backups = dir.join("backups");
-    let _ = std::fs::remove_dir_all(&dir);
+    let icons = dir.path().join("icons");
+    let backups = dir.path().join("backups");
     std::fs::create_dir_all(&icons).expect("icons dir");
     std::fs::create_dir_all(&backups).expect("backups dir");
     // 3 MB of "icons" and a 5 MB snapshot: the panel has to see both, while only the
@@ -204,15 +203,12 @@ fn the_cap_counts_the_icon_cache_and_reports_the_backups() {
     );
     assert_eq!(usage.backups_bytes, 5.0 * 1024.0 * 1024.0 + 7.0);
     assert_eq!(usage.backup_count, 1, "the OPML export is not a snapshot");
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn the_cap_counts_the_icon_cache() {
     let dir = scratch_dir("cap");
-    let icons = dir.join("icons");
-    let _ = std::fs::remove_dir_all(&dir);
+    let icons = dir.path().join("icons");
     std::fs::create_dir_all(&icons).expect("icons dir");
     // 9.5 MB of icons inside the smallest cap a reader may set (10 MB): with the
     // article pages on top of it the cap is over, and a cap that only counted pages
@@ -229,5 +225,4 @@ fn the_cap_counts_the_icon_cache() {
     let after = core.set_storage_limit(Some(10 * 1024 * 1024)).expect("cap");
     assert_eq!(after.article_count, 0, "the icons left no room: {after:?}");
     assert!(after.used_bytes <= 10.0 * 1024.0 * 1024.0, "{after:?}");
-    let _ = std::fs::remove_dir_all(&dir);
 }

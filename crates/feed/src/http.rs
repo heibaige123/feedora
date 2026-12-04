@@ -1,9 +1,8 @@
+use std::error::Error as _;
 use std::time::Duration;
 
 use feedora_shared::{AppError, AppResult};
-use reqwest::header::{
-    CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, LOCATION,
-};
+use reqwest::header::{CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
 
 const USER_AGENT: &str = concat!("Feedora/", env!("CARGO_PKG_VERSION"));
 
@@ -55,13 +54,11 @@ impl FetchResponse {
     }
 }
 
-fn charset_of(content_type: &str) -> Option<&str> {
-    content_type
-        .split(';')
-        .skip(1)
-        .filter_map(|part| part.trim().split_once('='))
-        .find(|(key, _)| key.trim().eq_ignore_ascii_case("charset"))
-        .map(|(_, value)| value.trim().trim_matches(['"', '\'']))
+fn charset_of(content_type: &str) -> Option<String> {
+    let parsed: mime::Mime = content_type.parse().ok()?;
+    parsed
+        .get_param(mime::CHARSET)
+        .map(|value| value.as_str().trim_matches(['"', '\'']).to_owned())
         .filter(|value| !value.is_empty())
 }
 
@@ -82,8 +79,8 @@ impl FeedClient {
             // applies once a server has accepted the connection.
             .timeout(REQUEST_TIMEOUT)
             .connect_timeout(CONNECT_TIMEOUT)
-            // Follow redirects manually so every hop is re-validated as public.
-            .redirect(reqwest::redirect::Policy::none())
+            // Every hop is re-validated as public, and the hop limit is ours.
+            .redirect(reqwest::redirect::Policy::custom(public_redirects))
             // A proxy resolves the hostname itself, silently bypassing the ACL.
             .no_proxy()
             .build()
@@ -181,60 +178,48 @@ impl FeedClient {
         conditional: Option<&Conditional>,
         timeout: Option<Duration>,
     ) -> AppResult<Option<reqwest::Response>> {
-        let mut current = super::ssrf::ensure_public_url(url)?;
-        let mut redirects = 0usize;
-
-        loop {
-            let mut request = self.client.get(current.clone());
-            if let Some(timeout) = timeout {
-                request = request.timeout(timeout);
-            }
-
-            if let Some(conditional) = conditional {
-                if let Some(etag) = conditional.etag.as_deref() {
-                    request = request.header(IF_NONE_MATCH, etag);
-                }
-                if let Some(last_modified) = conditional.last_modified.as_deref() {
-                    request = request.header(IF_MODIFIED_SINCE, last_modified);
-                }
-            }
-
-            let response = request
-                .send()
-                .await
-                .map_err(|source| network_error(url, &source))?;
-            let status = response.status();
-
-            // 304 sits in the 3xx range but is not a redirect: it carries no
-            // Location and must short-circuit before the redirect branch.
-            if status == reqwest::StatusCode::NOT_MODIFIED {
-                return Ok(None);
-            }
-
-            if is_followable_redirect(status) {
-                if redirects >= MAX_REDIRECTS {
-                    return Err(AppError::network("Too many redirects"));
-                }
-                let location = response
-                    .headers()
-                    .get(LOCATION)
-                    .and_then(|value| value.to_str().ok())
-                    .ok_or_else(|| AppError::network("Redirect has no target"))?;
-                let next = current
-                    .join(location)
-                    .map_err(|_| AppError::network("Redirect target is not a valid URL"))?;
-                current = super::ssrf::ensure_public_url(next.as_str())?;
-                redirects += 1;
-                tracing::debug!(from = %url, to = %current, redirects, "following redirect");
-                continue;
-            }
-
-            if !status.is_success() {
-                return Err(status_error(current.as_ref(), status));
-            }
-
-            return Ok(Some(response));
+        let mut request = self.client.get(super::ssrf::ensure_public_url(url)?);
+        if let Some(timeout) = timeout {
+            request = request.timeout(timeout);
         }
+
+        if let Some(conditional) = conditional {
+            if let Some(etag) = conditional.etag.as_deref() {
+                request = request.header(IF_NONE_MATCH, etag);
+            }
+            if let Some(last_modified) = conditional.last_modified.as_deref() {
+                request = request.header(IF_MODIFIED_SINCE, last_modified);
+            }
+        }
+
+        let response = request
+            .send()
+            .await
+            .map_err(|source| network_error(url, &source))?;
+        let status = response.status();
+
+        // 304 is the conditional answer, not a redirect and not a success.
+        if status == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            return Err(status_error(response.url().as_str(), status));
+        }
+        Ok(Some(response))
+    }
+}
+
+/// Redirect policy: every target is run through the same pre-check the first URL
+/// gets, and the hop limit is `MAX_REDIRECTS` (reqwest's default is 10). A denied
+/// hop carries the [`AppError`] back out of the request, so the caller keeps the
+/// input-error message instead of a generic network failure.
+fn public_redirects(attempt: reqwest::redirect::Attempt<'_>) -> reqwest::redirect::Action {
+    if attempt.previous().len() > MAX_REDIRECTS {
+        return attempt.error(AppError::network("Too many redirects"));
+    }
+    match super::ssrf::ensure_public_url(attempt.url().as_str()) {
+        Ok(_) => attempt.follow(),
+        Err(error) => attempt.error(error),
     }
 }
 
@@ -267,10 +252,6 @@ impl ResponseMeta {
     }
 }
 
-fn is_followable_redirect(status: reqwest::StatusCode) -> bool {
-    matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308)
-}
-
 fn append_capped(body: &mut Vec<u8>, chunk: &[u8], max_bytes: usize) -> bool {
     if body.len() + chunk.len() > max_bytes {
         return true;
@@ -300,12 +281,20 @@ fn header_string(
 }
 
 fn network_error(url: &str, source: &reqwest::Error) -> AppError {
+    if source.is_redirect() {
+        // A refused hop is an input problem (private address or too many hops), and
+        // the policy attached the reason; anything else is reqwest's own loop guard.
+        let rejected = source
+            .source()
+            .and_then(|inner| inner.downcast_ref::<AppError>())
+            .map(|error| AppError::new(error.code, error.user_message.clone()));
+        tracing::warn!(%url, error = %source, "redirect rejected");
+        return rejected.unwrap_or_else(|| AppError::network("Too many redirects"));
+    }
     let user_message = if source.is_timeout() {
         "Request timed out — the site may be slow or unreachable"
     } else if source.is_connect() {
         "Could not connect to this site"
-    } else if source.is_redirect() {
-        "Too many redirects"
     } else {
         "Network error while fetching the feed"
     };
@@ -329,18 +318,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn follows_real_redirects_only() {
-        for code in [301, 302, 303, 307, 308] {
-            let status = reqwest::StatusCode::from_u16(code).expect("valid status");
-            assert!(is_followable_redirect(status), "{code} should be followed");
-        }
-        for code in [300, 304, 305, 399] {
-            let status = reqwest::StatusCode::from_u16(code).expect("valid status");
-            assert!(!is_followable_redirect(status), "{code} is not a redirect");
-        }
-    }
-
-    #[test]
     fn stops_a_body_that_crosses_the_cap() {
         let mut body = Vec::new();
         assert!(!append_capped(&mut body, b"abc", 4));
@@ -354,10 +331,10 @@ mod tests {
 
     #[test]
     fn reads_charset_from_content_type() {
-        assert_eq!(charset_of("text/html; charset=UTF-8"), Some("UTF-8"));
+        assert_eq!(charset_of("text/html; charset=UTF-8"), Some("utf-8".into()));
         assert_eq!(
             charset_of("text/html;charset=\"gbk\"; x=1"),
-            Some("gbk"),
+            Some("gbk".into()),
             "quotes and extra parameters must be tolerated"
         );
         assert_eq!(charset_of("application/rss+xml"), None);

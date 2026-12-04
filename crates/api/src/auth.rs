@@ -3,6 +3,8 @@ use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
+use subtle::ConstantTimeEq;
+
 use crate::ApiState;
 use crate::error::ApiError;
 
@@ -87,17 +89,12 @@ fn is_loopback_host(value: &str) -> bool {
     host.eq_ignore_ascii_case("localhost") || host == "::1" || host.starts_with("127.")
 }
 
-/// Token comparison without early-exit on the first differing byte.
+/// Token comparison without early-exit on the first differing byte. The length is
+/// compared first because `ct_eq` on slices of different lengths still leaks which
+/// side was shorter; a wrong-length token is refused on that length alone.
 fn constant_time_eq(left: &str, right: &str) -> bool {
     let (left, right) = (left.as_bytes(), right.as_bytes());
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (a, b) in left.iter().zip(right) {
-        diff |= a ^ b;
-    }
-    diff == 0
+    left.len() == right.len() && bool::from(left.ct_eq(right))
 }
 
 #[cfg(test)]

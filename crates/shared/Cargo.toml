@@ -7,12 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+base64 = { workspace = true }
+const-hex = { workspace = true }
 serde = { workspace = true }
-specta = { workspace = true }
 sha2 = { workspace = true }
+specta = { workspace = true }
 thiserror = { workspace = true }
-unicode-segmentation = { workspace = true }
 time = { workspace = true }
+unicode-segmentation = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
 

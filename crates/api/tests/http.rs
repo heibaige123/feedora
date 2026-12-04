@@ -352,9 +352,9 @@ async fn index_describes_the_surface() {
 
 #[test]
 fn runtime_files_live_under_the_configured_dir() {
-    let dir = std::env::temp_dir().join("feedora-api-paths");
-    let files = RuntimeFiles::new(&dir);
-    assert_eq!(files.endpoint_path(), dir.join("endpoint.json"));
+    let dir = tempfile::tempdir().expect("temp dir");
+    let files = RuntimeFiles::new(dir.path());
+    assert_eq!(files.endpoint_path(), dir.path().join("endpoint.json"));
 }
 
 #[tokio::test]

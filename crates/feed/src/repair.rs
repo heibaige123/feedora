@@ -7,177 +7,144 @@
 //! writes an empty `<itunes:summary>`. When parsing fails we delete those
 //! elements — an element with no text carries no information — and parse again.
 //!
-//! The scan understands CDATA, comments and processing instructions so markup
-//! quoted inside a body never looks like a real tag.
+//! The document is read with `quick-xml` rather than scanned by hand: CDATA,
+//! comments and processing instructions are the library's problem, and the events
+//! are written back verbatim, so a body that merely quotes a tag is left alone.
+
+use quick_xml::Writer;
+use quick_xml::events::Event;
+use quick_xml::reader::Reader;
 
 /// Tag names the parser rejects when they hold no text. Prefixes matter: the
 /// iTunes elements keep theirs, and `content:encoded` is not `content`.
-const DROPPABLE: [&[u8]; 8] = [
-    b"title",
-    b"subtitle",
-    b"summary",
-    b"rights",
-    b"content",
-    b"itunes:title",
-    b"itunes:summary",
-    b"itunes:subtitle",
+const DROPPABLE: [&str; 8] = [
+    "title",
+    "subtitle",
+    "summary",
+    "rights",
+    "content",
+    "itunes:title",
+    "itunes:summary",
+    "itunes:subtitle",
 ];
 
 /// Returns the body without its empty text elements, or `None` when there was
 /// nothing to drop (so the caller keeps its original error).
 pub fn strip_empty_text_elements(body: &[u8]) -> Option<Vec<u8>> {
-    let spans = empty_element_spans(body);
+    let events = read_events(body)?;
+    let spans = empty_element_spans(&events);
     if spans.is_empty() {
         return None;
     }
 
-    let mut out = Vec::with_capacity(body.len());
-    let mut cursor = 0;
-    for (start, end) in spans {
-        out.extend_from_slice(&body[cursor..start]);
-        cursor = end;
-    }
-    out.extend_from_slice(&body[cursor..]);
-    Some(out)
-}
-
-struct OpenTag<'a> {
-    name: &'a [u8],
-    end: usize,
-    self_closing: bool,
-}
-
-fn empty_element_spans(body: &[u8]) -> Vec<(usize, usize)> {
-    let mut spans = Vec::new();
-    let mut pos = 0;
-    while let Some(start) = next_open_tag(body, pos) {
-        let Some(tag) = read_open_tag(body, start) else {
-            pos = start + 1;
-            continue;
-        };
-        if tag.self_closing || !is_droppable(tag.name) {
-            pos = tag.end;
+    let mut writer = Writer::new(Vec::with_capacity(body.len()));
+    let mut next_span = 0usize;
+    for (index, event) in events.iter().enumerate() {
+        while spans.get(next_span).is_some_and(|(_, end)| index > *end) {
+            next_span += 1;
+        }
+        if spans
+            .get(next_span)
+            .is_some_and(|(start, end)| (*start..=*end).contains(&index))
+        {
             continue;
         }
-        match find_close(body, tag.end, tag.name) {
-            Some((inner_end, element_end)) if is_blank(&body[tag.end..inner_end]) => {
-                spans.push((start, element_end));
-                pos = element_end;
+        writer.write_event(event.clone()).ok()?;
+    }
+    Some(writer.into_inner())
+}
+
+/// The whole document as owned events. A document the reader cannot follow is
+/// left to the parser that produced the original error.
+fn read_events(body: &[u8]) -> Option<Vec<Event<'static>>> {
+    let mut reader = Reader::from_reader(body);
+    let config = reader.config_mut();
+    // A feed is not a well-formedness exam: a dangling `&` or a mismatched end tag
+    // is exactly the kind of thing the repair pass exists for.
+    config.allow_dangling_amp = true;
+    config.check_end_names = false;
+
+    let mut buffer = Vec::new();
+    let mut events = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buffer) {
+            Ok(Event::Eof) => return Some(events),
+            Ok(event) => events.push(event.into_owned()),
+            Err(error) => {
+                tracing::debug!(%error, "could not re-read the feed for the repair pass");
+                return None;
             }
-            Some((inner_end, _)) => pos = inner_end,
-            None => pos = tag.end,
+        }
+    }
+}
+
+struct Open {
+    name: String,
+    start: usize,
+    has_content: bool,
+}
+
+/// Index ranges (`start..=end`) of droppable elements that turned out blank. A
+/// blank element holds whitespace text and empty CDATA only: a child element, an
+/// entity or a comment is content, and dropping it would change the document.
+fn empty_element_spans(events: &[Event<'_>]) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut open: Vec<Open> = Vec::new();
+
+    for (index, event) in events.iter().enumerate() {
+        match event {
+            Event::Start(start) => {
+                mark_parent(&mut open);
+                open.push(Open {
+                    name: start.name().as_ref().to_owned(),
+                    start: index,
+                    has_content: false,
+                });
+            }
+            Event::Empty(empty) => {
+                mark_parent(&mut open);
+                let _ = empty;
+            }
+            Event::End(end) => {
+                let Some(element) = open.pop() else {
+                    continue;
+                };
+                if element.name != end.name().as_ref() {
+                    // Only possible with `check_end_names` off; keep both sides.
+                    open.push(Open {
+                        has_content: true,
+                        ..element
+                    });
+                    continue;
+                }
+                if !element.has_content && is_droppable(&element.name) {
+                    spans.push((element.start, index));
+                }
+            }
+            Event::Text(text) => {
+                if !text.trim().is_empty() {
+                    mark_parent(&mut open);
+                }
+            }
+            Event::CData(cdata) => {
+                if !cdata.trim().is_empty() {
+                    mark_parent(&mut open);
+                }
+            }
+            _ => mark_parent(&mut open),
         }
     }
     spans
 }
 
-fn is_droppable(name: &[u8]) -> bool {
+fn mark_parent(open: &mut [Open]) {
+    if let Some(element) = open.last_mut() {
+        element.has_content = true;
+    }
+}
+
+fn is_droppable(name: &str) -> bool {
     DROPPABLE.contains(&name)
-}
-
-/// Index of the next opening tag, skipping everything that only looks like one.
-fn next_open_tag(body: &[u8], from: usize) -> Option<usize> {
-    let mut pos = from;
-    loop {
-        let start = pos + body.get(pos..)?.iter().position(|byte| *byte == b'<')?;
-        let rest = &body[start..];
-        if rest.starts_with(b"<![CDATA[") {
-            pos = skip_past(body, start + 9, b"]]>");
-        } else if rest.starts_with(b"<!--") {
-            pos = skip_past(body, start + 4, b"-->");
-        } else if rest.starts_with(b"<?") {
-            pos = skip_past(body, start + 2, b"?>");
-        } else if rest.starts_with(b"<!") || rest.starts_with(b"</") {
-            pos = skip_past(body, start + 2, b">");
-        } else {
-            return Some(start);
-        }
-        if pos >= body.len() {
-            return None;
-        }
-    }
-}
-
-fn read_open_tag(body: &[u8], start: usize) -> Option<OpenTag<'_>> {
-    let gt = start
-        + body
-            .get(start + 1..)?
-            .iter()
-            .position(|byte| *byte == b'>')?
-        + 1;
-    let inner = &body[start + 1..gt];
-    let name_end = inner
-        .iter()
-        .position(|byte| byte.is_ascii_whitespace() || *byte == b'/')
-        .unwrap_or(inner.len());
-    let name = &inner[..name_end];
-    if name.is_empty() {
-        return None;
-    }
-    Some(OpenTag {
-        name,
-        end: gt + 1,
-        self_closing: inner.last() == Some(&b'/'),
-    })
-}
-
-/// Finds `</name>`, skipping CDATA so a quoted closing tag is not mistaken for
-/// the real one. Returns (start of the closing tag, index after it).
-fn find_close(body: &[u8], from: usize, name: &[u8]) -> Option<(usize, usize)> {
-    let mut needle = Vec::with_capacity(name.len() + 3);
-    needle.extend_from_slice(b"</");
-    needle.extend_from_slice(name);
-    needle.push(b'>');
-
-    let mut pos = from;
-    while pos < body.len() {
-        let start = pos + body[pos..].iter().position(|byte| *byte == b'<')?;
-        if body[start..].starts_with(b"<![CDATA[") {
-            pos = skip_past(body, start + 9, b"]]>");
-            continue;
-        }
-        if body[start..].starts_with(&needle) {
-            return Some((start, start + needle.len()));
-        }
-        pos = start + 1;
-    }
-    None
-}
-
-/// True when the slice holds only whitespace and empty CDATA sections.
-fn is_blank(inner: &[u8]) -> bool {
-    let mut pos = 0;
-    while pos < inner.len() {
-        if inner[pos..].starts_with(b"<![CDATA[") {
-            let end = find_from(inner, pos + 9, b"]]>").unwrap_or(inner.len());
-            if !inner[pos + 9..end].iter().all(u8::is_ascii_whitespace) {
-                return false;
-            }
-            pos = (end + 3).min(inner.len());
-            continue;
-        }
-        let byte = inner[pos];
-        if byte == b'<' || !byte.is_ascii_whitespace() {
-            return false;
-        }
-        pos += 1;
-    }
-    true
-}
-
-fn find_from(body: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
-    let mut pos = from;
-    while pos + needle.len() <= body.len() {
-        if body[pos..].starts_with(needle) {
-            return Some(pos);
-        }
-        pos += 1;
-    }
-    None
-}
-
-fn skip_past(body: &[u8], from: usize, terminator: &[u8]) -> usize {
-    find_from(body, from, terminator).map_or(body.len(), |index| index + terminator.len())
 }
 
 #[cfg(test)]

@@ -46,7 +46,7 @@ fn article_get_attaches_a_cached_digest() {
     let first = core.get_article("a1", true).expect("detail");
     let digest = first.digest.expect("digest");
     assert!(!digest.sentences.is_empty());
-    assert_eq!(digest.algorithm, "textrank-v1");
+    assert_eq!(digest.algorithm, feedora_summary::ALGORITHM);
     assert!(digest.processing_time_ms >= 0);
 
     let second = core.get_article("a1", true).expect("detail");

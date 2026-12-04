@@ -2,8 +2,6 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use ammonia::Builder;
-use ego_tree::iter::Edge;
-use scraper::{Html, Node};
 use unicode_segmentation::UnicodeSegmentation;
 
 const EXTRA_TAGS: &[&str] = &[
@@ -61,72 +59,24 @@ pub fn sanitize_body(html: &str) -> String {
 }
 
 pub fn to_plain_text(html: &str) -> String {
-    let document = Html::parse_fragment(html);
-    let mut out = String::with_capacity(html.len());
-    let mut skipping = 0usize;
-
-    for edge in document.tree.root().traverse() {
-        match edge {
-            Edge::Open(node) => match node.value() {
-                Node::Text(text) => {
-                    if skipping == 0 {
-                        out.push_str(text);
-                    }
-                }
-                Node::Element(element) => {
-                    let name: &str = element.name();
-                    if DROPPED_TAGS.contains(&name) {
-                        skipping += 1;
-                    } else if skipping == 0 && BLOCK_TAGS.contains(&name) {
-                        out.push(' ');
-                    }
-                }
-                _ => {}
-            },
-            Edge::Close(node) => {
-                if is_dropped(node.value()) {
-                    skipping = skipping.saturating_sub(1);
-                }
-            }
-        }
-    }
-
-    feedora_shared::collapse_whitespace(&out)
+    // `TrivialDecorator` is the prose-only render: no `#` on headings, no bullets, no
+    // `[text][url]` footnotes. The width only decides where soft wraps land, and
+    // `collapse_whitespace` joins them back, so a paragraph reads as one line.
+    let text = html2text::from_read_with_decorator(
+        html.as_bytes(),
+        WRAP_WIDTH,
+        html2text::render::TrivialDecorator::new(),
+    )
+    .unwrap_or_else(|error| {
+        tracing::debug!(%error, "could not convert the body to plain text");
+        String::new()
+    });
+    feedora_shared::collapse_whitespace(&text)
 }
 
-fn is_dropped(node: &Node) -> bool {
-    let Node::Element(element) = node else {
-        return false;
-    };
-    let name: &str = element.name();
-    DROPPED_TAGS.contains(&name)
-}
-
-const DROPPED_TAGS: &[&str] = &["script", "style", "noscript", "template", "iframe", "svg"];
-
-const BLOCK_TAGS: &[&str] = &[
-    "p",
-    "div",
-    "br",
-    "li",
-    "ul",
-    "ol",
-    "blockquote",
-    "pre",
-    "tr",
-    "td",
-    "th",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "figure",
-    "figcaption",
-    "section",
-    "article",
-];
+/// Wide enough that no real paragraph wraps: a break inside CJK text (which has no
+/// spaces to restore) would split a word.
+const WRAP_WIDTH: usize = 100_000;
 
 pub fn word_count(text: &str) -> i32 {
     let mut cjk = 0i32;
