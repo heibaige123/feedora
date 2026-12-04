@@ -122,6 +122,16 @@ export function useReadingPosition({
   useEffect(() => {
     if (!painted || articleId === null) return;
     if (place.current.id !== articleId || place.current.moved) return;
+    const box = bodyBox(frameRef);
+    if (!box) return;
+    if (anchor.current !== null && Math.abs(box.top - anchor.current) > MOVE_EPS) {
+      // The document has moved since this hook last placed it: the reader got there
+      // first — a scroll in the second before the load landed — and a restore now
+      // would drag them back to a place they have already left.
+      place.current.moved = true;
+      anchor.current = box.top;
+      return;
+    }
     restoreInto(frameRef, place.current.saved);
     anchor.current = topAfterRestore(frameRef) ?? anchor.current;
   }, [frameRef, articleId, painted, loadId]);
@@ -145,6 +155,15 @@ export function useReadingPosition({
         anchor.current = box.top;
         return;
       }
+      // Movement first, and before the resize check: a body that is still growing (a
+      // slow image, a font) must not stop the reader from scrolling — a restore in
+      // this tick would put them back and the growth would never be recognised.
+      if (anchor.current === null || Math.abs(box.top - anchor.current) > MOVE_EPS) {
+        // The document is somewhere this hook did not put it: a wheel, a key, a
+        // dragged scrollbar. From here the reader owns the place, restores stop.
+        place.current.moved = true;
+        anchor.current = box.top;
+      }
       if (resized) {
         // The body changed size — late images, a wider window. That moves the ratio
         // without the reader, so it is a re-measure, never a save: put the place back
@@ -154,12 +173,6 @@ export function useReadingPosition({
           anchor.current = topAfterRestore(frameRef) ?? anchor.current;
         }
         return;
-      }
-      if (anchor.current === null || Math.abs(box.top - anchor.current) > MOVE_EPS) {
-        // The document is somewhere this hook did not put it: a wheel, a key, a
-        // dragged scrollbar. From here the reader owns the place, restores stop.
-        place.current.moved = true;
-        anchor.current = box.top;
       }
       if (!place.current.moved) return;
       const next = placeIn(box);
