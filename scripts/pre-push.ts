@@ -6,8 +6,9 @@
 //   pnpm lint:supply   ← the `supply` job (needs network for the advisory DB)
 //   pnpm test:coverage ← the `coverage` job
 //
-// A docs-only push skips the run. `git push --no-verify` still bypasses the hook; the
-// CI run on the pushed commit remains the authority.
+// A docs-only push skips the run. `git push --no-verify` still bypasses the hook.
+// GitHub Actions is a manual dispatch (`.github/workflows/ci.yml`), so on a normal push
+// this hook is the only thing that has run — treat a skip as "nothing checked this".
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 

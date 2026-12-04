@@ -1,13 +1,24 @@
-# Checks on every push to main and every pull request. Bundles are never built or
-# published here: packaging is a manual dispatch (`release.yml`), so a green commit
-# cannot release anything on its own.
+# On-demand only: no push and no pull_request trigger. This repo is pushed often, and
+# Actions minutes on a private repository are the owner's: a green commit must not cost
+# a CI run. The gate that runs on every push is the local `pre-push` hook
+# (`scripts/pre-push.ts`, `pnpm check` + Playwright); these jobs are for the times the
+# box is not the one you trust, or the dependency DB needs a fresh look.
+#
+# Actions tab → "CI" → "Run workflow":
+#   full = false (default) → typecheck/lint/test + Playwright
+#   full = true            → also cargo deny (advisory DB) and cargo llvm-cov
+#
+# Bundles are never built or published here either: packaging is `release.yml`, also a
+# manual dispatch, so nothing here can release anything on its own.
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Also run supply (cargo deny) and coverage (cargo llvm-cov)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,7 +72,11 @@ jobs:
       - name: Playwright against the production build and the fake backend
         run: pnpm test:e2e
 
+  # The two slow jobs below are the ones worth a manual click, not a push: one needs
+  # the network for the advisory DB, the other rewrites the test binaries with
+  # coverage counters (see TODO T17 — it reports, it does not fail yet).
   supply:
+    if: inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -83,6 +98,7 @@ jobs:
       - run: pnpm lint:supply
 
   coverage:
+    if: inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -109,6 +125,6 @@ jobs:
         run: pnpm test:coverage
 
   # No bundle job here on purpose. `release.yml` builds the macOS / Windows / Linux
-  # installers on demand, which also serves as the bundle smoke test — just not on
-  # every pull request. Compiling `src-tauri` still happens above through `cargo test`
-  # and `cargo clippy`, so a compile break is caught on the same commit.
+  # installers on demand, which also serves as the bundle smoke test. Compiling
+  # `src-tauri` still happens above through `cargo test` and `cargo clippy`, so a
+  # compile break is caught by the same run that catches everything else.

@@ -26,8 +26,9 @@ Built as **Tauri 2** shell + **React 19** UI + **Rust** core, so the same codeba
 on macOS, Windows and Linux, and as a mobile app on iOS and Android.
 
 > Status: Phase 1 wrap-up. The core reading loop works end to end; packaging, scheduling and mobile polish are
-> in progress. CI runs on every push and pull request; installers are built only from the manual
-> `Release (manual)` workflow.
+> in progress. The gate that runs on every push is the local `pre-push` hook (`pnpm check` + Playwright);
+> GitHub Actions is manual on purpose — run **CI** from the Actions tab, tick `full` for `cargo deny` and
+> coverage — and installers are built only from the manual `Release (manual)` workflow.
 
 ## Features
 
@@ -98,9 +99,11 @@ pnpm test:coverage # cargo llvm-cov + vitest coverage
 pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 ```
 
-Installers are never built on a push. In the Actions tab, run **Release (manual)** and pick a platform: it
-verifies the tree, then produces the macOS universal, Windows or Linux bundles. Nothing is published; attach
-the artifacts to a draft release only by asking for one with a tag.
+Nothing here runs on a push: Actions minutes belong to the owner and pushes are frequent. `CI` is a manual
+dispatch (untick nothing for typecheck/lint/test + Playwright; tick `full` to add `cargo deny` and coverage);
+**Release (manual)** is the same gesture for packaging. Run it and pick a platform: it verifies the tree, then
+produces the macOS universal, Windows or Linux bundles. Nothing is published; attach the artifacts to a draft
+release only by asking for one with a tag.
 
 ## Documentation
 

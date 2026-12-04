@@ -49,10 +49,15 @@ pnpm check            # typecheck + lint + format:check + test
 Run `pnpm check` before committing. **Never claim a check passed unless you ran it.**
 
 `pnpm install` also wires Git hooks through `simple-git-hooks` (configured in `package.json`): pre-commit runs
-`pnpm lint-staged` (oxlint/oxfmt on staged files); pre-push runs `scripts/pre-push.ts`, which mirrors the CI
-jobs for the pushed commits — `pnpm check` + Playwright by default, plus `cargo deny` and
-`cargo llvm-cov` with `FEEDORA_PUSH_FULL=1`. Docs-only and tag-only pushes skip; `--no-verify` still
-bypasses everything, and the CI run on the pushed commit remains the authority.
+`pnpm lint-staged` (oxlint/oxfmt on staged files); pre-push runs `scripts/pre-push.ts`, which is **the gate that
+runs on every push** — `pnpm check` + Playwright by default, plus `cargo deny` and `cargo llvm-cov` with
+`FEEDORA_PUSH_FULL=1`. Docs-only and tag-only pushes skip; `--no-verify` still bypasses everything.
+
+**GitHub Actions is on demand, by decision** (`.github/workflows/ci.yml` is `workflow_dispatch` only, no push
+or pull_request trigger): the repository is pushed often and the minutes are the owner's. A manual run does
+typecheck/lint/test + Playwright; tick `full` to add `cargo deny` and `cargo llvm-cov`. So the local hook, not
+CI, is what stands between a broken tree and `main` — and CI remains authoritative only when it is asked to
+run. `release.yml` is manual for the same reason.
 
 ## 4. Architecture red lines (non-negotiable)
 
