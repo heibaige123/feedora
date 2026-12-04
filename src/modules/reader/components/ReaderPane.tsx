@@ -38,7 +38,7 @@ export const ReaderPane = memo(function ReaderPane({
       openMode={openMode}
       covered={covered}
       hasFeeds={library.feeds.length > 0}
-      listEmpty={!library.loading && library.articles.length === 0}
+      listEmpty={library.listEmpty}
       onClose={library.closeArticle}
       onToggleStar={() => {
         if (target) void library.toggleStar(target);

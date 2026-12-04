@@ -24,6 +24,9 @@ export function useLibrary(): UseLibrary {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [selection, setSelection] = useState<Selection>(DEFAULT_SELECTION);
   const [loading, setLoading] = useState(true);
+  // Only the first load shows bars; a switch keeps the settled answer, empty or not.
+  const [booting, setBooting] = useState(true);
+  const [listEmpty, setListEmpty] = useState(false);
   const [listGeneration, setListGeneration] = useState(0);
   const [unreadOnly, setUnreadOnlyState] = useState(false);
   const unreadOnlyRef = useRef(false);
@@ -54,11 +57,11 @@ export function useLibrary(): UseLibrary {
         );
         if (result.counts) setCounts(result.counts);
         setHasMore(result.items.length === api.PAGE_SIZE);
+        if (offset === 0) setListEmpty(result.items.length === 0);
         if (onApplied) setListGeneration((current) => current + 1);
         onApplied?.();
       };
-      // A scope switch replaces the rows the reader is looking at: committing it
-      // inside a transition is what lets the list cross-fade instead of snapping.
+      // Committing a scope switch in a transition is what lets the list cross-fade.
       if (onApplied) startTransition(apply);
       else apply();
       offsetRef.current =
@@ -113,11 +116,15 @@ export function useLibrary(): UseLibrary {
         offsetRef.current = list.items.length;
         if (list.counts) setCounts(list.counts);
         setHasMore(list.items.length === api.PAGE_SIZE);
+        setListEmpty(list.items.length === 0);
         setLastSyncedAt(new Date().toISOString());
       } catch (cause) {
         if (!cancelled) setError(toAppError(cause));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setBooting(false);
+        }
       }
     }
 
@@ -215,6 +222,8 @@ export function useLibrary(): UseLibrary {
       detail: articleDetail.detail,
       selectedId: articleDetail.selectedId,
       loading,
+      booting,
+      listEmpty,
       detailLoading: articleDetail.detailLoading,
       listGeneration,
       unreadOnly,
@@ -263,6 +272,8 @@ export function useLibrary(): UseLibrary {
       counts,
       selection,
       loading,
+      booting,
+      listEmpty,
       listGeneration,
       unreadOnly,
       hasMore,

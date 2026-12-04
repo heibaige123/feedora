@@ -67,6 +67,7 @@ export const AppArticleList = memo(function AppArticleList({
       onMarkAllRead={onMarkAllRead}
       articles={articles}
       loading={loading}
+      booting={library.booting}
       generation={library.listGeneration}
       selectedId={selectedId}
       hasFeeds={feeds.length > 0}

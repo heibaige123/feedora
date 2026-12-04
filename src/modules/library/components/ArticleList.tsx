@@ -36,6 +36,7 @@ interface ArticleListProps {
   onMarkAllRead: () => void;
   articles: ArticleRow[];
   loading: boolean;
+  booting: boolean;
   generation: number;
   selectedId: string | null;
   hasFeeds: boolean;
@@ -66,6 +67,7 @@ function ArticleListView({
   onMarkAllRead,
   articles,
   loading,
+  booting,
   generation,
   selectedId,
   hasFeeds,
@@ -87,8 +89,10 @@ function ArticleListView({
   const showQuerySkeleton = useSlowFlag(loading, SKELETON_DELAY_MS);
   // The first list arrives after the shell has painted: an empty `articles` here
   // is not an empty library, so it must not borrow the empty-state copy ("no
-  // feeds yet" would teach the wrong first step on every launch).
-  const showBootSkeleton = loading && articles.length === 0;
+  // feeds yet" would teach the wrong first step on every launch). Only the first
+  // load counts — a scope switch keeps the previous answer, empty or not, until the
+  // new list lands in a transition.
+  const showBootSkeleton = booting;
   // A feed being filled right now has nothing to read yet: the empty state would
   // claim the feed is empty while the fetch is still running.
   const showRefreshSkeleton = refreshing && articles.length === 0;

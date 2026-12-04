@@ -34,7 +34,8 @@ interface SidebarProps {
   groups: CategorySummary[];
   tags: TagSummary[];
   counts: Counts | null;
-  loading: boolean;
+  /** First load of the session only: a scope switch must not turn the tree into bars. */
+  booting: boolean;
   selection: Selection;
   feedErrors: Record<string, string>;
   /** Feeds a batch refresh is working on right now. */
@@ -56,7 +57,7 @@ export function Sidebar({
   groups,
   tags,
   counts,
-  loading,
+  booting,
   selection,
   feedErrors,
   refreshingFeeds,
@@ -73,9 +74,6 @@ export function Sidebar({
 }: SidebarProps): ReactElement {
   const { t } = useI18n();
   const isDrawer = useIsDrawer();
-  // An empty `feeds` before the first `feeds_list` lands is not an empty library:
-  // showing "no feeds yet" during boot reads as a wiped library, not a launch.
-  const booting = loading && feeds.length === 0;
   const isViewActive = (view: ViewId): boolean =>
     selection.kind === 'view' && selection.view === view;
   const selectedTagIds = selection.kind === 'tags' ? selection.tagIds : [];

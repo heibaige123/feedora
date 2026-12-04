@@ -21,6 +21,12 @@ export interface UseLibrary {
   detail: ArticleDetail | null;
   selectedId: string | null;
   loading: boolean;
+  // True until the first list of the session lands: the boot skeleton's only switch,
+  // because a scope switch is not a boot (the previous answer stays on screen).
+  booting: boolean;
+  // Whether the settled list of the current selection is empty: the reader's empty copy
+  // reads this, not `loading`, or a switch to another empty scope would say "pick one".
+  listEmpty: boolean;
   detailLoading: boolean;
   // Bumped when a scope switch replaces the rows: the list's view-transition key.
   listGeneration: number;

@@ -324,7 +324,9 @@ overlay at 100%, because a 1000px graph fitted into 44rem is not readable.
 one bar per text line, `--border/70`. They are **content-sized, never stretched** — a `flex-1` line turns
 the reader into slabs when the window is maximised. Same fill in list and reader so both read as one
 material. The sidebar boots on the same bars (a 16px circular mark plus a title-width bar per row): the
-shell is painted before the first query returns, and a launch must not wear the empty-state copy.
+shell is painted before the first query returns, and a launch must not wear the empty-state copy. Bars
+cover that first paint only — a scope switch keeps whatever answer is already on screen, rows or the
+empty copy, until the new list lands.
 
 **Bars only cover wait, never text.** The excerpt-only article is the case that taught this: its own
 summary is already in the database, so the reader paints that text at once and a 12px soft-ink line
