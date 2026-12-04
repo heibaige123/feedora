@@ -153,7 +153,14 @@ export function useLibrary(): UseLibrary {
 
   const selectView = useCallback(
     (next: Selection) => {
-      if (sameSelection(selectionRef.current, next)) return;
+      if (sameSelection(selectionRef.current, next)) {
+        // Re-picking the scope on screen is the way back to its first row once the
+        // reader is empty; mid-article the same click must not jump.
+        if (articleDetail.selectedId === null) {
+          void loadArticles(next, 0, () => setLoading(false)).catch(failScope);
+        }
+        return;
+      }
 
       articleDetail.close();
       setSelection(next);
@@ -163,7 +170,7 @@ export function useLibrary(): UseLibrary {
         void refreshIfEmpty(next, stored, unreadOnlyRef.current);
       }).catch(failScope);
     },
-    [articleDetail.close, loadArticles, failScope, refreshIfEmpty],
+    [articleDetail.close, articleDetail.selectedId, loadArticles, failScope, refreshIfEmpty],
   );
 
   const setUnreadOnly = useCallback(
