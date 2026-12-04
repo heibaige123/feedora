@@ -39,12 +39,18 @@ pnpm lint:fix
 pnpm lint:rules       # scripts/check-rules.ts alone
 pnpm format           # oxfmt + cargo fmt
 pnpm format:check
-pnpm test             # cargo test --workspace + vitest
+pnpm test             # cargo test --workspace + vitest (test:rust, test:web)
+pnpm test:watch       # vitest in watch mode, for the loop between commits
 pnpm test:coverage    # cargo llvm-cov → target/llvm-cov (separate from target/)
 pnpm lint:supply      # cargo deny (needs network for the advisory DB; not part of check)
 pnpm test:e2e         # playwright on a production build with a fake Tauri core
-pnpm check            # typecheck + lint + format:check + test
+pnpm test:e2e:changed # playwright --only-changed: the specs touched since HEAD
+pnpm check            # typecheck + lint + format:check + test, run concurrently
 ```
+
+`pnpm check` is `scripts/check.ts`: the same steps as before, started together and
+line-prefixed, because the old chain spent most of its time with one step done and three
+idle. Cargo serialises `lint` and `test:rust` on its build lock by itself.
 
 Run `pnpm check` before committing. **Never claim a check passed unless you ran it.**
 
@@ -186,10 +192,13 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
 - **a11y** (`tests/e2e/shell/a11y.spec.ts`): axe WCAG 2 A/AA over the default three-pane, the settings
   dialog and dark mode. `iframe` is always excluded (site HTML); every case asserts `checkedNodes > 50`,
   because an empty page passes with zero violations.
-- **E2E runs against a production build** (`npx vite build` + `vite preview` on port 1421, ~1.3s per run), not
+- **E2E runs against a production build** (`node scripts/e2e/build.ts` + `vite preview` on port 1421), not
   in the Tauri shell: the dev server answers ~250 module requests per page load and every test boots the app,
-  so preview halves the run. `FEEDORA_E2E_DEV=1 pnpm test:e2e` uses the dev server instead (port 1420, reuses
-  a running one). `tests/e2e/support/fake-backend.ts` injects
+  so preview halves the run. The build script hashes every input of `vite build` and skips it when `dist/`
+  already matches (`FEEDORA_E2E_REBUILD=1` forces it) — a stamp that missed an input would serve the previous
+  bundle, so the input list is exhaustive, not a guess. One worker per core: 188 tests measure 48s at half the
+  cores and 26s at all of them. `FEEDORA_E2E_DEV=1 pnpm test:e2e` uses the dev server instead (port 1420,
+  reuses a running one). `tests/e2e/support/fake-backend.ts` injects
   `__TAURI_INTERNALS__` as an in-memory backend whose command names match `collect_commands![]`, so
   multi-step flows work. Network, SQLite and webview preview belong to `cargo test`. E2E is not part of
   `pnpm check`. Tracing defaults to `on-first-retry`; add `--trace on` to debug a run.

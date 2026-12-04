@@ -94,3 +94,9 @@ todo = "deny"
 unimplemented = "deny"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
+
+# Our own code stays unoptimised in a dev build; dependencies do not. The storage tests
+# push ~24 MB of fixture through flate2 and sha2, and an unoptimised backend is most of
+# their wall time. Cold builds pay once; the incremental build that matters does not.
+[profile.dev.package."*"]
+opt-level = 2

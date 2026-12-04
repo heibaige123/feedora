@@ -23,14 +23,18 @@
     "lint:fix": "oxlint --type-aware --fix",
     "format": "oxfmt && cargo fmt --all",
     "format:check": "oxfmt --check && cargo fmt --all -- --check",
-    "test": "cargo test --workspace && vitest run --passWithNoTests",
+    "test": "pnpm test:rust && pnpm test:web",
     "test:coverage": "node scripts/coverage.ts --workspace",
     "lint:supply": "cargo deny check",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "check": "node scripts/check.ts",
     "test:e2e": "playwright test",
     "screenshots": "node scripts/screenshots.ts",
     "test:e2e:report": "playwright show-report",
-    "lint:rules": "node scripts/check-rules.ts"
+    "lint:rules": "node scripts/check-rules.ts",
+    "test:rust": "cargo test --workspace",
+    "test:web": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "test:e2e:changed": "playwright test --only-changed"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

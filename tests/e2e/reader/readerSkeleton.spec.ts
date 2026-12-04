@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import type { Fixtures } from '../support/fixtures';
 import { baseFixtures } from '../support/fixtures';
-import { callsOf, openApp } from '../support/harness';
+import { callsOf, nextFrame, openApp } from '../support/harness';
 
 // Frames, not instants: the flicker under test lives between two paints.
 async function recordFrames(page: Page): Promise<void> {
@@ -43,7 +43,9 @@ test('a switch that lands inside the delay never paints a skeleton', async ({ pa
   });
   await page.getByRole('button', { name: /Second post/ }).click();
   await expect(reader.frameLocator('iframe').getByText('Body')).toBeVisible();
-  await page.waitForTimeout(300);
+  // The body is painted, so the skeleton's own delay can no longer fire: one more
+  // frame of sampling is enough to catch it if it were ever brought back.
+  await nextFrame(page);
 
   expect((await framesOf(page)).filter((state) => state.startsWith('skeleton'))).toEqual([]);
 });
@@ -86,8 +88,9 @@ test('a slow image never brings the skeleton back over a painted body', async ({
   expect(imageServed).toBe(false);
   expect(await framesOf(page)).not.toContain('skeleton/body');
 
-  await page.waitForTimeout(1200);
-  expect(imageServed).toBe(true);
+  // The route answers 900 ms late: wait for it, not for a number that outruns it.
+  await expect.poll(() => imageServed).toBe(true);
+
   expect(await framesOf(page)).not.toContain('skeleton/body');
   await expect(reader.frameLocator('iframe').getByText('Second body')).toBeVisible();
 });

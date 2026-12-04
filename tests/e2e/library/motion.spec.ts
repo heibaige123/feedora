@@ -47,6 +47,8 @@ test('picking the view that is already open stays silent', async ({ page }) => {
   const before = await count(page);
   const nav = page.getByRole('navigation', { name: 'Views' });
   await nav.getByRole('button', { name: 'Unread' }).click();
-  await page.waitForTimeout(300);
-  expect(await count(page)).toBe(before);
+  // Picking a different view does transition, so its counter is the round trip: the
+  // silent click before it added nothing.
+  await nav.getByRole('button', { name: 'All' }).click();
+  await expect.poll(() => count(page)).toBe(before + 1);
 });
