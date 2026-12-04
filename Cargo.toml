@@ -32,9 +32,12 @@ tracing-subscriber = { version = "0.3", features = ["fmt"] }
 tracing-appender = "0.2"
 
 feed-rs = "3.1"
-reqwest = { version = "0.13", default-features = false, features = [
-  "rustls",
-  "webpki-roots",
+# 0.12, not 0.13: `tauri-plugin-http` 2.x accepts only reqwest 0.12, and one HTTP
+# stack in the binary is worth more than the newer release. `rustls-tls-webpki-roots`
+# is the 0.12 name of the pair 0.13 calls `rustls` + `webpki-roots`.
+reqwest = { version = "0.12.16", default-features = false, features = [
+  "rustls-tls-webpki-roots",
+  "charset",
   "gzip",
   "brotli",
   "http2",
@@ -43,7 +46,9 @@ encoding_rs = "0.8"
 # `buffer_unordered` is the whole dependency: a bounded concurrent refresh that keeps
 # `&self` borrows instead of spawning. Already in the lock file via reqwest/hyper.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-reqwest-ssrf-guard = "0.2"
+# Address policy for the SSRF guard, at DNS resolution time. `reqwest-ssrf-guard`
+# was the 0.13 shape of the same idea and has no 0.12 release.
+pkix-net-guard = { version = "0.1", default-features = false, features = ["reqwest"] }
 unicode-segmentation = "1"
 # Chinese word segmentation for the summarizer: an embedded dictionary, no model
 # files and no runtime service. MIT, same family as the rest of the text stack.
@@ -72,6 +77,17 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 tauri = { version = "=2.12.7", features = ["unstable", "specta", "tray-icon", "image-png"] }
 tauri-build = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+# 2.9.0 is the last release that accepts tauri ^2.12 (2.10 needs ^2.13, past our
+# `=2.12.7` pin). Default features are off on purpose: they bring `cookies` (a jar in
+# the app cache dir) and `system-proxy` (a proxy resolves names itself, so no address
+# policy can see the real destination).
+tauri-plugin-http = { version = "=2.9.0", default-features = false, features = [
+  "rustls-tls-webpki-roots",
+  "charset",
+  "gzip",
+  "brotli",
+  "http2",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

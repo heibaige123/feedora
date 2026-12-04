@@ -170,7 +170,13 @@ pub fn run() {
         tracing::warn!(%error, "failed to export TypeScript bindings");
     }
 
-    let shell = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // The HTTP plugin answers renderer requests only for URLs its capability allows; the
+    // capability grants none, so today every call is refused. Two settings keep that
+    // boundary honest: `scopeRedirects` (tauri.conf.json) also scopes every redirect
+    // hop, and the Cargo features leave out the cookie jar and the system proxy.
+    let shell = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_http::init());
 
     #[expect(
         clippy::expect_used,

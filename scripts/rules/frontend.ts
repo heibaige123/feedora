@@ -133,7 +133,20 @@ function checkRuntime(file: string, text: string, out: Violation[]): void {
       "the body document must pin script-src 'none': allow-scripts is only there for parent listeners",
     );
   }
-  if (/(?<![\w$.])fetch\s*\(/.test(text)) {
+  // The one audited wrapper is the only place the HTTP plugin is reachable, and the
+  // only place a bare `fetch(` is allowed: both rules keep the renderer's network
+  // surface a single file, which is what the capability scope can be reasoned against.
+  const httpWrapper = file.endsWith('src/shared/api/http.ts');
+  if (text.includes('@tauri-apps/plugin-http') && !httpWrapper) {
+    push(
+      out,
+      'renderer/http-import',
+      file,
+      'the HTTP plugin is reached only through src/shared/api/http.ts',
+      bare(/@tauri-apps\/plugin-http/),
+    );
+  }
+  if (!httpWrapper && /(?<![\w$.])fetch\s*\(/.test(text)) {
     push(
       out,
       'renderer/no-fetch',

@@ -12,7 +12,7 @@ pub use http::{Conditional, FeedClient, FetchResponse, Fetched};
 pub use icon::{IconLookup, SiteIcon, extract_icon_links, fetch_site_icon, sniff_image_mime};
 pub use parse::{FeedKind, ParsedEntry, ParsedFeed, parse_feed};
 pub use shared_types::{ENTRY_KEY_PREFIX_GUID, ENTRY_KEY_PREFIX_TITLE, ENTRY_KEY_PREFIX_URL};
-pub use ssrf::{ensure_public_url, public_acl};
+pub use ssrf::ensure_public_url;
 
 mod shared_types {
     pub const ENTRY_KEY_PREFIX_GUID: &str = "g:";

@@ -11,7 +11,7 @@ feedora-shared = { workspace = true }
 encoding_rs = { workspace = true }
 feed-rs = { workspace = true }
 reqwest = { workspace = true }
-reqwest-ssrf-guard = { workspace = true }
+pkix-net-guard = { workspace = true }
 scraper = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }

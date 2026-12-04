@@ -4,7 +4,6 @@ import {
   read,
   readJson,
   rel,
-  stringArray,
   stringAt,
   stringMap,
   walk,
@@ -91,11 +90,27 @@ function checkCsp(out: Violation[]): void {
   }
 }
 
+// String permissions and `{ "identifier": … , "allow": […] }` entries are both
+// permissions: an object entry is how a plugin scope is written, and reading only the
+// strings made a scoped `http:default` look ungranted.
+function permissionIdentifiers(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === 'string') out.push(item);
+    else {
+      const identifier = stringAt(item, 'identifier');
+      if (identifier) out.push(identifier);
+    }
+  }
+  return out;
+}
+
 function checkCapabilities(out: Violation[]): void {
   const files = walk('src-tauri/capabilities', (name) => name.endsWith('.json'));
   const granted: string[] = [];
   for (const file of files) {
-    const permissions = stringArray(field(readJson(file), 'permissions'));
+    const permissions = permissionIdentifiers(field(readJson(file), 'permissions'));
     for (const permission of permissions) {
       granted.push(permission);
       if (permission === '*' || permission.endsWith(':*')) {
@@ -151,9 +166,79 @@ function checkPlaceholders(out: Violation[]): void {
   }
 }
 
+// `tauri-plugin-http` answers renderer requests from its own reqwest client, which the
+// SSRF resolver in `crates/feed` cannot attach to. The two settings below are what keep
+// that client inside a boundary we can still describe, so they are rules, not options.
+const HTTP_DEP = /tauri-plugin-http\s*=\s*\{([^}]*)\}/;
+const FORBIDDEN_HTTP_FEATURES = [
+  'cookies',
+  'system-proxy',
+  'unsafe-headers',
+  'dangerous-settings',
+  'blocking',
+  'native-tls',
+];
+
+/// `undefined` = not declared here, `null` = declared without an inline table.
+function httpDeclaration(file: string): string | null | undefined {
+  // `.workspace = true` is a reference to the root declaration, not a declaration.
+  const text = read(file).replace(/tauri-plugin-http\.workspace\s*=\s*true/g, '');
+  if (!text.includes('tauri-plugin-http')) return undefined;
+  const match = HTTP_DEP.exec(text);
+  return match ? match[1] : null;
+}
+
+function checkHttpPlugin(out: Violation[]): void {
+  const declared = ['Cargo.toml', 'src-tauri/Cargo.toml']
+    .map((file) => [file, httpDeclaration(file)] as const)
+    .filter((entry): entry is readonly [string, string | null] => entry[1] !== undefined);
+  if (declared.length === 0) return;
+
+  const config = readJson('src-tauri/tauri.conf.json');
+  if (field(config, 'plugins', 'http', 'scopeRedirects') !== true) {
+    push(
+      out,
+      'http/scope-redirects',
+      'src-tauri/tauri.conf.json',
+      'plugins.http.scopeRedirects must be true: otherwise one 302 leaves the scope',
+    );
+  }
+
+  for (const [file, table] of declared) {
+    if (table === null) {
+      push(
+        out,
+        'http/plugin-features',
+        file,
+        'declare tauri-plugin-http as an inline table with default-features = false',
+      );
+      continue;
+    }
+    if (!/default-features\s*=\s*false/.test(table)) {
+      push(
+        out,
+        'http/plugin-features',
+        file,
+        'the plugin defaults add a cookie jar and a system proxy',
+      );
+    }
+    for (const feature of FORBIDDEN_HTTP_FEATURES) {
+      if (new RegExp(`"${feature}`).test(table)) {
+        push(
+          out,
+          'http/plugin-features',
+          file,
+          `feature ${feature} is not allowed on tauri-plugin-http`,
+        );
+      }
+    }
+  }
+}
+
 export function checkConfig(out: Violation[]): void {
   checkPackageJson(out);
   checkCsp(out);
   checkCapabilities(out);
+  checkHttpPlugin(out);
   checkPlaceholders(out);
 }

@@ -66,12 +66,19 @@ run. `release.yml` is manual for the same reason.
 3. **Business decisions never live in the repository layer**: dedupe, backoff, filtering, read policy and
    body fallback chains belong in `crates/core`.
 4. The frontend never touches SQLite or fetches feeds: Tauri command → `crates/core`, always.
+   `tauri-plugin-http` is registered but scoped to **zero** URLs (`capabilities/default.json`), reached only
+   through `src/shared/api/http.ts`, and never used for a feed, an article page, or any other
+   user/site-supplied URL: the plugin builds its own reqwest client, which cannot carry the address policy
+   of `crates/feed`. Opening an origin there is a decision to record here first, not a scope edit alone.
 5. `crates/*` must not depend on `tauri`; only `src-tauri` may `use tauri::*`.
 6. All external content (feed XML/JSON, article HTML, OPML, backups, agent input) is **untrusted**.
 7. Inside a transaction only DB calls are allowed; no network/file/timers.
 8. Tauri capabilities are a minimal allowlist: new plugins/commands update `capabilities/*.json`, and
    every permission is named explicitly. `core:default` is the only allowed core set (it is the minimal
-   one the shell needs); wildcards (`*`) and plugin sets (`plugin:*`) are forbidden.
+   one the shell needs); wildcards (`*`) and plugin sets (`plugin:*`) are forbidden. A plugin permission
+   that carries a scope is written in the object form (`{ "identifier": "http:default", "allow": [] }`),
+   and for `http` the scope is the only gate that exists — `plugins.http.scopeRedirects` has to be `true`,
+   or a single 302 walks the client out of it.
 9. The renderer must not load remote code; CSP always on with `script-src 'self'`. Article bodies live in
    an `iframe sandbox` that **does** carry `allow-scripts`, because a sandbox without it puts the frame in
    "scripting disabled" state and silently drops every listener the parent attaches to that document
@@ -93,6 +100,15 @@ backoff, URL normalisation, globs)? is it maintained?
 Locked toolchain — **Rust + Tauri 2 + React 19 + Vite + Tailwind 4 + Base UI + MingCute/Tabler via
 unplugin-icons + oxlint/oxfmt + rustfmt/clippy + vitest/cargo test**. No Electron, React Native, Expo,
 ESLint, Prettier, turbo, NativeWind.
+
+- **HTTP is one stack.** `reqwest` is pinned to **0.12** in `[workspace.dependencies]`, not 0.13:
+  `tauri-plugin-http` 2.x accepts only 0.12, and one HTTP stack in the binary beats a newer release.
+  `tauri-plugin-http` is pinned to **2.9.0** — 2.10 needs `tauri ^2.13`, past our `=2.12.7` pin — and runs
+  with `default-features = false`, because its defaults add a cookie jar in the app cache dir and a system
+  proxy (a proxy resolves names itself, so no address policy sees the real destination). Address policy at
+  DNS time, for every client in `crates/feed`, is `pkix-net-guard`: `reqwest-ssrf-guard`, the 0.13 shape of
+  the same idea, has no 0.12 release. It filters inside the resolver, which only works while
+  `dns_resolver` stays attached and `.no_proxy()` stays on the builder.
 
 - **Icons, two layers** (ADR A29): business icons are Iconify through unplugin-icons, MingCute by default
   (`~icons/mingcute/star-line`, `-fill` for filled). When no MingCute glyph says the thing, take another
@@ -230,14 +246,15 @@ the window chrome, or the fake backend.
 | Trap | Fact |
 | --- | --- |
 | Reading `counts` from a paginated article list | `articles_list` returns `counts: null` when `offset > 0` (`crates/core/src/lib.rs`): only the first page pays for the three scalar scans (`counts` no longer carries `perFeed`) |
-| `fetch()` in the WebView for feeds | CORS kills it. Fetching is always `reqwest` in Rust |
+| `fetch()` in the WebView for feeds | CORS kills it. Fetching is always `reqwest` in Rust; `tauri-plugin-http` answers renderer calls, but its capability allows zero URLs |
 | `#[tauri::command]` alone | It must also join `invoke_handler![]` in `src-tauri/src/lib.rs`. Missing it compiles and fails at runtime as `Command xxx not found` (hit 2026-12-01 with all 13) |
 | A renamed IPC field passing the whole suite | The fake backend must reject unknown args (`only()` in `tests/e2e/support/fake-backend.ts`): otherwise `tagId` vs `tagIds` typechecks nowhere, e2e stays green and the app dies with `unknown field tagId` (hit 2026-12-02) |
 | Changing Rust output types without regenerating bindings | Debug builds rewrite `bindings.ts`; `cargo test -p feedora-app --test bindings` fails on drift. Manual: `UPDATE_BINDINGS=1 cargo test -p feedora-app --test bindings` |
 | Writing narrow-screen branches as `max-[767px]:` | Tailwind 4 compiles it to `(width < 767px)`, so at 767 nothing applies. Use `max-md:` / `md:`. The three-pane states are JS (`useViewportWidth` + `lib/layout`'s `SIDEBAR_DRAWER_MAX_WIDTH` / `THREE_PANE_MIN_WIDTH`) and must change together with `ReaderColumn`'s `min-[1080px]:` |
 | All shortcuts dead inside the body iframe | keydown does not cross documents. Forward only j/k/?/Esc from a listener the parent attaches to the body document (`src/modules/reader/lib/readerKeys.ts`); that listener only runs because the body sandbox has `allow-scripts` (§4.9). `tests/e2e/shell/keyboard.spec.ts` |
 | `os-theme-none` for OverlayScrollbars | Its CSS is `display: none !important` — the thumb vanishes. Use `os-theme-dark` and map `--os-*` to `--scrollbar-*` in an unlayered `.overlay-scroll .os-scrollbar` rule (layered loses to the library's `--os-size: 0`) |
-| Assuming SSRF is covered by pre-request validation | The real address appears at DNS time: `Acl` must attach to `dns_resolver` and to every redirect hop (keep `final_url`), and `.no_proxy()` must stay — a proxy resolving names itself disables the ACL |
+| Assuming SSRF is covered by pre-request validation | The real address appears at DNS time: `pkix_net_guard::GuardedAsyncResolver` must sit on `dns_resolver`, `.no_proxy()` must stay (a proxy resolving names itself disables the policy), and every redirect hop is re-validated by hand (`FeedClient` uses `Policy::none` + `final_url`). A literal address never reaches the resolver, so `ensure_public_url` checks literals itself |
+| `tauri-plugin-http` with its default features | The defaults add `cookies` (a jar written to the app cache dir) and `system-proxy`. `default-features = false`, and `plugins.http.scopeRedirects` must be `true` — otherwise one 302 from an allowed host lands the response from a URL the scope denies. `pnpm lint:rules` checks both |
 | Editing an applied migration, even a comment | Checksums are verified at startup and startup fails. Migrations are immutable: new migration for schema changes; repair checksums only when the schema is known unchanged |
 
 Full table: `docs/TRAPS.md`.

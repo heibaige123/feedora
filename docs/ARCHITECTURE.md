@@ -70,7 +70,8 @@ of a change stays inside one directory, and `index.ts` is the real contract betw
    uses the `@/` alias.
 4. `shared/ui/**` is generated: no business logic, no product copy.
 5. No SQL, no feed `fetch()`, no Tauri IPC outside `shared/api` — the UI reaches Rust only through
-   `shared/api/api.ts`.
+   `shared/api/api.ts`. The HTTP plugin is reachable only from `shared/api/http.ts`, which is also the
+   only file where a bare `fetch(` is allowed (`renderer/http-import`, `renderer/no-fetch`).
 
 Rules 1–5 are machine-checked where deterministic (layers, cross-module entry, Tauri IPC, SQL) by
 `scripts/check-rules.ts`, run by `pnpm lint`.
@@ -88,7 +89,8 @@ crates/
 │   ├── src/repo/    one module per aggregate; articles/ splits read/write, evicted.rs is the
 │   │                deletion memory the schema's cascades cannot keep
 │   └── src/backup.rs  inspect a snapshot file, copy one into the live connection
-├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
+├── feed/      HTTP client, SSRF guard (address policy at DNS time via pkix-net-guard,
+│              plus a literal pre-check), discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
 ├── summary/   extractive summarizer (TextRank); plain text in, sentences out, no db
 ├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage,
@@ -102,7 +104,7 @@ src-tauri/
 ├── src/tray.rs      tray preferences + the pure (config, unread) → title/tooltip render
 ├── src/commands/    IPC surface, one file per domain
 ├── src/platform/    window, menu, tray status item, events, agent API startup — OS glue only
-├── capabilities/    minimal allowlist
+├── capabilities/    minimal allowlist; the http plugin is scoped to zero URLs
 └── tauri.conf.json
 ```
 

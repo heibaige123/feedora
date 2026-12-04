@@ -71,9 +71,10 @@ pub struct FeedClient {
 
 impl FeedClient {
     pub fn new() -> AppResult<Self> {
-        let client = super::ssrf::public_acl()
-            // Attaches the ACL to the DNS resolver and redirects.
-            .configure(reqwest::Client::builder())
+        let client = reqwest::Client::builder()
+            // Filters the addresses the name actually resolved to, inside the resolver
+            // this client calls: the one layer a literal pre-check cannot provide.
+            .dns_resolver(super::ssrf::public_resolver())
             .user_agent(USER_AGENT)
             // A legitimate feed can be megabytes on a host that serves it at 100 KB/s:
             // 4.6 MB took 42–67 s here, so a 20 s budget failed feeds that do work.
