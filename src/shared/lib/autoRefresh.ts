@@ -1,4 +1,8 @@
-export type RefreshUnit = 'off' | 'hour' | 'day' | 'week' | 'minute';
+// The tuple is the single definition: the type, the preferences schema and the
+// settings picker all read it, so a new unit cannot exist in one place only.
+export const REFRESH_UNITS = ['off', 'hour', 'day', 'week', 'minute'] as const;
+
+export type RefreshUnit = (typeof REFRESH_UNITS)[number];
 
 const REFRESH_UNIT_MINUTES: Record<Exclude<RefreshUnit, 'off'>, number> = {
   minute: 1,

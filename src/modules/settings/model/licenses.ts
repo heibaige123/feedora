@@ -47,6 +47,7 @@ export const LICENSES: readonly LicenseGroup[] = [
         url: 'https://github.com/joe-bell/cva',
       },
       { name: 'cn', license: 'MIT', url: 'https://github.com/shadcn-ui/cn' },
+      { name: 'Zod', license: 'MIT', url: 'https://github.com/colinhacks/zod' },
       {
         name: 'OverlayScrollbars',
         license: 'MIT',

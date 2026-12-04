@@ -1,9 +1,25 @@
-import type { AppError, AppErrorCode } from './bindings';
+import { z } from 'zod';
+
+import type { AppError } from './bindings';
+
+// The Rust side serialises `AppError { code, user_message }` and nothing else, so a
+// payload outside this shape is a bug in the transport, not an error to display.
+const appError = z.object({
+  code: z.enum([
+    'invalid_input',
+    'not_found',
+    'conflict',
+    'network',
+    'parse',
+    'database',
+    'io',
+    'internal',
+  ]),
+  userMessage: z.string(),
+});
 
 export function toAppError(error: unknown): AppError {
-  if (isAppError(error)) {
-    return error;
-  }
+  if (isAppError(error)) return error;
 
   console.warn('[ipc] unrecognized error payload', error);
 
@@ -19,30 +35,8 @@ export function toAppError(error: unknown): AppError {
   return { code: 'internal', userMessage: 'Something went wrong' };
 }
 
+// A predicate rather than a parse: the caller keeps the exact object the transport
+// handed over, and only the shape is questioned.
 function isAppError(value: unknown): value is AppError {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  return (
-    'code' in value &&
-    typeof value.code === 'string' &&
-    isErrorCode(value.code) &&
-    'userMessage' in value &&
-    typeof value.userMessage === 'string'
-  );
-}
-
-const ERROR_CODES: readonly AppErrorCode[] = [
-  'invalid_input',
-  'not_found',
-  'conflict',
-  'network',
-  'parse',
-  'database',
-  'io',
-  'internal',
-];
-
-function isErrorCode(value: string): value is AppErrorCode {
-  return (ERROR_CODES as readonly string[]).includes(value);
+  return appError.safeParse(value).success;
 }
