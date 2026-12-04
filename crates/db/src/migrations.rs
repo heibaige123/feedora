@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db_error;
 
-pub const LATEST_VERSION: u32 = 2;
+pub const LATEST_VERSION: u32 = 3;
 
 /// A step SQL cannot express. SQLite has no gzip, so `002` declares every body it
 /// copies as `plain` and this hook re-encodes them in Rust — inside the migration's
@@ -30,6 +30,12 @@ const MIGRATIONS: &[Migration] = &[
         name: "compress_bodies",
         sql: include_str!("../migrations/002_compress_bodies.sql"),
         after: Some(compress_bodies),
+    },
+    Migration {
+        version: 3,
+        name: "evicted_entries",
+        sql: include_str!("../migrations/003_evicted_entries.sql"),
+        after: None,
     },
 ];
 

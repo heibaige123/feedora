@@ -134,6 +134,7 @@ export function useLibrary(): UseLibrary {
     setFeeds,
     setError,
     relist,
+    starredView: selection.kind === 'view' && selection.view === 'starred',
   });
 
   const selectView = useCallback(
@@ -194,26 +195,12 @@ export function useLibrary(): UseLibrary {
 
   const closeArticle = articleDetail.close;
 
-  const regenerateSummary = useCallback(
-    async (articleId: string) => {
-      try {
-        const digest = await api.regenerateSummary(articleId);
-        articleDetail.invalidate(articleId);
-        articleDetail.setDetail((current) =>
-          current && current.id === articleId ? { ...current, digest } : current,
-        );
-      } catch (cause) {
-        setError(toAppError(cause));
-      }
-    },
-    [articleDetail, setError],
-  );
-
   const { afterFeedAdded, removeFeed } = useFeedLifecycle({
     reload,
     selectView,
     closeArticle,
     setSelection,
+    setFeedPlacement: taxonomy.setFeedPlacement,
     setError,
   });
 
@@ -245,7 +232,7 @@ export function useLibrary(): UseLibrary {
       loadMore,
       openArticle,
       closeArticle,
-      regenerateSummary,
+      regenerateSummary: articleDetail.regenerate,
       toggleRead: reading.toggleRead,
       toggleStar: reading.toggleStar,
       refreshAll: refresh.refreshAll,

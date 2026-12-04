@@ -6,6 +6,34 @@ use axum::response::{IntoResponse, Response};
 use crate::ApiState;
 use crate::error::ApiError;
 
+/// Agent writes are off unless the reader turned them on in settings
+/// (`AGENTS.md` §6: "read-only by default").
+///
+/// The guard below sits inside [`guard`], so an unauthenticated caller never learns
+/// the setting, and every accepted write leaves one line in the rotating log file —
+/// the audit trail this app has instead of a second database.
+pub async fn write_guard(State(state): State<ApiState>, request: Request, next: Next) -> Response {
+    let method = request.method().clone();
+    if method == axum::http::Method::GET || method == axum::http::Method::HEAD {
+        return next.run(request).await;
+    }
+    match state.core.agent_writes_allowed() {
+        Ok(true) => {
+            tracing::info!(
+                %method,
+                path = %request.uri().path(),
+                "agent write accepted"
+            );
+            next.run(request).await
+        }
+        Ok(false) => ApiError::forbidden(
+            "Agent writes are turned off — allow them in Feedora's settings first",
+        )
+        .into_response(),
+        Err(error) => ApiError::from(error).into_response(),
+    }
+}
+
 /// Three checks, in this order, for every request:
 /// 1. the `Host` header must name loopback (a hostile DNS name cannot reach us);
 /// 2. a browser-sent `Origin`, or `Sec-Fetch-Site: cross-site`, is refused — a web page that

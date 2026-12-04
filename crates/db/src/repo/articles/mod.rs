@@ -4,7 +4,7 @@ mod write;
 use serde::Serialize;
 
 pub use read::{counts, exists, get, list, per_feed_unread};
-pub use write::{has_extracted_content, insert_or_get, prune_orphans, save_content};
+pub use write::{ContentStats, content_stats, insert_or_get, prune_orphans, save_content};
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

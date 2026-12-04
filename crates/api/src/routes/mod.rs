@@ -5,7 +5,7 @@ mod taxonomy;
 mod transfer;
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::middleware;
 use axum::routing::get;
 
@@ -26,14 +26,23 @@ pub fn router(state: ApiState) -> Router {
         .route("/api", get(index))
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
+        // Layer order is outer to inner: the token first, then the write switch, so a
+        // request without the token cannot probe whether writes are enabled.
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::write_guard,
+        ))
         .layer(middleware::from_fn_with_state(state.clone(), auth::guard))
         .with_state(state)
 }
 
-async fn index() -> axum::Json<serde_json::Value> {
+async fn index(State(state): State<ApiState>) -> axum::Json<serde_json::Value> {
     axum::Json(serde_json::json!({
         "name": "Feedora agent API",
         "docs": "skills/feedora-assistant/references/api.md",
+        // Discoverable so a refused write is not a mystery: `false` means every
+        // non-GET is answered with 403 until the reader flips the switch.
+        "writesEnabled": state.core.agent_writes_allowed().unwrap_or(false),
         "endpoints": [
             "GET /api/version",
             "GET /api/counts",

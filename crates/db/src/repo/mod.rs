@@ -2,6 +2,7 @@ pub mod articles;
 pub mod body_attempts;
 pub mod categories;
 pub mod entries;
+pub mod evicted;
 pub mod feeds;
 pub mod logs;
 pub mod reading;
@@ -10,7 +11,9 @@ pub mod storage;
 pub mod summaries;
 pub mod tags;
 
-pub use articles::{ArticleDetail, ArticleRow, ArticleSummaryView, ListFilter, NewArticle};
+pub use articles::{
+    ArticleDetail, ArticleRow, ArticleSummaryView, ContentStats, ListFilter, NewArticle,
+};
 pub use categories::CategoryRow;
 pub use entries::NewEntry;
 pub use feeds::{FeedFetchFailure, FeedFetchSuccess, FeedRow, NewFeed};
@@ -18,6 +21,12 @@ pub use tags::TagRow;
 
 use feedora_shared::{AppError, AppResult};
 use rusqlite::Error;
+
+/// Application-generated ids only (`AGENTS.md` §6): the row helpers never let SQLite
+/// invent one.
+pub(crate) fn new_id() -> String {
+    feedora_shared::new_id()
+}
 
 pub(crate) fn db_error(source: Error) -> AppError {
     crate::db_error("Database read/write failed")(source)

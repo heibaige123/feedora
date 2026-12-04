@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { commands, type BackupEntry } from '@/shared/api/bindings';
+import * as api from '@/shared/api/api';
 import { toAppError } from '@/shared/api/ipc';
 import { useI18n } from '@/shared/i18n';
 
@@ -19,6 +20,7 @@ export interface Transfer {
   importOpmlFile: (file: File) => Promise<void>;
   /** `true` when the library was replaced, so the confirmation can close. */
   restore: (path: string) => Promise<boolean>;
+  deleteBackup: (path: string) => Promise<void>;
 }
 
 export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOptions): Transfer {
@@ -109,5 +111,26 @@ export function useTransfer({ onDataChanged, onLibraryReplaced }: UseTransferOpt
     [loadBackups, onLibraryReplaced, t],
   );
 
-  return { busy, notice, error, backups, exportOpml, backup, importOpmlFile, restore };
+  const deleteBackup = useCallback(
+    async (path: string) => {
+      await run(async () => {
+        await api.backupDelete(path);
+        return t('settings.transfer.backupDeleted');
+      });
+      await loadBackups();
+    },
+    [loadBackups, run, t],
+  );
+
+  return {
+    busy,
+    notice,
+    error,
+    backups,
+    exportOpml,
+    backup,
+    importOpmlFile,
+    restore,
+    deleteBackup,
+  };
 }

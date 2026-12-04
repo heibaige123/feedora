@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use feedora_core::types::ImportSummary;
 use feedora_core::{BackupEntry, RestoreOutcome};
 use feedora_shared::{AppError, AppResult};
 use tauri::State;
 
+use crate::commands::off_thread;
 use crate::state::AppState;
 
 const MAX_OPML_BYTES: usize = 10 * 1024 * 1024;
@@ -24,11 +27,12 @@ pub async fn opml_import(state: State<'_, AppState>, xml: String) -> AppResult<I
 
 /// Freezes the library into the backups folder. Restoring it is
 /// `backup_restore`; the naming and the folder belong to core, so the two
-/// commands cannot drift apart.
+/// commands cannot drift apart. `VACUUM INTO` writes the whole library, so this
+/// runs off the async worker like the restore does.
 #[tauri::command]
 #[specta::specta]
 pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
-    state.core.create_backup()
+    off_thread(Arc::clone(&state.core), feedora_core::Core::create_backup).await
 }
 
 #[tauri::command]
@@ -43,5 +47,16 @@ pub async fn backup_list(state: State<'_, AppState>) -> AppResult<Vec<BackupEntr
 #[tauri::command]
 #[specta::specta]
 pub async fn backup_restore(state: State<'_, AppState>, path: String) -> AppResult<RestoreOutcome> {
-    state.core.restore_backup(&path)
+    off_thread(Arc::clone(&state.core), move |core| {
+        core.restore_backup(&path)
+    })
+    .await
+}
+
+/// Deletes one snapshot. Same guard as restoring: only a file inside the backups
+/// folder this app wrote.
+#[tauri::command]
+#[specta::specta]
+pub async fn backup_delete(state: State<'_, AppState>, path: String) -> AppResult<()> {
+    state.core.delete_backup(&path)
 }

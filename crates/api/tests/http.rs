@@ -16,15 +16,18 @@ const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789a
 const HOST: &str = "127.0.0.1:4710";
 
 fn state() -> ApiState {
+    state_allow_writes(true)
+}
+
+/// The suite drives write endpoints, so the switch is on; the dedicated test below
+/// covers the default (off) and the refusal it produces.
+fn state_allow_writes(allowed: bool) -> ApiState {
     let db = Database::open_in_memory().expect("in-memory db");
     db.migrate().expect("migrate");
     seed(&db);
-    ApiState::new(
-        Arc::new(Core::new(Arc::new(db)).expect("core")),
-        "Feedora",
-        "0.1.0",
-        TOKEN,
-    )
+    let core = Core::new(Arc::new(db)).expect("core");
+    core.set_agent_writes_allowed(allowed).expect("setting");
+    ApiState::new(Arc::new(core), "Feedora", "0.1.0", TOKEN)
 }
 
 fn seed(db: &Database) {
@@ -76,6 +79,10 @@ fn seed(db: &Database) {
 
 fn app() -> Router {
     feedora_api::router(state())
+}
+
+fn app_allow_writes(allowed: bool) -> Router {
+    feedora_api::router(state_allow_writes(allowed))
 }
 
 fn request(method: &str, path: &str) -> axum::http::request::Builder {
@@ -348,4 +355,43 @@ fn runtime_files_live_under_the_configured_dir() {
     let dir = std::env::temp_dir().join("feedora-api-paths");
     let files = RuntimeFiles::new(&dir);
     assert_eq!(files.endpoint_path(), dir.join("endpoint.json"));
+}
+
+#[tokio::test]
+async fn writes_are_off_until_the_reader_allows_them() {
+    let app = app_allow_writes(false);
+    let (status, body) = send(
+        &app,
+        request("DELETE", "/api/feeds/f1")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        body["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("turned off"),
+        "{body}"
+    );
+
+    // The token is checked first, so an unauthenticated caller cannot probe the switch.
+    let anonymous = Request::builder()
+        .method("DELETE")
+        .uri("/api/feeds/f1")
+        .header(header::HOST, HOST)
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(&app, anonymous).await.0, StatusCode::UNAUTHORIZED);
+
+    // Reading is unaffected, and the index says why a write would fail.
+    let (status, _) = send(
+        &app,
+        request("GET", "/api/feeds").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, index) = send(&app, request("GET", "/api").body(Body::empty()).unwrap()).await;
+    assert_eq!(index["writesEnabled"], false);
 }

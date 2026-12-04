@@ -51,7 +51,8 @@ async fn the_listener_opens_on_wake_and_closes_when_idle() {
         "an old wake marker must not open the port"
     );
 
-    files.touch_wake().expect("wake");
+    // Agents wake the app by writing this marker; the app never writes it itself.
+    std::fs::write(dir.join("wake"), "1").expect("wake");
     wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
     let port = published_port(&endpoint_path);
     let token = files.token().expect("token");
@@ -105,7 +106,8 @@ async fn a_taken_port_falls_back_to_a_free_one() {
 
     // `run` seeds its comparison from the marker it finds on the first tick.
     tokio::time::sleep(Duration::from_millis(80)).await;
-    files.touch_wake().expect("wake");
+    // Agents wake the app by writing this marker; the app never writes it itself.
+    std::fs::write(dir.join("wake"), "1").expect("wake");
     wait_until(Duration::from_secs(5), || endpoint_path.exists()).await;
     let port = published_port(&endpoint_path);
     assert_ne!(port, taken, "the published endpoint must be the real port");

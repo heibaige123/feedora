@@ -12,6 +12,7 @@ interface FeedLifecycleOptions {
   selectView: (selection: Selection) => void;
   closeArticle: () => void;
   setSelection: (selection: Selection) => void;
+  setFeedPlacement: (feedId: string, groupId: string | null, tags: string[]) => Promise<void>;
   setError: Dispatch<SetStateAction<AppError | null>>;
 }
 
@@ -22,17 +23,18 @@ export function useFeedLifecycle({
   selectView,
   closeArticle,
   setSelection,
+  setFeedPlacement,
   setError,
 }: FeedLifecycleOptions): Pick<UseLibrary, 'afterFeedAdded' | 'removeFeed'> {
   const afterFeedAdded: UseLibrary['afterFeedAdded'] = useCallback(
     async (result, placement) => {
-      await api.placeFeed(result.feed.id, placement).catch((cause: unknown) => {
-        setError(toAppError(cause));
-      });
-      await reload();
+      // `setFeedPlacement` is the one writer for group + tags (and it clears a group
+      // when the id is null, which a second copy would have to remember to do).
+      if (placement) await setFeedPlacement(result.feed.id, placement.groupId, placement.tags);
+      else await reload();
       selectView({ kind: 'feed', feedId: result.feed.id });
     },
-    [reload, selectView, setError],
+    [reload, selectView, setFeedPlacement],
   );
 
   const removeFeed = useCallback(

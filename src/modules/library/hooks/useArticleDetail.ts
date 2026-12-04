@@ -20,6 +20,8 @@ interface ArticleDetailController {
   close: () => void;
   /** Drops one cached detail so the next open refetches it. */
   invalidate: (articleId: string) => void;
+  /** Recomputes the digest and patches the open detail; cache surgery is ours. */
+  regenerate: (articleId: string) => Promise<void>;
   /** Forgets every cached detail and closes the reader: the rows behind them may
    * no longer exist (a backup was restored over the library). */
   reset: () => void;
@@ -145,6 +147,21 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     };
   }, []);
 
+  const regenerate = useCallback(
+    async (articleId: string) => {
+      try {
+        const digest = await api.regenerateSummary(articleId);
+        invalidate(articleId);
+        setDetail((current) =>
+          current && current.id === articleId ? { ...current, digest } : current,
+        );
+      } catch (cause) {
+        setError(toAppError(cause));
+      }
+    },
+    [invalidate, setError],
+  );
+
   const close = useCallback(() => {
     requestRef.current += 1;
     setSelectedId(null);
@@ -158,7 +175,17 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
   }, [close]);
 
   return useMemo<ArticleDetailController>(
-    () => ({ selectedId, detail, detailLoading, setDetail, load, close, invalidate, reset }),
-    [selectedId, detail, detailLoading, setDetail, load, close, invalidate, reset],
+    () => ({
+      selectedId,
+      detail,
+      detailLoading,
+      setDetail,
+      load,
+      close,
+      invalidate,
+      regenerate,
+      reset,
+    }),
+    [selectedId, detail, detailLoading, setDetail, load, close, invalidate, regenerate, reset],
   );
 }

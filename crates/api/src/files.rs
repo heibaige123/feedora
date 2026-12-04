@@ -30,10 +30,6 @@ impl RuntimeFiles {
         Self { dir: dir.into() }
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.dir
-    }
-
     pub fn endpoint_path(&self) -> PathBuf {
         self.dir.join(ENDPOINT_FILE)
     }
@@ -99,10 +95,6 @@ impl RuntimeFiles {
         let value = fs::read_to_string(self.dir.join(WAKE_FILE)).ok()?;
         let trimmed = value.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_string())
-    }
-
-    pub fn touch_wake(&self) -> AppResult<()> {
-        write_private(&self.dir.join(WAKE_FILE), b"1")
     }
 }
 
@@ -173,7 +165,7 @@ mod tests {
         assert!(files.wake_marker().is_none());
         fs::write(dir.join(WAKE_FILE), "   \n").expect("blank wake");
         assert!(files.wake_marker().is_none());
-        files.touch_wake().expect("touch");
+        fs::write(dir.join(WAKE_FILE), "1").expect("touch");
         assert_eq!(files.wake_marker().as_deref(), Some("1"));
         let _ = fs::remove_dir_all(&dir);
     }

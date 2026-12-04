@@ -298,8 +298,9 @@ Measure first, then fix only what misses.
 - Agree budgets, then hold them: cold start to list < 500 ms, feed switch < 100 ms, cached article open
   < 80 ms, no long task over 50 ms while scrolling 100 rows. Use `performance.mark`/`measure` in the
   renderer, wall clock in the script; the regression guard is one loose e2e assertion, never a tight race.
-- Suspects, in order: (1) readability extraction + `ammonia` sanitising run on a Tokio worker — only the
-  tray calls `spawn_blocking` today, so a batch refresh can stall other async work; (2) the body string
+- Suspects, in order: (1) readability extraction + `ammonia` sanitising, now handed off with
+  `crate::cpu_bound` (`block_in_place`) while the storage and backup commands use `commands::off_thread`
+  (`spawn_blocking`) — measure what is left before adding more; (2) the body string
   crossing IPC on every open — measure bytes, consider a channel or an on-disk body for very large
   articles; (3) `articles::counts` (three scalar scans) plus `core.counts()` after every write; (4) TextRank
   on the first open of a long article; (5) 100-row list re-render on each unread toggle and image lazy

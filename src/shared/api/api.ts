@@ -98,18 +98,10 @@ export function setFeedTags(feedId: string, tags: string[]): Promise<TagRef[]> {
   return commands.feedsSetTags(feedId, tags);
 }
 
+/** What the add dialog collected; the write itself is `setFeedPlacement`. */
 export interface FeedPlacement {
   groupId: string | null;
   tags: string[];
-}
-
-export async function placeFeed(feedId: string, placement?: FeedPlacement): Promise<void> {
-  if (!placement) return;
-  // Independent writes: awaiting them in sequence doubled the round trips.
-  const writes: Promise<unknown>[] = [];
-  if (placement.groupId) writes.push(setFeedGroup(feedId, placement.groupId));
-  if (placement.tags.length > 0) writes.push(setFeedTags(feedId, placement.tags));
-  await Promise.all(writes);
 }
 
 export const PAGE_SIZE = 100;
@@ -154,6 +146,18 @@ export function markAllRead(
   tagIds: string[] = [],
 ): Promise<number> {
   return commands.articlesMarkAllRead(feedId, categoryId, tagIds);
+}
+
+export async function backupDelete(path: string): Promise<void> {
+  await commands.backupDelete(path);
+}
+
+export function agentWritesAllowed(): Promise<boolean> {
+  return commands.agentWritesAllowed();
+}
+
+export function setAgentWritesAllowed(allowed: boolean): Promise<boolean> {
+  return commands.agentWritesSetAllowed(allowed);
 }
 
 export async function configureTray(config: TrayConfig): Promise<void> {

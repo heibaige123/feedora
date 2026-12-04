@@ -57,3 +57,23 @@ test('the empty state points at the backup button', async ({ page }) => {
   await expect(dialog.getByText('No backups yet — back up first')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toHaveCount(0);
 });
+
+test('a snapshot can be deleted, but only after a confirmation that names it', async ({ page }) => {
+  await openApp(page, baseFixtures);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Data' }).click();
+
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm.getByText('Delete this backup?')).toBeVisible();
+  await expect(confirm).toContainText('feedora-20261201-090000000.db');
+
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(dialog.getByText('Backup deleted')).toBeVisible();
+
+  const calls = await callsOf(page);
+  const deleted = calls.find((call) => call.cmd === 'backup_delete');
+  expect(deleted?.args['path']).toBe('/tmp/feedora-e2e/backups/feedora-20261201-090000000.db');
+});

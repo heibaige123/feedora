@@ -3,7 +3,7 @@
 use feedora_db::{Database, LATEST_VERSION, migrate_conn};
 use feedora_shared::{AppError, AppErrorCode};
 
-const BUSINESS_TABLES: [&str; 10] = [
+const BUSINESS_TABLES: [&str; 11] = [
     "categories",
     "feeds",
     "articles",
@@ -14,6 +14,7 @@ const BUSINESS_TABLES: [&str; 10] = [
     "app_settings",
     "article_summaries",
     "article_body_attempts",
+    "evicted_entries",
 ];
 
 fn db_error(source: rusqlite::Error) -> AppError {
@@ -58,7 +59,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 2, "bumped by 002_compress_bodies.sql");
+    assert_eq!(LATEST_VERSION, 3, "bumped by 003_evicted_entries.sql");
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {
@@ -68,23 +69,13 @@ fn empty_database_migrates_to_latest() {
         );
     }
 
-    let stats = db.stats().expect("read stats");
-    assert_eq!(stats.schema_version, LATEST_VERSION);
-    assert_eq!(stats.feed_count, 0);
-    assert_eq!(stats.article_count, 0);
-    assert!(stats.page_size > 0, "page_size should come from PRAGMA");
-    assert!(stats.page_count > 0, "page_count should come from PRAGMA");
-
-    let json = serde_json::to_value(&stats).expect("serialize DbStats");
-    for key in [
-        "schemaVersion",
-        "feedCount",
-        "articleCount",
-        "pageCount",
-        "pageSize",
-    ] {
-        assert!(json.get(key).is_some(), "missing key {key}: {json}");
-    }
+    let stats = db.schema_version().expect("read schema version");
+    assert_eq!(stats, LATEST_VERSION);
+    assert_eq!(
+        scalar_i64(&db, "SELECT count(*) FROM feeds"),
+        0,
+        "a fresh database holds nothing"
+    );
 }
 
 #[test]

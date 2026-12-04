@@ -10,35 +10,32 @@ const MAX_TAGS_PER_FEED: usize = 12;
 
 impl Core {
     pub fn list_categories(&self) -> AppResult<Vec<CategorySummary>> {
-        let (categories, feeds, unread) = self.db.with_conn(|conn| {
+        let (categories, counts) = self.db.with_conn(|conn| {
             Ok((
                 repo::categories::list(conn)?,
-                repo::feeds::list(conn)?,
-                repo::articles::per_feed_unread(conn)?,
+                repo::categories::unread_summaries(conn)?,
             ))
         })?;
 
-        let per_feed: std::collections::HashMap<&str, i32> = unread
+        let by_id: std::collections::HashMap<&str, repo::categories::UnreadSummary> = counts
             .iter()
-            .map(|count| (count.feed_id.as_str(), count.unread))
+            .map(|(id, summary)| (id.as_str(), *summary))
             .collect();
 
         Ok(categories
             .into_iter()
             .map(|category| {
-                let mut unread = 0;
-                let mut feed_count = 0;
-                for feed in &feeds {
-                    if feed.category_id.as_deref() == Some(category.id.as_str()) {
-                        feed_count += 1;
-                        unread += per_feed.get(feed.id.as_str()).copied().unwrap_or(0);
-                    }
-                }
+                let summary = by_id.get(category.id.as_str()).copied().unwrap_or(
+                    repo::categories::UnreadSummary {
+                        unread: 0,
+                        feed_count: 0,
+                    },
+                );
                 CategorySummary {
                     id: category.id,
                     name: category.name,
-                    unread,
-                    feed_count,
+                    unread: summary.unread,
+                    feed_count: summary.feed_count,
                 }
             })
             .collect())
@@ -109,34 +106,28 @@ impl Core {
     }
 
     pub fn list_tags(&self) -> AppResult<Vec<TagSummary>> {
-        let (tags, links, unread) = self.db.with_conn(|conn| {
-            Ok((
-                repo::tags::list(conn)?,
-                repo::tags::links(conn)?,
-                repo::articles::per_feed_unread(conn)?,
-            ))
-        })?;
+        let (tags, counts) = self
+            .db
+            .with_conn(|conn| Ok((repo::tags::list(conn)?, repo::tags::unread_summaries(conn)?)))?;
 
-        let per_feed: std::collections::HashMap<&str, i32> = unread
+        let by_id: std::collections::HashMap<&str, repo::categories::UnreadSummary> = counts
             .iter()
-            .map(|count| (count.feed_id.as_str(), count.unread))
+            .map(|(id, summary)| (id.as_str(), *summary))
             .collect();
         Ok(tags
             .into_iter()
             .map(|tag| {
-                let mut unread = 0;
-                let mut feed_count = 0;
-                for (feed_id, linked) in &links {
-                    if linked.id == tag.id {
-                        feed_count += 1;
-                        unread += per_feed.get(feed_id.as_str()).copied().unwrap_or(0);
-                    }
-                }
+                let summary = by_id.get(tag.id.as_str()).copied().unwrap_or(
+                    repo::categories::UnreadSummary {
+                        unread: 0,
+                        feed_count: 0,
+                    },
+                );
                 TagSummary {
                     id: tag.id,
                     name: tag.name,
-                    unread,
-                    feed_count,
+                    unread: summary.unread,
+                    feed_count: summary.feed_count,
                 }
             })
             .collect())
@@ -164,12 +155,20 @@ impl Core {
             if repo::feeds::get(conn, feed_id)?.is_none() {
                 return Err(AppError::not_found("This feed no longer exists"));
             }
+            // One transaction: the delete-then-insert below would otherwise leave the
+            // feed with no tags at all if the process died between the two halves.
+            let tx = conn.unchecked_transaction().map_err(|source| {
+                AppError::database("Could not start a database transaction").with_source(source)
+            })?;
             let mut ids = Vec::with_capacity(normalized.len());
             for name in &normalized {
-                ids.push(repo::tags::ensure(conn, &new_id(), name, &now)?.id);
+                ids.push(repo::tags::ensure(&tx, &new_id(), name, &now)?.id);
             }
-            repo::tags::set_feed_tags(conn, feed_id, &ids, &now)?;
-            repo::tags::prune_orphans(conn)
+            repo::tags::set_feed_tags(&tx, feed_id, &ids, &now)?;
+            repo::tags::prune_orphans(&tx)?;
+            tx.commit().map_err(|source| {
+                AppError::database("Could not commit the database transaction").with_source(source)
+            })
         })?;
 
         self.feed_tags(feed_id)
@@ -209,11 +208,17 @@ impl Core {
                     .map(|row| row.id.clone())
                     .collect::<Vec<_>>(),
             )?;
+            // One transaction, so an interrupted drag never leaves half a new order.
+            let tx = conn.unchecked_transaction().map_err(|source| {
+                AppError::database("Could not start a database transaction").with_source(source)
+            })?;
             for (index, id) in ids.iter().enumerate() {
                 let order = i64::try_from(index).unwrap_or(0) + 1;
-                repo::categories::set_sort_order(conn, id, order, &now)?;
+                repo::categories::set_sort_order(&tx, id, order, &now)?;
             }
-            Ok(())
+            tx.commit().map_err(|source| {
+                AppError::database("Could not commit the database transaction").with_source(source)
+            })
         })
     }
 
@@ -229,11 +234,16 @@ impl Core {
                     .map(|row| row.id.clone())
                     .collect::<Vec<_>>(),
             )?;
+            let tx = conn.unchecked_transaction().map_err(|source| {
+                AppError::database("Could not start a database transaction").with_source(source)
+            })?;
             for (index, id) in ids.iter().enumerate() {
                 let order = i64::try_from(index).unwrap_or(0) + 1;
-                repo::feeds::set_sort_order(conn, id, order, &now)?;
+                repo::feeds::set_sort_order(&tx, id, order, &now)?;
             }
-            Ok(())
+            tx.commit().map_err(|source| {
+                AppError::database("Could not commit the database transaction").with_source(source)
+            })
         })
     }
 

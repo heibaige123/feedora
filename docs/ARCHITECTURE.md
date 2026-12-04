@@ -85,7 +85,8 @@ crates/
 ├── shared/    AppError, ids, time, url, text, base64 — no I/O
 ├── db/        the only crate allowed to write SQL
 │   ├── migrations/  immutable, checksum-verified
-│   ├── src/repo/    one module per aggregate; articles/ splits read/write
+│   ├── src/repo/    one module per aggregate; articles/ splits read/write, evicted.rs is the
+│   │                deletion memory the schema's cascades cannot keep
 │   └── src/backup.rs  inspect a snapshot file, copy one into the live connection
 ├── feed/      HTTP client, SSRF guard, discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
@@ -120,9 +121,11 @@ arguments validated on the Rust side (`AGENTS.md` §4).
 `crates/db/migrations/001_init.sql` is the whole schema: the pre-release 001–009 chain was squashed
 before the first release, so there is no upgrade path to carry and nothing older to migrate from.
 Every later change adds a numbered file; the baseline stays frozen and checksum-verified.
-`002_compress_bodies.sql` is the first of those: it rebuilds `article_contents`, and the row rewrite SQL
-cannot do (gzip) is attached to that version as a Rust step (`Migration::after`), so the conversion commits
-or rolls back together with the version row.
+`002_compress_bodies.sql` rebuilds `article_contents`, and the row rewrite SQL cannot do (gzip) is
+attached to that version as a Rust step (`Migration::after`), so the conversion commits or rolls back
+together with the version row. `003_evicted_entries.sql` adds the memory a cascade delete cannot keep:
+the (feed, entry key) pairs eviction removed, read by `repo/evicted.rs` so a refresh does not store
+the same articles again. Retention is a parameter the core passes in.
 
 ### Article bodies: one detail, two phases
 

@@ -323,6 +323,22 @@ impl Core {
         self.db.with_conn(repo::articles::counts)
     }
 
+    /// Agent writes are off until the reader turns them on: `AGENTS.md` §6 promises
+    /// "read-only by default", and this key is the switch the settings panel flips.
+    pub fn agent_writes_allowed(&self) -> AppResult<bool> {
+        let raw = self
+            .db
+            .with_conn(|conn| repo::settings::get(conn, AGENT_WRITES_KEY))?;
+        Ok(raw.as_deref() == Some("1"))
+    }
+
+    pub fn set_agent_writes_allowed(&self, allowed: bool) -> AppResult<bool> {
+        let value = if allowed { "1" } else { "0" };
+        self.db
+            .with_conn(|conn| repo::settings::set(conn, AGENT_WRITES_KEY, value))?;
+        Ok(allowed)
+    }
+
     pub fn per_feed_unread(&self) -> AppResult<Vec<repo::articles::FeedCount>> {
         self.db.with_conn(repo::articles::per_feed_unread)
     }
@@ -331,6 +347,25 @@ impl Core {
 pub fn ensure_external_url(input: &str) -> AppResult<String> {
     Ok(feedora_feed::ensure_public_url(input)?.to_string())
 }
+
+/// Runs CPU-bound work (sanitising, text extraction) off the async worker.
+///
+/// An async IPC command and the refresh pool both run on Tokio workers, and a batch
+/// refresh that sanitises a few hundred entries in place keeps that worker from
+/// answering anything else. `block_in_place` hands the remaining tasks to another
+/// worker; outside a multi-threaded runtime (unit tests, a plain thread) there is
+/// nothing to hand off, so the work simply runs here.
+pub(crate) fn cpu_bound<T>(work: impl FnOnce() -> T) -> T {
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(work)
+        }
+        _ => work(),
+    }
+}
+
+/// The settings key behind [`Core::agent_writes_allowed`].
+const AGENT_WRITES_KEY: &str = "agent_writes_allowed";
 
 pub(crate) fn next_fetch_at(interval_minutes: i64) -> String {
     feedora_shared::iso_after_minutes(interval_minutes.clamp(5, 24 * 60))

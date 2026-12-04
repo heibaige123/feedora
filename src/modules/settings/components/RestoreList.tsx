@@ -1,3 +1,4 @@
+import IconDelete from '~icons/mingcute/delete-2-line';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -19,6 +20,7 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { Hint } from '@/shared/components/Hint';
 
 /// A code from `backup_list`, not a sentence: `crates/core` reports why a file is
 /// unusable and the panel owns the words, so a row never carries English error text.
@@ -35,6 +37,7 @@ const PROBLEM_KEY: Record<BackupProblem, MessageKey> = {
 export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement {
   const { t, locale } = useI18n();
   const [pending, setPending] = useState<BackupEntry | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BackupEntry | null>(null);
   const [usedBytes, setUsedBytes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -47,6 +50,12 @@ export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement 
     const entry = pending;
     setPending(null);
     if (entry) void transfer.restore(entry.path);
+  };
+
+  const remove = (): void => {
+    const entry = pendingDelete;
+    setPendingDelete(null);
+    if (entry) void transfer.deleteBackup(entry.path);
   };
 
   return (
@@ -69,16 +78,30 @@ export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement 
                   size: formatBytes(entry.bytes, locale),
                 })}
               >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className={CONTROL_WIDTH}
-                  disabled={transfer.busy}
-                  onClick={() => setPending(entry)}
-                >
-                  {t('settings.data.restoreAction')}
-                </Button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Hint label={t('settings.data.deleteBackup')}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t('settings.data.deleteBackup')}
+                      disabled={transfer.busy}
+                      onClick={() => setPendingDelete(entry)}
+                    >
+                      <IconDelete aria-hidden className="size-[15px]" />
+                    </Button>
+                  </Hint>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={CONTROL_WIDTH}
+                    disabled={transfer.busy}
+                    onClick={() => setPending(entry)}
+                  >
+                    {t('settings.data.restoreAction')}
+                  </Button>
+                </div>
               </Row>
             ) : (
               <Row
@@ -116,6 +139,33 @@ export function RestoreList({ transfer }: { transfer: Transfer }): ReactElement 
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={restore}>
               {t('settings.data.restore.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('settings.data.delete.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDelete === null
+                ? ''
+                : t('settings.data.delete.body', {
+                    name: pendingDelete.name,
+                    size: formatBytes(pendingDelete.bytes, locale),
+                  })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={remove}>
+              {t('settings.data.delete.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

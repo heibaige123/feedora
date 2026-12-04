@@ -14,6 +14,14 @@ const BACKUP_PREFIX: &str = "feedora";
 const SAFETY_PREFIX: &str = "feedora-pre-restore";
 const OPML_PREFIX: &str = "feedora-opml";
 
+/// How many hand-made snapshots stay on disk. A snapshot is the whole library, so an
+/// uncapped folder quietly grows to gigabytes — and the storage cap does not see it,
+/// because that cap measures SQLite pages, not this directory.
+///
+/// Only `feedora-<stamp>.db` is pruned: a safety copy is the undo for a restore the
+/// reader just made, so it is never deleted behind their back.
+const MAX_BACKUPS: usize = 5;
+
 /// One row of the settings list. A file that cannot be restored still shows up —
 /// silently vanishing from the list would read as "the backup was never made".
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -72,7 +80,17 @@ impl Core {
     pub fn create_backup(&self) -> AppResult<String> {
         let dir = self.backup_dir()?.to_path_buf();
         let path = self.snapshot(&dir, BACKUP_PREFIX)?;
+        prune_regular_backups(&dir);
         Ok(path.to_string_lossy().into_owned())
+    }
+
+    /// Removes one snapshot from the backups folder. Same rule as restoring: only a
+    /// file this app wrote there, so the renderer never names an arbitrary path.
+    pub fn delete_backup(&self, requested: &str) -> AppResult<()> {
+        let dir = self.backup_dir()?.to_path_buf();
+        let path = resolve_backup(&dir, requested)?;
+        fs::remove_file(&path)
+            .map_err(|source| AppError::io("Could not delete the backup file").with_source(source))
     }
 
     /// Writes the OPML export beside the backups: both are "files the user may take
@@ -269,9 +287,51 @@ fn file_name(path: &Path) -> String {
         .to_string()
 }
 
+/// True for a snapshot this app took on request. The safety copies and the OPML
+/// exports sit in the same folder and are excluded on purpose.
+fn is_regular_backup(name: &str) -> bool {
+    name.starts_with(BACKUP_PREFIX)
+        && !name.starts_with(SAFETY_PREFIX)
+        && !name.starts_with(OPML_PREFIX)
+        && name.ends_with(".db")
+}
+
+/// Keeps the newest [`MAX_BACKUPS`] snapshots and deletes the rest. Names carry a
+/// fixed timestamp, so sorting them as text sorts them by time.
+fn prune_regular_backups(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| is_regular_backup(name))
+        .collect();
+    if names.len() <= MAX_BACKUPS {
+        return;
+    }
+    names.sort();
+    let excess = names.len() - MAX_BACKUPS;
+    for name in names.into_iter().take(excess) {
+        if let Err(error) = fs::remove_file(dir.join(&name)) {
+            tracing::warn!(%name, %error, "could not prune an old backup");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or_default();
+        std::env::temp_dir().join(format!(
+            "feedora-backup-unit-{name}-{}-{stamp}",
+            std::process::id()
+        ))
+    }
 
     #[test]
     fn a_newer_or_missing_schema_is_a_problem_and_a_current_one_is_not() {
@@ -291,5 +351,46 @@ mod tests {
             stamp.chars().all(|ch| ch.is_ascii_digit() || ch == '-'),
             "{stamp}"
         );
+    }
+
+    #[test]
+    fn only_snapshots_the_user_asked_for_are_pruned() {
+        assert!(is_regular_backup("feedora-20261203-211119123.db"));
+        assert!(
+            !is_regular_backup("feedora-pre-restore-20261203-211119123.db"),
+            "the undo copy of a restore is never deleted automatically"
+        );
+        assert!(!is_regular_backup("feedora-opml-20261203-211119123.opml"));
+        assert!(!is_regular_backup("notes.db"));
+    }
+
+    #[test]
+    fn pruning_keeps_the_newest_snapshots() {
+        let dir = temp_dir("prune");
+        fs::create_dir_all(&dir).expect("temp dir");
+        let names: Vec<String> = (1..=MAX_BACKUPS + 2)
+            .map(|index| format!("feedora-202612{:02}-000000000.db", index))
+            .collect();
+        let safety = "feedora-pre-restore-20261201-000000000.db".to_string();
+        for name in names.iter().chain(std::iter::once(&safety)) {
+            fs::write(dir.join(name), b"x").expect("write fixture");
+        }
+
+        prune_regular_backups(&dir);
+
+        let kept: Vec<String> = names
+            .into_iter()
+            .filter(|name| dir.join(name).exists())
+            .collect();
+        assert_eq!(kept.len(), MAX_BACKUPS, "kept: {kept:?}");
+        assert!(
+            !kept.contains(&"feedora-20261201-000000000.db".to_string()),
+            "the oldest snapshot goes first"
+        );
+        assert!(
+            dir.join(&safety).exists(),
+            "the safety copy of a restore is never pruned"
+        );
+        fs::remove_dir_all(&dir).expect("clean temp dir");
     }
 }

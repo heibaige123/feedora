@@ -253,6 +253,14 @@ export const zhUi = {
   'settings.data.restore.body':
     '用 {name}（订阅 {feeds} · 文章 {articles} · {size}）替换当前资料库（{currentSize}）。替换前会把当前资料库另存到备份文件夹，选错了还能恢复回来。',
   'settings.data.restore.confirm': '恢复',
+  'settings.data.deleteBackup': '删除',
+  'settings.data.delete.title': '删除这个备份？',
+  'settings.data.delete.body': '将永久删除 {name}（{size}）。恢复过的库不会因此改变。',
+  'settings.data.delete.confirm': '删除',
+  'settings.data.agent.title': '本机代理',
+  'settings.data.agent.writes': '允许代理修改订阅',
+  'settings.data.agent.writesHint':
+    '关闭时代理只能读取，任何修改都会被拒绝；打开后它可以增删订阅、改动分组与标签、标记已读。',
 
   'settings.about.title': '关于',
   'settings.about.privacy': '数据存放',
@@ -267,6 +275,7 @@ export const zhUi = {
 
   'settings.transfer.exported': '已导出 OPML：{path}',
   'settings.transfer.backedUp': '已备份数据库：{path}',
+  'settings.transfer.backupDeleted': '已删除这个备份',
   'settings.transfer.restored':
     '已恢复 {name}（订阅 {feeds} · 文章 {articles}）；替换前的资料库已另存为 {safety}',
   'settings.transfer.imported':

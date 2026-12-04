@@ -34,6 +34,12 @@ export function installBackupBackend(): void {
   ];
 
   handlers['backup_list'] = () => backups;
+  handlers['backup_delete'] = (args) => {
+    if (Object.keys(args).length !== 1 || typeof args['path'] !== 'string') {
+      throw `unknown args ${Object.keys(args).join(', ')}`;
+    }
+    return null;
+  };
   handlers['backup_restore'] = (args) => {
     // Same guard as the core backend: a renamed argument must fail loudly, not
     // reach Rust as an unknown field.

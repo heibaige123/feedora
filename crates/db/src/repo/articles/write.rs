@@ -81,12 +81,26 @@ pub fn save_content(
     Ok(())
 }
 
-pub fn has_extracted_content(conn: &Connection, article_id: &str) -> AppResult<bool> {
+/// What is already stored for this article, so a refresh can decide whether the text
+/// it just parsed is an improvement. `None` means the row has no body at all.
+#[derive(Debug, Clone)]
+pub struct ContentStats {
+    pub source: String,
+    pub word_count: Option<i32>,
+}
+
+pub fn content_stats(conn: &Connection, article_id: &str) -> AppResult<Option<ContentStats>> {
     conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM article_contents WHERE article_id = ?1 AND source = 'readability')",
+        "SELECT source, word_count FROM article_contents WHERE article_id = ?1",
         params![article_id],
-        |row| row.get(0),
+        |row| {
+            Ok(ContentStats {
+                source: row.get(0)?,
+                word_count: row.get(1)?,
+            })
+        },
     )
+    .optional()
     .map_err(db_error)
 }
 
@@ -203,11 +217,11 @@ mod tests {
     }
 
     #[test]
-    fn detects_extracted_content_only_for_readability_rows() {
+    fn reports_the_body_that_is_already_stored() {
         let db = test_db();
         db.with_conn(|conn| {
             let id = insert_or_get(conn, &article("a1"))?;
-            assert!(!has_extracted_content(conn, &id)?);
+            assert!(content_stats(conn, &id)?.is_none());
 
             save_content(
                 conn,
@@ -217,7 +231,9 @@ mod tests {
                 1,
                 "2026-12-01T00:00:00.000Z",
             )?;
-            assert!(!has_extracted_content(conn, &id)?);
+            let stats = content_stats(conn, &id)?.expect("stats");
+            assert_eq!(stats.source, "feed");
+            assert_eq!(stats.word_count, Some(1));
 
             save_content(
                 conn,
@@ -227,7 +243,10 @@ mod tests {
                 1,
                 "2026-12-01T00:00:00.000Z",
             )?;
-            assert!(has_extracted_content(conn, &id)?);
+            assert_eq!(
+                content_stats(conn, &id)?.expect("stats").source,
+                "readability"
+            );
             Ok(())
         })
         .expect("repository operation");

@@ -13,17 +13,6 @@ use std::sync::{Mutex, MutexGuard};
 
 use feedora_shared::{AppError, AppResult};
 use rusqlite::Connection;
-use serde::Serialize;
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct DbStats {
-    pub schema_version: u32,
-    pub feed_count: i32,
-    pub article_count: i32,
-    pub page_count: i32,
-    pub page_size: i32,
-}
 
 pub struct Database {
     conn: Mutex<Connection>,
@@ -64,33 +53,6 @@ impl Database {
     pub fn schema_version(&self) -> AppResult<u32> {
         let conn = self.lock()?;
         current_version(&conn)
-    }
-
-    pub fn stats(&self) -> AppResult<DbStats> {
-        let conn = self.lock()?;
-        Ok(DbStats {
-            schema_version: current_version(&conn)?,
-            feed_count: scalar(
-                &conn,
-                "SELECT count(*) FROM feeds",
-                "Could not read database stats",
-            )?,
-            article_count: scalar(
-                &conn,
-                "SELECT count(*) FROM articles",
-                "Could not read database stats",
-            )?,
-            page_count: scalar(
-                &conn,
-                "PRAGMA page_count",
-                "Could not read database paging info",
-            )?,
-            page_size: scalar(
-                &conn,
-                "PRAGMA page_size",
-                "Could not read database paging info",
-            )?,
-        })
     }
 
     pub fn with_conn<T>(&self, f: impl FnOnce(&Connection) -> AppResult<T>) -> AppResult<T> {
@@ -188,9 +150,4 @@ fn current_version(conn: &Connection) -> AppResult<u32> {
     u32::try_from(version).map_err(|source| {
         AppError::database("Schema version is newer than this build supports").with_source(source)
     })
-}
-
-fn scalar(conn: &Connection, sql: &'static str, user_message: &'static str) -> AppResult<i32> {
-    conn.query_row(sql, [], |row| row.get(0))
-        .map_err(db_error(user_message))
 }

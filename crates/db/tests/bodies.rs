@@ -91,6 +91,8 @@ fn body(filler: &str, index: usize, bytes: usize) -> String {
 
 #[test]
 fn pages_a_migration_frees_are_handed_back() {
+    const NOW: &str = "2026-12-04T00:00:00.000Z";
+    const CUTOFF: &str = "2026-11-04T00:00:00.000Z";
     let db = migrated_db();
     let filler = filler();
     db.with_conn(|conn| {
@@ -129,7 +131,7 @@ fn pages_a_migration_frees_are_handed_back() {
         .with_conn(|conn| feedora_db::repo::storage::oldest_unstarred(conn, 1_000))
         .expect("collect ids");
     assert_eq!(ids.len(), 60);
-    db.with_conn(|conn| feedora_db::repo::storage::delete_articles(conn, &ids))
+    db.with_conn(|conn| feedora_db::repo::storage::delete_articles(conn, &ids, NOW, CUTOFF))
         .expect("delete the articles");
 
     let freed = db

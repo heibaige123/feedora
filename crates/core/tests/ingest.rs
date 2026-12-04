@@ -255,3 +255,117 @@ fn removing_one_feed_keeps_articles_shared_with_another() {
     assert_eq!(after.items[0].feed_id.as_deref(), Some("f2"));
     assert_eq!(after.counts.as_ref().expect("counts").total, 2);
 }
+
+fn entry(guid: &str, url: &str, content_html: Option<&str>) -> feedora_feed::ParsedEntry {
+    feedora_feed::ParsedEntry {
+        entry_key: format!("g:{guid}"),
+        guid: Some(guid.to_string()),
+        url: Some(url.to_string()),
+        title: format!("Post {guid}"),
+        summary: Some("An excerpt".to_string()),
+        author: None,
+        published_at: Some("2026-11-30T12:00:00.000Z".to_string()),
+        content_html: content_html.map(str::to_string),
+        image_url: None,
+    }
+}
+
+fn feed_of(entries: Vec<feedora_feed::ParsedEntry>) -> feedora_feed::ParsedFeed {
+    feedora_feed::ParsedFeed {
+        title: "Test feed".into(),
+        site_url: None,
+        description: None,
+        icon_url: None,
+        kind: feedora_feed::FeedKind::Rss,
+        entries,
+    }
+}
+
+fn body_of(core: &Core, url: &str) -> Option<String> {
+    let row = all(core)
+        .items
+        .into_iter()
+        .find(|row| row.url.as_deref() == Some(url))
+        .expect("article row");
+    core.get_article(&row.id, false)
+        .expect("detail")
+        .content_html
+}
+
+#[test]
+fn a_teaser_from_another_feed_never_shortens_the_body() {
+    let core = setup_with(&[
+        ("f1", "https://example.com/rss"),
+        ("f2", "https://mirror.example.com/rss"),
+    ]);
+    let full = format!("<p>{}</p>", "the whole article, word by word. ".repeat(40));
+    let teaser = "<p>Read more at the site.</p>";
+
+    // The full text arrives first, from the site's own feed.
+    core.ingest(
+        "f1",
+        &feed_of(vec![entry("1", "https://example.com/1", Some(&full))]),
+    )
+    .expect("ingest full");
+    // Then an aggregator that only carries a teaser, under the same link.
+    core.ingest(
+        "f2",
+        &feed_of(vec![entry(
+            "mirror-1",
+            "https://example.com/1",
+            Some(teaser),
+        )]),
+    )
+    .expect("ingest teaser");
+
+    let body = body_of(&core, "https://example.com/1").expect("body");
+    assert!(
+        body.contains("word by word"),
+        "the teaser replaced the full text: {body}"
+    );
+}
+
+#[test]
+fn a_feed_that_fills_in_an_excerpt_upgrades_the_body() {
+    let core = setup_with(&[("f1", "https://example.com/rss")]);
+    let first = feed_of(vec![entry("1", "https://example.com/1", None)]);
+    assert_eq!(core.ingest("f1", &first).expect("ingest excerpt"), 1);
+    assert!(
+        body_of(&core, "https://example.com/1").is_none(),
+        "the first fetch carried no body"
+    );
+
+    // The same entry key arrives again, now with content the site added later.
+    let full = format!("<p>{}</p>", "the finished article. ".repeat(30));
+    let second = feed_of(vec![entry("1", "https://example.com/1", Some(&full))]);
+    assert_eq!(
+        core.ingest("f1", &second).expect("ingest full"),
+        0,
+        "no new article, only a better body"
+    );
+
+    let body = body_of(&core, "https://example.com/1").expect("body");
+    assert!(
+        body.contains("the finished article"),
+        "the excerpt was never replaced: {body}"
+    );
+}
+
+#[test]
+fn an_evicted_entry_is_not_stored_again() {
+    let core = setup();
+    core.ingest("f1", &parse()).expect("ingest");
+    let purged = core.purge_unstarred_articles().expect("purge");
+    assert_eq!(purged.removed, 2);
+    assert!(all(&core).items.is_empty());
+
+    assert_eq!(
+        core.ingest("f1", &parse()).expect("re-ingest after purge"),
+        0,
+        "the entries the purge deleted must not come straight back"
+    );
+    assert!(
+        all(&core).items.is_empty(),
+        "a refresh after a purge would undo the purge one article at a time"
+    );
+}

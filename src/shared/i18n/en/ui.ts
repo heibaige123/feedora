@@ -262,6 +262,14 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.restore.body':
     'Replaces the current library ({currentSize}) with {name} (feeds {feeds} · articles {articles} · {size}). The current library is saved into the backups folder first, so a wrong pick can be restored back.',
   'settings.data.restore.confirm': 'Restore',
+  'settings.data.deleteBackup': 'Delete',
+  'settings.data.delete.title': 'Delete this backup?',
+  'settings.data.delete.body': 'Deletes {name} ({size}) for good. The library itself is untouched.',
+  'settings.data.delete.confirm': 'Delete',
+  'settings.data.agent.title': 'Local agent',
+  'settings.data.agent.writes': 'Let an agent change the library',
+  'settings.data.agent.writesHint':
+    'Off, the agent API only reads and refuses every change. On, it may add or remove feeds, edit groups and tags, and mark articles read.',
 
   'settings.about.title': 'About',
   'settings.about.privacy': 'Data location',
@@ -276,6 +284,7 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.transfer.exported': 'OPML exported: {path}',
   'settings.transfer.backedUp': 'Database backed up: {path}',
+  'settings.transfer.backupDeleted': 'Backup deleted',
   'settings.transfer.restored':
     'Restored {name} (feeds {feeds} · articles {articles}); the library it replaced is saved as {safety}',
   'settings.transfer.imported':

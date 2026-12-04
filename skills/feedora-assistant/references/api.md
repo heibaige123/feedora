@@ -30,6 +30,12 @@ body:
 | No `Origin` header and `Sec-Fetch-Site` is not `cross-site` | `403` |
 | `Authorization: Bearer <token>` matches `token` | `401` |
 
+Non-GET requests have a fourth gate: **writes are off by default** and answered
+`403 invalid_input` with "Agent writes are turned off …" until the person at the keyboard turns on
+"Let an agent change the library" in Feedora's settings (Data section). `GET /api` reports the current
+value as `writesEnabled`, so a refused write is not a mystery. Every accepted write is logged once with
+its method and path.
+
 There is no CORS support, no OPTIONS handling, and no unauthenticated endpoint.
 
 ## Errors
@@ -42,7 +48,7 @@ There is no CORS support, no OPTIONS handling, and no unauthenticated endpoint.
 | --- | --- | --- |
 | 400 | `invalid_input` | bad id/name/URL, unknown field, malformed JSON, bad query value |
 | 401 | `invalid_input` | missing/wrong bearer token |
-| 403 | `invalid_input` | non-loopback Host, browser Origin |
+| 403 | `invalid_input` | non-loopback Host, browser Origin, or a write while the switch is off |
 | 404 | `not_found` | unknown route or missing feed/article/group/tag |
 | 409 | `conflict` | duplicate group/tag name |
 | 422 | `parse` | the remote document could not be parsed |

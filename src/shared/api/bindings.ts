@@ -10,6 +10,13 @@ export const commands = {
 	storageUsage: (options?: InvokeOptions) => __TAURI_INVOKE<StorageUsage>("storage_usage", undefined, options),
 	storageSetLimit: (limitBytes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<StorageUsage>("storage_set_limit", { limitBytes }, options),
 	storagePurge: (options?: InvokeOptions) => __TAURI_INVOKE<PurgeOutcome>("storage_purge", undefined, options),
+	/**
+	 *  Whether the loopback agent API may change the library. Off by default
+	 *  (`AGENTS.md` §6); the settings panel is the only thing that flips it.
+	 */
+	agentWritesAllowed: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("agent_writes_allowed", undefined, options),
+	/**  The agent write switch, and the only way to turn it on. */
+	agentWritesSetAllowed: (allowed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("agent_writes_set_allowed", { allowed }, options),
 	feedsList: (options?: InvokeOptions) => __TAURI_INVOKE<FeedSummary[]>("feeds_list", undefined, options),
 	feedsDiscover: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<DiscoverResult>("feeds_discover", { url }, options),
 	feedsAdd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<AddResult>("feeds_add", { url }, options),
@@ -33,7 +40,8 @@ export const commands = {
 	/**
 	 *  Freezes the library into the backups folder. Restoring it is
 	 *  `backup_restore`; the naming and the folder belong to core, so the two
-	 *  commands cannot drift apart.
+	 *  commands cannot drift apart. `VACUUM INTO` writes the whole library, so this
+	 *  runs off the async worker like the restore does.
 	 */
 	backupCreate: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_create", undefined, options),
 	backupList: (options?: InvokeOptions) => __TAURI_INVOKE<BackupEntry[]>("backup_list", undefined, options),
@@ -43,6 +51,11 @@ export const commands = {
 	 *  snapshot.
 	 */
 	backupRestore: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreOutcome>("backup_restore", { path }, options),
+	/**
+	 *  Deletes one snapshot. Same guard as restoring: only a file inside the backups
+	 *  folder this app wrote.
+	 */
+	backupDelete: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_delete", { path }, options),
 	articlesList: (query: ArticleQuery, options?: InvokeOptions) => __TAURI_INVOKE<ArticleListResult>("articles_list", { query }, options),
 	/**
 	 *  Returns the article from SQLite and starts the body fetch in the background when

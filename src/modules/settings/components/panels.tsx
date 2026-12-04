@@ -1,9 +1,10 @@
-import { useRef, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { BlockRow, CONTROL_WIDTH, Dropdown, Row, Section, Toggle } from './primitives';
 import { RestoreList } from './RestoreList';
 import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
+import * as api from '@/shared/api/api';
 import { useI18n } from '@/shared/i18n';
 import type { Transfer } from '@/modules/transfer';
 import { formatCount } from '@/shared/lib/format';
@@ -157,6 +158,22 @@ export function DataPanel({
 }): ReactElement {
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
+  // Read from Rust rather than remembered: the switch is the only thing that decides
+  // whether the loopback API may write, so a stale toggle would misreport it.
+  const [agentWrites, setAgentWrites] = useState(false);
+
+  const loadAgentWrites = useCallback(() => {
+    void api
+      .agentWritesAllowed()
+      .then(setAgentWrites)
+      .catch(() => setAgentWrites(false));
+  }, []);
+
+  useEffect(loadAgentWrites, [loadAgentWrites]);
+
+  const updateAgentWrites = (allowed: boolean): void => {
+    void api.setAgentWritesAllowed(allowed).then(setAgentWrites).catch(loadAgentWrites);
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -241,6 +258,19 @@ export function DataPanel({
             {transfer.error}
           </p>
         ) : null}
+      </Section>
+
+      <Section title={t('settings.data.agent.title')}>
+        <Row
+          label={t('settings.data.agent.writes')}
+          description={t('settings.data.agent.writesHint')}
+        >
+          <Toggle
+            label={t('settings.data.agent.writes')}
+            checked={agentWrites}
+            onChange={updateAgentWrites}
+          />
+        </Row>
       </Section>
     </div>
   );

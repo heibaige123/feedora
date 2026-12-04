@@ -1,7 +1,7 @@
 use std::sync::MutexGuard;
 
 use feedora_db::repo;
-use feedora_shared::{AppError, AppResult};
+use feedora_shared::{AppError, AppResult, now_utc_iso};
 use serde::Serialize;
 
 use crate::Core;
@@ -15,8 +15,15 @@ pub const MAX_STORAGE_LIMIT_BYTES: i64 = 20 * 1024 * 1024 * 1024;
 const SETTINGS_KEY: &str = "storage_limit_bytes";
 /// One eviction step has to be worth re-reading the paging PRAGMAs.
 const EVICT_BATCH: i64 = 200;
-/// `VACUUM` rewrites the whole file, so freed pages wait until they are worth it.
-const VACUUM_THRESHOLD_BYTES: i64 = 8 * 1024 * 1024;
+/// `VACUUM` rewrites the whole file, so freed pages wait until they are a meaningful
+/// share of it (or a flat floor for small libraries). Rewriting 200 MB after every
+/// 8 MB of new bodies is about 25x write amplification for no benefit.
+const VACUUM_THRESHOLD_FRACTION: i64 = 8;
+const VACUUM_THRESHOLD_MIN_BYTES: i64 = 64 * 1024 * 1024;
+/// How long an evicted entry stays remembered: long enough for a feed's window to move
+/// past it, short enough that a reader who purges and later wants history back is not
+/// blocked for good.
+const EVICTED_RETENTION_DAYS: i64 = 30;
 
 #[derive(Debug, Clone, Copy, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -101,7 +108,8 @@ impl Core {
     /// Empties the library of everything the eviction rules may delete: every
     /// unstarred article, whatever the cap says. Feeds, groups and tags stay, and
     /// the pages are handed back to the disk in one rewrite instead of waiting for
-    /// the threshold.
+    /// the threshold. The deleted entries are remembered like an eviction, so the next
+    /// refresh does not quietly refill the library the reader just emptied.
     pub fn purge_unstarred_articles(&self) -> AppResult<PurgeOutcome> {
         let _guard = self.lock_storage();
         let mut removed = 0i32;
@@ -140,9 +148,11 @@ impl Core {
         if ids.is_empty() {
             return Ok(0);
         }
+        let now = now_utc_iso();
+        let cutoff = evicted_cutoff();
         let removed = self
             .db
-            .with_conn(|conn| repo::storage::delete_articles(conn, &ids))?;
+            .with_conn(|conn| repo::storage::delete_articles(conn, &ids, &now, &cutoff))?;
         Ok(removed as i32)
     }
 
@@ -150,7 +160,8 @@ impl Core {
     /// shrinks once enough has accumulated — or once the file dwarfs the cap.
     fn reclaim(&self, limit: i64) -> AppResult<()> {
         let usage = self.db.with_conn(repo::storage::usage)?;
-        if usage.free_bytes < VACUUM_THRESHOLD_BYTES && usage.free_bytes * 2 < limit {
+        let threshold = VACUUM_THRESHOLD_MIN_BYTES.max(limit / VACUUM_THRESHOLD_FRACTION);
+        if usage.free_bytes < threshold {
             return Ok(());
         }
         self.db.with_conn(repo::storage::vacuum)?;
@@ -165,4 +176,9 @@ fn validate_limit(bytes: i64) -> AppResult<()> {
     Err(AppError::invalid_input(
         "The storage limit must be between 10 MB and 20 GB",
     ))
+}
+
+/// Entries evicted before this instant are forgotten and may be stored again.
+pub(crate) fn evicted_cutoff() -> String {
+    feedora_shared::iso_after_minutes(-EVICTED_RETENTION_DAYS * 24 * 60)
 }

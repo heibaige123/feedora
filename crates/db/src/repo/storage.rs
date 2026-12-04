@@ -42,11 +42,21 @@ pub fn oldest_unstarred(conn: &Connection, limit: i64) -> AppResult<Vec<String>>
 
 /// One transaction for the batch: the related rows go with the article through
 /// the schema's cascades, and a half-evicted batch is never observable.
-pub fn delete_articles(conn: &Connection, ids: &[String]) -> AppResult<usize> {
+///
+/// The entries the cascade takes are written to `evicted_entries` in the same
+/// transaction — deleting without remembering is what makes a refresh store the same
+/// articles again — and the rows older than `cutoff` are pruned on the way through.
+pub fn delete_articles(
+    conn: &Connection,
+    ids: &[String],
+    now: &str,
+    cutoff: &str,
+) -> AppResult<usize> {
     if ids.is_empty() {
         return Ok(0);
     }
     let tx = conn.unchecked_transaction().map_err(db_error)?;
+    let entries = entry_keys(&tx, ids)?;
     let mut removed = 0;
     {
         let mut statement = tx
@@ -56,8 +66,27 @@ pub fn delete_articles(conn: &Connection, ids: &[String]) -> AppResult<usize> {
             removed += statement.execute([id]).map_err(db_error)?;
         }
     }
+    super::evicted::remember(&tx, &entries, now, cutoff)?;
     tx.commit().map_err(db_error)?;
     Ok(removed)
+}
+
+/// Every (feed, entry key) pair one of these articles was stored under, read before
+/// the delete so the tombstone carries the key the next refresh will offer again.
+fn entry_keys(conn: &Connection, ids: &[String]) -> AppResult<Vec<(String, String)>> {
+    let json = super::json_ids(ids)?.unwrap_or_else(|| "[]".to_string());
+    let mut statement = conn
+        .prepare(
+            "SELECT feed_id, entry_key FROM feed_entries
+              WHERE article_id IN (SELECT value FROM json_each(?1))",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([json], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_error)
 }
 
 pub fn vacuum(conn: &Connection) -> AppResult<()> {
@@ -85,6 +114,9 @@ fn pragma(conn: &Connection, sql: &'static str) -> AppResult<i64> {
 mod tests {
     use super::*;
     use crate::repo::{self, NewArticle, test_db};
+
+    const NOW: &str = "2026-12-04T00:00:00.000Z";
+    const CUTOFF: &str = "2026-11-04T00:00:00.000Z";
 
     fn article(id: &str, seen: &str) -> NewArticle {
         NewArticle {
@@ -125,11 +157,54 @@ mod tests {
             repo::articles::save_content(conn, "a", "<p>x</p>", "feed", 1, "2026-01-01T00:00:00Z")?;
             repo::reading::set_read(conn, "a", true, "2026-01-01T00:00:00Z")?;
 
-            assert_eq!(delete_articles(conn, &["a".to_string()])?, 1);
+            assert_eq!(delete_articles(conn, &["a".to_string()], NOW, CUTOFF)?, 1);
             assert!(!repo::articles::exists(conn, "a")?);
             Ok(())
         })
         .expect("cascade delete");
+    }
+
+    #[test]
+    fn deleting_an_entry_remembers_its_key() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            let entry = |key: &str| repo::NewEntry {
+                id: format!("e-{key}"),
+                feed_id: "f1".to_string(),
+                article_id: "a".to_string(),
+                entry_key: key.to_string(),
+                fetched_at: NOW.to_string(),
+                created_at: NOW.to_string(),
+            };
+            repo::feeds::insert(
+                conn,
+                &repo::NewFeed {
+                    id: "f1".to_string(),
+                    url: "https://example.com/rss".to_string(),
+                    url_normalized: "https://example.com/rss".to_string(),
+                    site_url: None,
+                    title: "Source".to_string(),
+                    description: None,
+                    icon_url: None,
+                    feed_type: "rss".to_string(),
+                    created_at: NOW.to_string(),
+                },
+            )?;
+            repo::articles::insert_or_get(conn, &article("a", NOW))?;
+            for key in ["g:1", "g:2"] {
+                repo::entries::insert(conn, &entry(key))?;
+            }
+
+            delete_articles(conn, &["a".to_string()], NOW, CUTOFF)?;
+            let remembered = repo::evicted::keys_since(conn, "f1", CUTOFF)?;
+            assert_eq!(
+                remembered,
+                std::collections::HashSet::from(["g:1".to_string(), "g:2".to_string()]),
+                "every key the cascade took must be remembered"
+            );
+            Ok(())
+        })
+        .expect("tombstone on delete");
     }
 
     /// Bodies are stored gzipped, so a fixture that repeats one line shrinks to
@@ -163,7 +238,7 @@ mod tests {
             }
             let before = usage(conn)?;
             let ids: Vec<String> = oldest_unstarred(conn, 100)?;
-            delete_articles(conn, &ids)?;
+            delete_articles(conn, &ids, NOW, CUTOFF)?;
             let after = usage(conn)?;
             assert!(after.live_bytes < before.live_bytes, "{before:?} {after:?}");
 

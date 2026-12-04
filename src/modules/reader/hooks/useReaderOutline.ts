@@ -42,6 +42,13 @@ const JUMP_OFFSET = 12;
 // does not reliably repaint a styled `::-webkit-scrollbar-thumb` on a class change.
 const SCROLL_IDLE_MS = 700;
 
+// How often the scroll position is sampled. It cannot be event-driven (see the note
+// on `tick`), and a frame budget is the wrong default: 60 Hz kept the renderer awake
+// for the whole time an article was on screen and changed nothing visible. Eight
+// samples a second still reads as live on a thin progress bar and skips work when the
+// window is hidden.
+const SAMPLE_INTERVAL_MS = 120;
+
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
@@ -103,7 +110,7 @@ export function useReaderOutline(
     };
 
     let last = { top: -1, height: -1, viewport: -1 };
-    let rafId = 0;
+    let timerId = 0;
     let idleTimer = 0;
     let mark: HTMLElement | null = null;
 
@@ -155,12 +162,10 @@ export function useReaderOutline(
     // WKWebView, a sandboxed blob iframe scrolled to 1200 while the window, a
     // capture listener on the document and the documentElement all saw 0 events
     // (the same iframe without `sandbox` fires normally). So the position is
-    // sampled once per frame instead of pushed by events, which also keeps the
-    // bar smooth. `sync` early-returns when nothing moved, so an idle article
-    // costs four property reads per frame and no renders.
+    // sampled instead of pushed by events. `sync` early-returns when nothing moved,
+    // so an idle article costs four property reads per sample and no renders.
     const tick = (): void => {
-      if (disposed) return;
-      rafId = window.requestAnimationFrame(tick);
+      if (disposed || window.document.hidden) return;
       sync();
     };
 
@@ -176,7 +181,7 @@ export function useReaderOutline(
 
     measure();
     sync();
-    rafId = window.requestAnimationFrame(tick);
+    timerId = window.setInterval(tick, SAMPLE_INTERVAL_MS);
 
     return () => {
       disposed = true;
@@ -184,7 +189,7 @@ export function useReaderOutline(
       win.removeEventListener('touchstart', release);
       win.removeEventListener('pointerdown', release);
       win.removeEventListener('keydown', release);
-      if (rafId) cancelAnimationFrame(rafId);
+      window.clearInterval(timerId);
       window.clearTimeout(idleTimer);
       contextRef.current = null;
     };

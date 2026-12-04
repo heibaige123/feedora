@@ -132,6 +132,39 @@ fn map_tag(row: &rusqlite::Row<'_>) -> rusqlite::Result<TagRow> {
     })
 }
 
+/// Unread per tag, counted over distinct articles for the same reason groups are:
+/// one link can sit in two tagged feeds, and adding the per-feed numbers counted it
+/// twice.
+pub fn unread_summaries(
+    conn: &Connection,
+) -> AppResult<Vec<(String, super::categories::UnreadSummary)>> {
+    let mut statement = conn
+        .prepare(
+            "SELECT t.id,
+                    count(DISTINCT l.feed_id) AS feed_count,
+                    count(DISTINCT CASE WHEN COALESCE(rs.is_read, 0) = 0
+                                        THEN fe.article_id END) AS unread
+               FROM feed_tags t
+               LEFT JOIN feed_tag_links l ON l.tag_id = t.id
+               LEFT JOIN feed_entries fe ON fe.feed_id = l.feed_id
+               LEFT JOIN reading_states rs ON rs.article_id = fe.article_id
+              GROUP BY t.id",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                super::categories::UnreadSummary {
+                    feed_count: row.get(1)?,
+                    unread: row.get(2)?,
+                },
+            ))
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(db_error)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,6 +185,57 @@ mod tests {
             feed_type: "rss".to_string(),
             created_at: NOW.to_string(),
         }
+    }
+
+    #[test]
+    fn a_shared_article_is_counted_once_per_tag() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            let tag = ensure(conn, "t1", "Rust", NOW)?;
+            feeds::insert(conn, &feed("f1"))?;
+            feeds::insert(conn, &feed("f2"))?;
+            set_feed_tags(conn, "f1", std::slice::from_ref(&tag.id), NOW)?;
+            set_feed_tags(conn, "f2", std::slice::from_ref(&tag.id), NOW)?;
+
+            crate::repo::articles::insert_or_get(
+                conn,
+                &crate::repo::NewArticle {
+                    id: "a1".to_string(),
+                    url: Some("https://example.com/1".to_string()),
+                    canonical_url_hash: Some("a1".to_string()),
+                    title: "a1".to_string(),
+                    author: None,
+                    summary: None,
+                    image_url: None,
+                    site_name: None,
+                    published_at: Some(NOW.to_string()),
+                    first_seen_at: NOW.to_string(),
+                },
+            )?;
+            for feed_id in ["f1", "f2"] {
+                crate::repo::entries::insert(
+                    conn,
+                    &crate::repo::NewEntry {
+                        id: format!("e-{feed_id}"),
+                        feed_id: feed_id.to_string(),
+                        article_id: "a1".to_string(),
+                        entry_key: format!("g-{feed_id}"),
+                        fetched_at: NOW.to_string(),
+                        created_at: NOW.to_string(),
+                    },
+                )?;
+            }
+
+            let summary = unread_summaries(conn)?
+                .into_iter()
+                .find(|(id, _)| id == "t1")
+                .map(|(_, summary)| summary)
+                .expect("t1 must be listed");
+            assert_eq!(summary.feed_count, 2);
+            assert_eq!(summary.unread, 1, "one article, two tagged feeds");
+            Ok(())
+        })
+        .expect("repository operation");
     }
 
     #[test]

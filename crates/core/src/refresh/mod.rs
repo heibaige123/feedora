@@ -146,7 +146,9 @@ impl Core {
         };
 
         let total_entries = parsed.entries.len() as i32;
-        let inserted = self.ingest(feed_id, &parsed)?;
+        // Sanitising and text extraction are CPU-bound: keep them off the worker that
+        // is also serving IPC while this refresh runs.
+        let inserted = crate::cpu_bound(|| self.ingest(feed_id, &parsed))?;
         let log = FetchLog {
             log_id,
             began,
