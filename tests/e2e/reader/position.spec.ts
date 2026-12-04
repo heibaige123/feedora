@@ -35,6 +35,21 @@ function scrollTo(page: Page, fraction: number): Promise<Place> {
   }, fraction);
 }
 
+/**
+ * A programmatic `scrollTop` is not a gesture, and the body reports no scroll events
+ * inside the sandbox: the reader samples on `pointerup`, one frame later. Without this
+ * the place would wait for the one-second interval, which is exactly what the test
+ * below is about not doing.
+ */
+async function gestureScroll(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelector('iframe')?.contentWindow?.dispatchEvent(new PointerEvent('pointerup'));
+  });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
+
 const savedRatio = (page: Page): Promise<number> =>
   page.evaluate(() => window.__E2E__?.state?.positions?.['a1'] ?? 0);
 
@@ -52,7 +67,7 @@ test('an article reopens where the reader stopped', async ({ page }) => {
   await openFirstPost(page);
 
   const target = await scrollTo(page, 0.5);
-  // The save is sampled on a timer: the sandboxed body reports no scroll events.
+  await gestureScroll(page);
   await expect.poll(() => savedRatio(page)).toBeGreaterThan(target.ratio - 0.05);
 
   await page.getByRole('button', { name: /Second post/ }).click();
@@ -68,10 +83,18 @@ test('switching articles before the timer fires still keeps the place', async ({
   await openFirstPost(page);
 
   const target = await scrollTo(page, 0.5);
-  // No wait for the interval: leaving the article is itself the last save.
-  await page.getByRole('button', { name: /Second post/ }).click();
-  await expect.poll(() => savedRatio(page)).toBeGreaterThan(target.ratio - 0.05);
+  // A sample that lands while the body is still growing is a re-measure, not a save, so
+  // keep gesturing until the place is recorded. The one-second interval is never waited
+  // for: that is the point of the test.
+  await expect
+    .poll(async () => {
+      await gestureScroll(page);
+      return savedRatio(page);
+    })
+    .toBeGreaterThan(target.ratio - 0.05);
 
+  await page.getByRole('button', { name: /Second post/ }).click();
+  await expect(page.getByRole('heading', { name: 'Second post' })).toBeVisible();
   await page.getByRole('button', { name: /First post/ }).click();
   await expect.poll(async () => (await place(page)).ratio).toBeGreaterThan(target.ratio - 0.05);
 });

@@ -36,7 +36,8 @@ export function ReaderBody({
 }: ReaderBodyProps): ReactElement {
   const { t } = useI18n();
   const [loadId, setLoadId] = useState(0);
-  const [painted, setPainted] = useState(false);
+  const [paintedSrc, setPaintedSrc] = useState<string | null>(null);
+  const painted = paintedSrc === src;
   useReadingPosition({
     frameRef,
     articleId,
@@ -63,12 +64,15 @@ export function ReaderBody({
   // meant waiting for the iframe's `load`, which fires only after the slowest
   // image: the ring, the rows and the to-top glyph were missing while the reader
   // was already reading. Paint is the signal; `load` still drives the rebind.
+  //
+  // The src it painted, not a boolean: a switch commits a render before the effect
+  // below runs, and "painted" has to mean *this* document already, or the reading
+  // position would measure the outgoing one and decide the reader had scrolled.
   useEffect(() => {
-    setPainted(false);
     let frame = 0;
     const tick = (): void => {
       if (documentPainted(src)) {
-        setPainted(true);
+        setPaintedSrc(src);
         return;
       }
       frame = requestAnimationFrame(tick);
