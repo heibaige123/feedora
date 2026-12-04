@@ -210,9 +210,6 @@ export const zhUi = {
 
   'settings.data.stats.value': '{feeds} 个订阅 · {articles} 篇文章',
   'settings.data.stats.value_one': '{feeds} 个订阅 · {articles} 篇文章',
-  'settings.data.dbPath': '数据库位置',
-
-  'settings.data.schema': '数据版本',
 
   'settings.data.storage.title': '本地存储',
   'settings.data.storage.used': '已占用',
@@ -250,6 +247,7 @@ export const zhUi = {
   'settings.about.privacy': '数据存放',
 
   'settings.about.localOnly': '仅本机',
+  'settings.about.source': '源码与问题反馈',
 
   'settings.licenses.group.app': '应用自身',
   'settings.licenses.group.shell': '桌面外壳',
@@ -257,11 +255,11 @@ export const zhUi = {
   'settings.licenses.group.fetch': '抓取与解析',
   'settings.licenses.group.data': '数据与运行时',
 
-  'settings.transfer.exported': '已导出 OPML：{path}',
-  'settings.transfer.imported':
-    '已导入 {imported} 个订阅（新建 {groups} 个分组）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
+  'settings.transfer.exported': '已导出 OPML',
+  'settings.transfer.imported': '已导入 {imported} 个订阅（新建 {groups} 个分组）',
   'settings.transfer.importedSkipped':
-    '已导入 {imported} 个订阅（新建 {groups} 个分组，跳过 {skipped} 个）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
+    '已导入 {imported} 个订阅（新建 {groups} 个分组，跳过 {skipped} 个）',
+  'settings.transfer.importedHint': '到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
 
   'addFeed.title': '添加订阅',
   'addFeed.description': '粘贴博客或站点的网址，我们会自动找到它的 RSS / Atom / JSON Feed。',

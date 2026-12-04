@@ -26,6 +26,7 @@ import type { AddResult, CategorySummary, FeedSummary, TagSummary } from '@/shar
 import type { Selection } from '@/shared/lib/selection';
 import { THREE_PANE_MIN_WIDTH } from '@/shared/lib/layout';
 import { usePreferences } from '@/shared/stores/preferences';
+import { Toaster } from '@/shared/ui/sonner';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 export function App(): ReactElement {
@@ -126,6 +127,9 @@ export function App(): ReactElement {
 
   return (
     <TooltipProvider>
+      {/* One toast region for the whole shell: an action inside a dialog reports
+          through it as well, which is why it cannot live in the dialog. */}
+      <Toaster theme={preferences.preferences.theme} position="bottom-right" />
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <AppLayout
           drawerOpen={sidebarOpen}

@@ -14,6 +14,12 @@ export const INTERFACE_ENTRIES = [
     ids: ['@base-ui/react'],
   },
   {
+    name: 'Sonner',
+    license: 'MIT',
+    url: 'https://github.com/emilkowalski/sonner',
+    ids: ['sonner'],
+  },
+  {
     name: 'shadcn/ui',
     license: 'MIT',
     url: 'https://github.com/shadcn-ui/ui',

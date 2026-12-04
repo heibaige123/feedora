@@ -219,9 +219,6 @@ export const enUi: Record<MessageKey, string> = {
 
   'settings.data.stats.value': '{feeds} feeds · {articles} articles',
   'settings.data.stats.value_one': '{feeds} feed · {articles} article',
-  'settings.data.dbPath': 'Database location',
-
-  'settings.data.schema': 'Schema version',
 
   'settings.data.storage.title': 'Local storage',
   'settings.data.storage.used': 'Used',
@@ -259,6 +256,7 @@ export const enUi: Record<MessageKey, string> = {
   'settings.about.privacy': 'Data location',
 
   'settings.about.localOnly': 'This device only',
+  'settings.about.source': 'Source and issues',
 
   'settings.licenses.group.app': 'Application',
   'settings.licenses.group.shell': 'Desktop shell',
@@ -266,11 +264,12 @@ export const enUi: Record<MessageKey, string> = {
   'settings.licenses.group.fetch': 'Fetching and parsing',
   'settings.licenses.group.data': 'Data and runtime',
 
-  'settings.transfer.exported': 'OPML exported: {path}',
-  'settings.transfer.imported':
-    'Imported {imported} feeds ({groups} new groups). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
+  'settings.transfer.exported': 'OPML exported',
+  'settings.transfer.imported': 'Imported {imported} feeds ({groups} new groups)',
   'settings.transfer.importedSkipped':
-    'Imported {imported} feeds ({groups} new groups, {skipped} skipped). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
+    'Imported {imported} feeds ({groups} new groups, {skipped} skipped)',
+  'settings.transfer.importedHint':
+    'The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
 
   'addFeed.title': 'Add feed',
   'addFeed.description': 'Paste a blog or site address — we’ll find its RSS / Atom / JSON Feed.',

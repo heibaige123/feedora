@@ -256,6 +256,26 @@ html.light {
   text-wrap: balance;
 }
 
+/* Toasts are how an action taken inside a dialog reports back (Settings → Data
+   export/import). Same surface as an overlay, no shadow: the No-Shadow Rule has no
+   exception for something a dialog raised. Two selectors deep because sonner
+   injects its own stylesheet after this file. */
+[data-sonner-toaster] [data-sonner-toast] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-description] {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 /* MingCute line glyphs are a filled outline of the stroke, so they cannot be
    thickened with stroke-width alone and the fill variants are too heavy; this
    0.6-unit stroke on the outline grid (vite.config.ts tags every icon with

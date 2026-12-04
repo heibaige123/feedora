@@ -66,8 +66,6 @@ describe('translate', () => {
   it('falls back to the plain key when no _one variant exists', () => {
     expect(
       translate('en', 'settings.transfer.imported', { count: 1, imported: 1, groups: 0 }),
-    ).toBe(
-      'Imported 1 feeds (0 new groups). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
-    );
+    ).toBe('Imported 1 feeds (0 new groups)');
   });
 });

@@ -238,16 +238,6 @@ export function DataPanel({
             {t('settings.data.chooseFile')}
           </Button>
         </Row>
-        {transfer.notice ? (
-          <p className="text-[11px] leading-relaxed break-all text-muted-foreground select-all">
-            {transfer.notice}
-          </p>
-        ) : null}
-        {transfer.error ? (
-          <p className="text-[11px] leading-relaxed text-destructive select-text">
-            {transfer.error}
-          </p>
-        ) : null}
       </Section>
 
       <Section title={t('settings.data.agent.title')}>

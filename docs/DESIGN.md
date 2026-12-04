@@ -273,7 +273,7 @@ sections. Below 768px it becomes the full-screen sheet described under Layout.
 **Settings rows are a label and its control.** No subtitle under the dialog title and no hint paragraph
 under a row: an explanation belongs to the confirmation dialog of the action it guards (clear the
 library, mark every article read), not under every switch. A row may still carry data on the right (a
-size, a count, `schema v2`).
+size, a count).
 Every control a row places on the right is one column: the select trigger, the number-and-unit field and
 the action buttons all take `CONTROL_WIDTH` (`w-36`, 144px) and end on the same right edge, so switching
 sections never shifts the form. A number with a unit keeps the unit inside the field's border. The native number spinner is hidden — arrow keys
@@ -301,6 +301,14 @@ arrow. They are the **only** elements allowed a shadow (4/16 plus 1/4, 10%/8% in
 page instead of sitting in it, and the hairline ring alone left them unreadable over a body of text.
 Labels come from `t()` and wrap rather than truncate; the refresh button's hint carries what a status
 bar used to (last-synced time). The native `title` bubble is never used on an icon button.
+
+**Toast.** The one result a dialog cannot carry: exporting and importing OPML report in a toast,
+bottom-right, 320px, `bg-popover` with a 1px `--border` and the 8px small-overlay radius — no shadow,
+because the No-Shadow Rule has no exception for something a dialog raised. 13px title, 11px soft-ink
+second line (where the file went; what the import landed, plus when it gets fetched). It outlives the
+dialog that raised it, and a failure arrives as Rust's `AppError.user_message`, English like every
+error. Never a sentence under the buttons: that line pushed the agent section around and disappeared
+the moment the dialog closed, before the reader knew whether it worked.
 
 **Splitter.** A 2px invisible hit area to the *right* of the column line (clear of the 6px scrollbar), full
 height, keyboard-operable. Its 1px indicator is transparent at rest and clay on hover/drag — the only
