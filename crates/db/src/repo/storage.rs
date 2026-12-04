@@ -60,11 +60,33 @@ pub fn delete_articles(
     now: &str,
     cutoff: &str,
 ) -> AppResult<usize> {
+    delete_rows(conn, ids, Some((now, cutoff)))
+}
+
+/// The same delete, **without** remembering the entry keys: the next refresh may
+/// store those entries again.
+///
+/// Only a reader's own "clear the library" uses this. A cap eviction is the
+/// application taking something away, so re-storing it straight away would loop;
+/// a clear is a request for space, and blacklisting the feed's current window for a
+/// month would leave the reader with an empty app that refuses to refill.
+pub fn clear_articles(conn: &Connection, ids: &[String]) -> AppResult<usize> {
+    delete_rows(conn, ids, None)
+}
+
+fn delete_rows(
+    conn: &Connection,
+    ids: &[String],
+    memory: Option<(&str, &str)>,
+) -> AppResult<usize> {
     if ids.is_empty() {
         return Ok(0);
     }
     let tx = conn.unchecked_transaction().map_err(db_error)?;
-    let entries = entry_keys(&tx, ids)?;
+    let entries = match memory {
+        Some(_) => entry_keys(&tx, ids)?,
+        None => Vec::new(),
+    };
     let mut removed = 0;
     {
         let mut statement = tx
@@ -74,7 +96,9 @@ pub fn delete_articles(
             removed += statement.execute([id]).map_err(db_error)?;
         }
     }
-    super::evicted::remember(&tx, &entries, now, cutoff)?;
+    if let Some((now, cutoff)) = memory {
+        super::evicted::remember(&tx, &entries, now, cutoff)?;
+    }
     tx.commit().map_err(db_error)?;
     Ok(removed)
 }
@@ -205,37 +229,44 @@ mod tests {
         .expect("cascade delete");
     }
 
+    /// One article under two entry keys, so a delete has something to remember.
+    fn entry_fixture(conn: &Connection) -> AppResult<()> {
+        repo::feeds::insert(
+            conn,
+            &repo::NewFeed {
+                id: "f1".to_string(),
+                url: "https://example.com/rss".to_string(),
+                url_normalized: "https://example.com/rss".to_string(),
+                site_url: None,
+                title: "Source".to_string(),
+                description: None,
+                icon_url: None,
+                feed_type: "rss".to_string(),
+                created_at: NOW.to_string(),
+            },
+        )?;
+        repo::articles::insert_or_get(conn, &article("a", NOW))?;
+        for key in ["g:1", "g:2"] {
+            repo::entries::insert(
+                conn,
+                &repo::NewEntry {
+                    id: format!("e-{key}"),
+                    feed_id: "f1".to_string(),
+                    article_id: "a".to_string(),
+                    entry_key: key.to_string(),
+                    fetched_at: NOW.to_string(),
+                    created_at: NOW.to_string(),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     #[test]
     fn deleting_an_entry_remembers_its_key() {
         let db = test_db();
         db.with_conn(|conn| {
-            let entry = |key: &str| repo::NewEntry {
-                id: format!("e-{key}"),
-                feed_id: "f1".to_string(),
-                article_id: "a".to_string(),
-                entry_key: key.to_string(),
-                fetched_at: NOW.to_string(),
-                created_at: NOW.to_string(),
-            };
-            repo::feeds::insert(
-                conn,
-                &repo::NewFeed {
-                    id: "f1".to_string(),
-                    url: "https://example.com/rss".to_string(),
-                    url_normalized: "https://example.com/rss".to_string(),
-                    site_url: None,
-                    title: "Source".to_string(),
-                    description: None,
-                    icon_url: None,
-                    feed_type: "rss".to_string(),
-                    created_at: NOW.to_string(),
-                },
-            )?;
-            repo::articles::insert_or_get(conn, &article("a", NOW))?;
-            for key in ["g:1", "g:2"] {
-                repo::entries::insert(conn, &entry(key))?;
-            }
-
+            entry_fixture(conn)?;
             delete_articles(conn, &["a".to_string()], NOW, CUTOFF)?;
             let remembered = repo::evicted::keys_since(conn, "f1", CUTOFF)?;
             assert_eq!(
@@ -246,6 +277,22 @@ mod tests {
             Ok(())
         })
         .expect("tombstone on delete");
+    }
+
+    #[test]
+    fn clearing_an_entry_forgets_its_key() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            entry_fixture(conn)?;
+            assert_eq!(clear_articles(conn, &["a".to_string()])?, 1);
+            assert!(!repo::articles::exists(conn, "a")?);
+            assert!(
+                repo::evicted::keys_since(conn, "f1", CUTOFF)?.is_empty(),
+                "a clear the reader asked for must not blacklist the feed's window"
+            );
+            Ok(())
+        })
+        .expect("no tombstone on clear");
     }
 
     /// Bodies are stored gzipped, so a fixture that repeats one line shrinks to

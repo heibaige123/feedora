@@ -1,10 +1,14 @@
 //! The memory a cascade delete cannot keep.
 //!
-//! Eviction and a manual purge delete `articles`, and `feed_entries` goes with the
-//! row. Without a record, the next refresh offers those entries again, stores them,
-//! and evicts them again — a loop that never settles once the library sits at its cap.
-//! This module stores the (feed, entry key) pairs that were removed, so ingestion can
-//! skip them until the feed's own window has moved past them.
+//! A cap eviction deletes `articles`, and `feed_entries` goes with the row. Without a
+//! record, the next refresh offers those entries again, stores them, and evicts them
+//! again — a loop that never settles once the library sits at its cap. This module
+//! stores the (feed, entry key) pairs that were removed, so ingestion can skip them
+//! until the feed's own window has moved past them.
+//!
+//! Only an eviction the application decided on writes here. A manual purge
+//! (`repo::storage::clear_articles`) deletes without remembering, or the reader would
+//! be left with an empty app that refuses to refill for a month.
 //!
 //! The retention cutoff is a parameter, never a constant here: how long a deleted
 //! entry stays remembered is a product decision owned by `crates/core`.

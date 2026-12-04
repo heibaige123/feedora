@@ -130,7 +130,7 @@ impl Core {
         let icons = dir_bytes(self.icons.as_ref().map(|cache| cache.dir()));
         let mut evicted = 0i32;
         while self.db.with_conn(repo::storage::usage)?.live_bytes + icons > limit {
-            let removed = self.evict_batch()?;
+            let removed = self.evict_batch(true)?;
             if removed == 0 {
                 break;
             }
@@ -148,13 +148,17 @@ impl Core {
     /// Empties the library of everything the eviction rules may delete: every
     /// unstarred article, whatever the cap says. Feeds, groups and tags stay, and
     /// the pages are handed back to the disk in one rewrite instead of waiting for
-    /// the threshold. The deleted entries are remembered like an eviction, so the next
-    /// refresh does not quietly refill the library the reader just emptied.
+    /// the threshold.
+    ///
+    /// Unlike a cap eviction, the entries are **not** remembered: the reader asked for
+    /// the space, not for the feeds' current window to be blacklisted, so the next
+    /// refresh refills the library. The cap is what keeps that bounded, and its own
+    /// evictions still leave tombstones.
     pub fn purge_unstarred_articles(&self) -> AppResult<PurgeOutcome> {
         let _guard = self.lock_storage();
         let mut removed = 0i32;
         loop {
-            let deleted = self.evict_batch()?;
+            let deleted = self.evict_batch(false)?;
             if deleted == 0 {
                 break;
             }
@@ -181,7 +185,9 @@ impl Core {
             .unwrap_or_else(|poison| poison.into_inner())
     }
 
-    fn evict_batch(&self) -> AppResult<i32> {
+    /// `remember` decides whether the deleted (feed, entry key) pairs become
+    /// tombstones: the cap must not re-store what it just took, a reader's clear must.
+    fn evict_batch(&self, remember: bool) -> AppResult<i32> {
         let ids = self
             .db
             .with_conn(|conn| repo::storage::oldest_unstarred(conn, EVICT_BATCH))?;
@@ -190,9 +196,13 @@ impl Core {
         }
         let now = now_utc_iso();
         let cutoff = evicted_cutoff();
-        let removed = self
-            .db
-            .with_conn(|conn| repo::storage::delete_articles(conn, &ids, &now, &cutoff))?;
+        let removed = self.db.with_conn(|conn| {
+            if remember {
+                repo::storage::delete_articles(conn, &ids, &now, &cutoff)
+            } else {
+                repo::storage::clear_articles(conn, &ids)
+            }
+        })?;
         Ok(removed as i32)
     }
 

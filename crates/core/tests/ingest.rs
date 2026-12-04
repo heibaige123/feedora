@@ -352,20 +352,19 @@ fn a_feed_that_fills_in_an_excerpt_upgrades_the_body() {
 }
 
 #[test]
-fn an_evicted_entry_is_not_stored_again() {
+fn a_purge_lets_the_entries_back() {
     let core = setup();
     core.ingest("f1", &parse()).expect("ingest");
     let purged = core.purge_unstarred_articles().expect("purge");
     assert_eq!(purged.removed, 2);
     assert!(all(&core).items.is_empty());
 
+    // A clear is the reader asking for space, not a blacklist of the feed's current
+    // window: the cap is what keeps the refill bounded, and it remembers on its own.
     assert_eq!(
         core.ingest("f1", &parse()).expect("re-ingest after purge"),
-        0,
-        "the entries the purge deleted must not come straight back"
+        2,
+        "a refresh after a clear must rebuild the library"
     );
-    assert!(
-        all(&core).items.is_empty(),
-        "a refresh after a purge would undo the purge one article at a time"
-    );
+    assert_eq!(all(&core).items.len(), 2);
 }
