@@ -1,1 +1,1 @@
-export { forgetPositions, positionFor, rememberPosition } from './store';
+export { positionFor, rememberPosition } from './store';

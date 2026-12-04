@@ -80,7 +80,7 @@ it is asked to run. `release.yml` is manual for the same reason.
    user/site-supplied URL: the plugin builds its own reqwest client, which cannot carry the address policy
    of `crates/feed`. Opening an origin there is a decision to record here first, not a scope edit alone.
 5. `crates/*` must not depend on `tauri`; only `src-tauri` may `use tauri::*`.
-6. All external content (feed XML/JSON, article HTML, OPML, backups, agent input) is **untrusted**.
+6. All external content (feed XML/JSON, article HTML, OPML, agent input) is **untrusted**.
 7. Inside a transaction only DB calls are allowed; no network/file/timers.
 8. Tauri capabilities are a minimal allowlist: new plugins/commands update `capabilities/*.json`, and
    every permission is named explicitly. `core:default` is the only allowed core set (it is the minimal
@@ -150,7 +150,7 @@ ESLint, Prettier, turbo, NativeWind.
 - Time is UTC ISO-8601 in the DB; formatting happens only in the UI. IDs are application-generated
   (`Uuid::new_v4()` / sha256 hex), never SQLite autoincrement — internal log tables are the exception.
 - XML/JSON parsing disables entities and DTDs; HTML passes the `ammonia` allowlist before storage; serde is
-  strict; backups validate `formatVersion`/`schemaVersion`.
+  strict.
 - External links: `http:`/`https:` only (`mailto:` inside article bodies only), always via the platform opener.
 - No telemetry, crash reporting, or any default behaviour that sends user data out.
 - Agent writes: read-only by default; writes need explicit opt-in; Plan → Apply (verify `baseRevision`) →
@@ -288,7 +288,7 @@ Full table: `docs/TRAPS.md`.
 Phase 1 done: root config; `crates/shared` + `crates/db` (migrator, `001_init`, repositories); `src/` +
 `src-tauri/` skeleton (three-pane shell, CSP, capabilities, shadcn `-b base`); the vertical slice
 discover → add → fetch → parse → sanitize → dedupe → store → list / reader / read-starred → web body
-fallback; OPML import/export, scheduled refresh and restorable `VACUUM INTO` backups in settings; the
+fallback; OPML import/export and scheduled refresh in settings; the
 macOS menu-bar status item (unread title from `core.counts()`, tray menu, close-to-tray, four persisted
 switches); tauri-specta `bindings.ts` with a drift test; agent access through the lazily-opened
 loopback API in `crates/api` plus the `skills/feedora-assistant/` skill.

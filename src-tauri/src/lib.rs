@@ -46,10 +46,6 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::taxonomy::tags_remove,
             commands::transfer::opml_export,
             commands::transfer::opml_import,
-            commands::transfer::backup_create,
-            commands::transfer::backup_list,
-            commands::transfer::backup_restore,
-            commands::transfer::backup_delete,
             commands::articles::articles_list,
             commands::articles::article_get,
             commands::articles::articles_prefetch_bodies,
@@ -153,6 +149,19 @@ fn semantic_config() -> specta_typescript::semantic::Configuration {
     specta_typescript::semantic::Configuration::empty().enable_lossless_floats()
 }
 
+/// The plugins every build registers.
+///
+/// The HTTP plugin answers renderer requests only for URLs its capability allows; the
+/// capability grants none, so today every call is refused. Two settings keep that
+/// boundary honest: `scopeRedirects` (tauri.conf.json) also scopes every redirect hop,
+/// and the Cargo features leave out the cookie jar and the system proxy.
+fn with_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    builder
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_http::init())
+}
+
 pub fn run() {
     #[cfg(debug_assertions)]
     let _ = tracing_subscriber::fmt()
@@ -170,13 +179,7 @@ pub fn run() {
         tracing::warn!(%error, "failed to export TypeScript bindings");
     }
 
-    // The HTTP plugin answers renderer requests only for URLs its capability allows; the
-    // capability grants none, so today every call is refused. Two settings keep that
-    // boundary honest: `scopeRedirects` (tauri.conf.json) also scopes every redirect
-    // hop, and the Cargo features leave out the cookie jar and the system proxy.
-    let shell = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_http::init());
+    let shell = with_plugins(tauri::Builder::default());
 
     #[expect(
         clippy::expect_used,

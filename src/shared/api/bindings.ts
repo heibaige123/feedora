@@ -35,27 +35,12 @@ export const commands = {
 	feedsSetTags: (feedId: string, tags: string[], options?: InvokeOptions) => __TAURI_INVOKE<TagRef[]>("feeds_set_tags", { feedId, tags }, options),
 	tagsRename: (tagId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tags_rename", { tagId, name }, options),
 	tagsRemove: (tagId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("tags_remove", { tagId }, options),
-	opmlExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("opml_export", undefined, options),
+	/**
+	 *  `path` comes from the platform save dialog, so the reader chose where the file
+	 *  lands; core refuses anything that is not absolute.
+	 */
+	opmlExport: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("opml_export", { path }, options),
 	opmlImport: (xml: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("opml_import", { xml }, options),
-	/**
-	 *  Freezes the library into the backups folder. Restoring it is
-	 *  `backup_restore`; the naming and the folder belong to core, so the two
-	 *  commands cannot drift apart. `VACUUM INTO` writes the whole library, so this
-	 *  runs off the async worker like the restore does.
-	 */
-	backupCreate: (options?: InvokeOptions) => __TAURI_INVOKE<string>("backup_create", undefined, options),
-	backupList: (options?: InvokeOptions) => __TAURI_INVOKE<BackupEntry[]>("backup_list", undefined, options),
-	/**
-	 *  Replaces the whole library with a file from the backups folder. The current
-	 *  library is snapshotted first, so a wrong pick is undone by restoring that
-	 *  snapshot.
-	 */
-	backupRestore: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreOutcome>("backup_restore", { path }, options),
-	/**
-	 *  Deletes one snapshot. Same guard as restoring: only a file inside the backups
-	 *  folder this app wrote.
-	 */
-	backupDelete: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("backup_delete", { path }, options),
 	articlesList: (query: ArticleQuery, options?: InvokeOptions) => __TAURI_INVOKE<ArticleListResult>("articles_list", { query }, options),
 	/**
 	 *  Returns the article from SQLite and starts the body fetch in the background when
@@ -222,42 +207,6 @@ export type ArticleSummaryView = {
 
 export type ArticleView = "all" | "unread" | "starred";
 
-/**
- *  One row of the settings list. A file that cannot be restored still shows up —
- *  silently vanishing from the list would read as "the backup was never made".
- */
-export type BackupEntry = {
-	name: string,
-	path: string,
-	/**
-	 *  `f64` because specta refuses to export 64-bit integers; a byte count stays
-	 *  exact far beyond any library this app can hold.
-	 */
-	bytes: number,
-	schemaVersion: number,
-	feeds: number,
-	articles: number,
-	/**
-	 *  When the file was written, so the list can say "12-03 21:11" instead of a
-	 *  28-character file name.
-	 */
-	createdAt: string | null,
-	/**  Why this file is not restorable; `None` when it is. */
-	problem: BackupProblem | null,
-};
-
-/**
- *  A machine code, not a sentence: the settings list has 11px of width for it and
- *  the copy belongs to the UI (English `AppError` text is for failures, not rows).
- */
-export type BackupProblem = 
-/**  Written by a build whose schema is newer than this one. */
-"newer" | 
-/**  A Feedora database, but with no schema record at all. */
-"unversioned" | 
-/**  Not a library, or SQLite says the pages are damaged. */
-"unreadable";
-
 export type Candidate = {
 	title: string,
 	url: string,
@@ -358,22 +307,6 @@ export type RefreshResult = {
 
 export type RefreshStatus = "ok" | "not_modified" | "error";
 
-export type RestoreOutcome = {
-	name: string,
-	feeds: number,
-	articles: number,
-	/**
-	 *  The schema the library ended up on, after a backup older than this build
-	 *  was migrated forward.
-	 */
-	schemaVersion: number,
-	/**
-	 *  Snapshot of the library this restore replaced, so a wrong pick can be
-	 *  undone by restoring it the same way.
-	 */
-	safetyCopy: string,
-};
-
 export type StorageUsage = {
 	/**
 	 *  What the cap governs: SQLite live pages plus the icon cache. `f64` because
@@ -384,13 +317,6 @@ export type StorageUsage = {
 	/**  The same number, split so the panel can say where it went. */
 	libraryBytes: number,
 	iconsBytes: number,
-	/**
-	 *  Snapshots are the reader's undo points and are counted by number, not bytes:
-	 *  evicting articles to make room for them would be the wrong trade, so they are
-	 *  reported and left out of `used_bytes`.
-	 */
-	backupsBytes: number,
-	backupCount: number,
 	/**  `None` means the cap is off and nothing is ever evicted. */
 	limitBytes: number | null,
 	articleCount: number,

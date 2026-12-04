@@ -7,7 +7,6 @@ import { installEventBackend } from './event-backend';
 import { installFakeBackend } from './fake-backend';
 import { installTrayBackend } from './tray-backend';
 import { installAgentBackend } from './agent-backend';
-import { installBackupBackend } from './backup-backend';
 import { installStorageBackend } from './storage-backend';
 
 export type Call = { cmd: string; args: Record<string, unknown> };
@@ -29,7 +28,6 @@ export async function openApp(
   await page.addInitScript(installArticleBackend);
   await page.addInitScript(installEventBackend);
   await page.addInitScript(installTrayBackend);
-  await page.addInitScript(installBackupBackend);
   await page.addInitScript(installStorageBackend);
   await page.addInitScript(installAgentBackend);
   // Registered last, so the delay table exists before the app's first command and

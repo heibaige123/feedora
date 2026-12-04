@@ -44,9 +44,8 @@ export function StorageSection({
   onChanged,
 }: {
   starredCount: number;
-  /// Bumped by the transfer panel whenever the backups folder changed: this
-  /// breakdown counts that folder, so it has to re-read it rather than keep
-  /// saying "2 backups" beside a list that now says "none".
+  /// Bumped by the transfer panel after an import rewrote the library: this
+  /// breakdown has to re-read it rather than describe a library that has changed.
   refreshKey: number;
   onChanged: () => void;
 }): ReactElement {
@@ -124,8 +123,6 @@ export function StorageSection({
           {t('settings.data.storage.breakdown', {
             library: formatBytes(usage.libraryBytes, locale),
             icons: formatBytes(usage.iconsBytes, locale),
-            backups: formatBytes(usage.backupsBytes, locale),
-            count: usage.backupCount,
           })}
         </p>
       ) : null}

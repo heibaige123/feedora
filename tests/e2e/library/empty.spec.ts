@@ -103,8 +103,10 @@ test('after the first feed, the reader switches to an empty view message', async
 // Switching onto another empty feed used to arm the boot skeleton and take the
 // reader's "no article selected" copy: both panes blanked for a frame, which reads
 // as the app having lost the library. The previous answer stays on screen until the
-// new list lands, because it is still the only one this scope has given.
-test('switching between two empty feeds keeps both panes on their empty copy', async ({ page }) => {
+// new list lands, because it is still the only one this scope has given. The feed is
+// now also refreshed as it opens (it holds nothing stored), so the list may show its
+// fill skeleton while that runs — the reader's copy is what must not move.
+test('switching between two empty feeds keeps the reader on its copy', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page, twoEmptyFeeds, { delays: { articles_list: QUICK_LIST } });
 
@@ -124,8 +126,10 @@ test('switching between two empty feeds keeps both panes on their empty copy', a
 
   const samples = await page.evaluate(() => window.panes ?? []);
   expect(samples.length).toBeGreaterThan(1);
-  expect(counted(samples, 'bars')).toBe(0);
   expect(counted(samples, 'pickOne')).toBe(0);
+  // The refresh has answered by now; the list is back on its settled copy.
+  await expect(list.getByText('Nothing here')).toBeVisible();
+  await expect(reader.getByText('Nothing in this view')).toBeVisible();
 });
 
 test('the reader keeps the empty copy until the incoming rows are real', async ({ page }) => {

@@ -153,10 +153,6 @@ export function markAllRead(
   return commands.articlesMarkAllRead(feedId, categoryId, tagIds);
 }
 
-export async function backupDelete(path: string): Promise<void> {
-  await commands.backupDelete(path);
-}
-
 export function agentWritesAllowed(): Promise<boolean> {
   return commands.agentWritesAllowed();
 }

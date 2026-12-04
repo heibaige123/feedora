@@ -13,11 +13,8 @@ test(
     await dialog.getByRole('button', { name: 'Data' }).click();
 
     await expect(dialog.getByText('13 MB / 200 MB')).toBeVisible();
-    // The breakdown is what stops "13 MB" from being a number the reader cannot check:
-    // pages, icons and snapshots, with the snapshots marked as outside the cap.
-    await expect(
-      dialog.getByText('library 12 MB · icons 1 MB · backups 4 MB (2, outside the cap)'),
-    ).toBeVisible();
+    // The breakdown is what stops "13 MB" from being a number the reader cannot check.
+    await expect(dialog.getByText('library 12 MB · icons 1 MB')).toBeVisible();
 
     await chooseOption(page, 'Storage limit', '500 MB');
     await expect(dialog.getByText('13 MB / 500 MB')).toBeVisible();
@@ -81,7 +78,7 @@ test('every control in the data section shares one column', async ({ page }) => 
     );
   });
 
-  expect(column.length).toBeGreaterThan(4);
+  expect(column.length).toBeGreaterThan(3);
   expect(new Set(column.map((box) => box.width)).size).toBe(1);
   expect(new Set(column.map((box) => box.right)).size).toBe(1);
 });

@@ -35,11 +35,6 @@ pub struct StorageUsage {
     /// The same number, split so the panel can say where it went.
     pub library_bytes: f64,
     pub icons_bytes: f64,
-    /// Snapshots are the reader's undo points and are counted by number, not bytes:
-    /// evicting articles to make room for them would be the wrong trade, so they are
-    /// reported and left out of `used_bytes`.
-    pub backups_bytes: f64,
-    pub backup_count: i32,
     /// `None` means the cap is off and nothing is ever evicted.
     pub limit_bytes: Option<f64>,
     pub article_count: i32,
@@ -58,40 +53,13 @@ impl Core {
         let usage = self.db.with_conn(repo::storage::usage)?;
         let counts = self.db.with_conn(repo::articles::counts)?;
         let icons = dir_bytes(self.icons.as_ref().map(|cache| cache.dir()));
-        let (backups_bytes, backup_count) = self.backups_footprint();
         Ok(StorageUsage {
             used_bytes: (usage.live_bytes + icons) as f64,
             library_bytes: usage.live_bytes as f64,
             icons_bytes: icons as f64,
-            backups_bytes: backups_bytes as f64,
-            backup_count,
             limit_bytes: self.storage_limit()?.map(|bytes| bytes as f64),
             article_count: counts.total,
         })
-    }
-
-    /// Bytes and snapshot count of the backups folder. Unset (tests, mobile) is zero,
-    /// not an error: the panel must still paint.
-    fn backups_footprint(&self) -> (i64, i32) {
-        let Some(dir) = self.backup_dir.as_deref() else {
-            return (0, 0);
-        };
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return (0, 0);
-        };
-        let mut bytes = 0;
-        let mut count = 0;
-        for entry in entries.flatten() {
-            let Ok(meta) = entry.metadata() else { continue };
-            if !meta.is_file() {
-                continue;
-            }
-            bytes += meta.len() as i64;
-            if entry.file_name().to_string_lossy().ends_with(".db") {
-                count += 1;
-            }
-        }
-        (bytes, count)
     }
 
     pub fn set_storage_limit(&self, limit: Option<i64>) -> AppResult<StorageUsage> {

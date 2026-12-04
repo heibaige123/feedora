@@ -4,9 +4,8 @@ type Params = Record<string, unknown>;
 
 /**
  * Extends the fake backend with the storage commands. They live apart from the core
- * table because the usage payload has a shape of its own — pages, icons and snapshots
- * — and a suite that asserts the breakdown should not have to read the article list to
- * find it.
+ * table because the usage payload has a shape of its own — pages and icons — and a
+ * suite that asserts the breakdown should not have to read the article list to find it.
  */
 export function installStorageBackend(): void {
   const handlers = window.__E2E__?.handlers;
@@ -22,14 +21,11 @@ export function installStorageBackend(): void {
 
   const MEGABYTE = 1024 * 1024;
   let limit: number | null = 200 * MEGABYTE;
-  // 12 MB of pages plus 1 MB of icons is what the cap sees; the snapshots sit outside
-  // it, which is what the panel's breakdown has to say.
+  // 12 MB of pages plus 1 MB of icons is what the cap sees.
   const usage = () => ({
     usedBytes: 13 * MEGABYTE,
     libraryBytes: 12 * MEGABYTE,
     iconsBytes: MEGABYTE,
-    backupsBytes: 4 * MEGABYTE,
-    backupCount: 2,
     limitBytes: limit,
     articleCount: state.articles.length,
   });

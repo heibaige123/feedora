@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::io;
+use std::io::Write;
 
 use feedora_db::repo::{self, NewFeed};
 use feedora_shared::{AppError, AppResult, new_id, normalize_http_url, now_utc_iso};
@@ -14,6 +15,25 @@ use crate::types::{ImportSummary, TagRef};
 const TAG_NS: &str = "https://feedora.app/ns/opml";
 
 impl Core {
+    /// Writes the export to a path the reader picked in the platform save dialog.
+    /// Atomic, so a failed write cannot leave a truncated `.opml` that the next
+    /// import would refuse.
+    pub fn export_opml_to(&self, path: &str) -> AppResult<()> {
+        let target = std::path::Path::new(path);
+        // The dialog always returns an absolute path; anything else is a renderer
+        // bug, not a folder to create a file in.
+        if !target.is_absolute() {
+            return Err(AppError::invalid_input("Choose a folder to export into"));
+        }
+        let xml = self.export_opml()?;
+        let mut file = atomic_write_file::AtomicWriteFile::open(target)
+            .map_err(|source| AppError::io("Could not create the OPML file").with_source(source))?;
+        file.write_all(xml.as_bytes())
+            .map_err(|source| AppError::io("Could not write the OPML file").with_source(source))?;
+        file.commit()
+            .map_err(|source| AppError::io("Could not write the OPML file").with_source(source))
+    }
+
     pub fn export_opml(&self) -> AppResult<String> {
         let (categories, feeds) = self
             .db

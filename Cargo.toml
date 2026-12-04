@@ -18,7 +18,7 @@ feedora-summary = { path = "crates/summary" }
 feedora-core = { path = "crates/core" }
 feedora-api = { path = "crates/api" }
 
-rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -106,6 +106,10 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 tauri = { version = "=2.12.7", features = ["unstable", "specta", "tray-icon", "image-png"] }
 tauri-build = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+# 2.8.4 is the last release that accepts tauri ^2.12 (2.9 needs ^2.13, past our
+# `=2.12.7` pin). Only the save dialog is used: the OPML export writes where the
+# reader picks instead of into a folder the app owns.
+tauri-plugin-dialog = "=2.8.4"
 # 2.9.0 is the last release that accepts tauri ^2.12 (2.10 needs ^2.13, past our
 # `=2.12.7` pin). Default features are off on purpose: they bring `cookies` (a jar in
 # the app cache dir) and `system-proxy` (a proxy resolves names itself, so no address

@@ -5,7 +5,6 @@ import * as api from '@/shared/api/api';
 import { events } from '@/shared/api/bindings';
 import { toAppError } from '@/shared/api/ipc';
 import { usePreferences } from '@/shared/stores/preferences';
-import { forgetPositions } from '@/shared/stores/reading-position';
 import type { AppError, ArticleDetail } from '@/shared/api/bindings';
 
 interface ArticleDetailOptions {
@@ -23,9 +22,6 @@ interface ArticleDetailController {
   invalidate: (articleId: string) => void;
   /** Recomputes the digest and patches the open detail; cache surgery is ours. */
   regenerate: (articleId: string) => Promise<void>;
-  /** Forgets every cached detail and closes the reader: the rows behind them may
-   * no longer exist (a backup was restored over the library). */
-  reset: () => void;
 }
 
 const CACHE_LIMIT = 20;
@@ -170,14 +166,6 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
     setDetailLoading(false);
   }, []);
 
-  const reset = useCallback(() => {
-    cacheRef.current.clear();
-    // The places point at articles that may no longer exist (a restore replaced the
-    // library), and unlike the details they have no row to validate against.
-    forgetPositions();
-    close();
-  }, [close]);
-
   return useMemo<ArticleDetailController>(
     () => ({
       selectedId,
@@ -188,8 +176,7 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
       close,
       invalidate,
       regenerate,
-      reset,
     }),
-    [selectedId, detail, detailLoading, setDetail, load, close, invalidate, regenerate, reset],
+    [selectedId, detail, detailLoading, setDetail, load, close, invalidate, regenerate],
   );
 }

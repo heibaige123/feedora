@@ -27,6 +27,7 @@ specta-typescript.workspace = true
 specta.workspace = true
 tauri-plugin-http.workspace = true
 tauri-plugin-opener.workspace = true
+tauri-plugin-dialog.workspace = true
 tauri-specta.workspace = true
 tauri.workspace = true
 tracing-appender.workspace = true

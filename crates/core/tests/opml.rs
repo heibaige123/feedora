@@ -107,3 +107,26 @@ fn imported_feeds_have_no_fetch_metadata_so_they_refresh_immediately() {
     assert!(feed.last_fetched_at.is_none());
     assert_eq!(feed.feed_type, "unknown");
 }
+
+#[test]
+fn export_writes_the_file_the_reader_chose() {
+    let core = core_with_feeds();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("my-subscriptions.opml");
+
+    core.export_opml_to(&path.to_string_lossy())
+        .expect("export to the chosen path");
+
+    let written = std::fs::read_to_string(&path).expect("read the export");
+    assert!(written.contains(r#"xmlUrl="https://f1.example.com/rss""#));
+    assert!(written.contains("Source Two"));
+}
+
+#[test]
+fn export_refuses_a_relative_path() {
+    let core = core_with_feeds();
+    let error = core
+        .export_opml_to("subscriptions.opml")
+        .expect_err("the save dialog always returns an absolute path");
+    assert_eq!(error.code, feedora_shared::AppErrorCode::InvalidInput);
+}

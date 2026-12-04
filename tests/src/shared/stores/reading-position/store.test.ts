@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { forgetPositions, positionFor, rememberPosition } from '@/shared/stores/reading-position';
+import { positionFor, rememberPosition } from '@/shared/stores/reading-position';
 
 describe('reading position', () => {
   it('prefers the place this session saw over the stored one', () => {
@@ -22,11 +22,5 @@ describe('reading position', () => {
     expect(positionFor('a3', 0)).toBe(1);
     expect(positionFor('a4', 0.5)).toBe(0);
     expect(positionFor('a5', 0.5)).toBe(0.5);
-  });
-
-  it('forgets everything when the library behind it is gone', () => {
-    rememberPosition('a6', 0.3);
-    forgetPositions();
-    expect(positionFor('a6', 0)).toBe(0);
   });
 });

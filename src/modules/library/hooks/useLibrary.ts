@@ -257,11 +257,6 @@ export function useLibrary(): UseLibrary {
       reorderGroups: taxonomy.reorderGroups,
       reorderFeeds: taxonomy.reorderFeeds,
       reload,
-      // The database was replaced by a restore: drop cached details before the refetch.
-      replaceLibrary: () => {
-        articleDetail.reset();
-        void reload();
-      },
     }),
     [
       feeds,

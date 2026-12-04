@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { BlockRow, CONTROL_WIDTH, Dropdown, Row, Section, Toggle } from './primitives';
-import { RestoreList } from './RestoreList';
 import { StorageSection } from './StorageSection';
 import { Button } from '@/shared/ui/button';
 import * as api from '@/shared/api/api';
@@ -239,19 +238,6 @@ export function DataPanel({
             {t('settings.data.chooseFile')}
           </Button>
         </Row>
-        <Row label={t('settings.data.backup')}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={CONTROL_WIDTH}
-            disabled={transfer.busy}
-            onClick={() => void transfer.backup()}
-          >
-            {t('settings.data.backupNow')}
-          </Button>
-        </Row>
-        <RestoreList transfer={transfer} />
         {transfer.notice ? (
           <p className="text-[11px] leading-relaxed break-all text-muted-foreground select-all">
             {transfer.notice}

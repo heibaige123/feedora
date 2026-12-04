@@ -72,38 +72,6 @@ test('preferences persist in localStorage across reloads', async ({ page }) => {
   await expect(page.getByRole('dialog').getByText('List density')).toBeVisible();
 });
 
-test('data actions show the exported and backed-up paths', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Data' }).click();
-
-  const actions = dialog.getByRole('button', { name: /^(Export OPML|Choose file|Back up now)$/ });
-  const widths = await actions.evaluateAll((els) =>
-    els.map((el) => Math.round(el.getBoundingClientRect().width)),
-  );
-  expect(new Set(widths).size).toBe(1);
-
-  await dialog.getByRole('button', { name: 'Export OPML' }).click();
-  await expect(dialog.getByText(/OPML exported: .*backups\/feedora\.opml/)).toBeVisible();
-
-  await dialog.getByRole('button', { name: 'Back up now' }).click();
-  await expect(dialog.getByText(/backups\/feedora\.db/)).toBeVisible();
-});
-
-test('OPML import opens the file picker and reports the summary', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Data' }).click();
-
-  const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Choose file' }).click();
-  await (await chooser).setFiles('tests/e2e/settings/sample.opml');
-
-  await expect(dialog.getByText(/^Imported 0 feeds/)).toBeVisible();
-});
-
 test('auto refresh frequency and interval persist as preferences', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

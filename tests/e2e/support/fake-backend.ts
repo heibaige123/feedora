@@ -246,9 +246,16 @@ export function installFakeBackend(state: Fixtures): void {
       for (const row of targets) row.isRead = true;
       return targets.length;
     },
-    opml_export: () => '/tmp/feedora-e2e/backups/feedora.opml',
+    opml_export: (args) => {
+      only(args, ['path']);
+      return null;
+    },
     opml_import: () => ({ imported: 0, skipped: 0, groupsCreated: 0 }),
-    backup_create: () => '/tmp/feedora-e2e/backups/feedora.db',
+    // The OPML export asks where to write; the suite asserts the path the shell got.
+    'plugin:dialog|save': (args) => {
+      only(args, ['options']);
+      return '/tmp/feedora-e2e/feedora-subscriptions.opml';
+    },
     'plugin:event|listen': () => nextHandler++,
     'plugin:event|unlisten': () => null,
     'plugin:opener|open_url': (args) => {

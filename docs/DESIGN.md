@@ -271,9 +271,9 @@ parchment nav rail, fixed `min(66vh, 520px)` content — 16px padding, 24px afte
 list does not sit on the edge — and no footer, because the fixed height is what keeps it from jumping between
 sections. Below 768px it becomes the full-screen sheet described under Layout.
 **Settings rows are a label and its control.** No subtitle under the dialog title and no hint paragraph
-under a row: an explanation belongs to the confirmation dialog of the action it guards (clear, restore,
-mark every article read), not under every switch. A row may still carry data on the right (a size, a
-count, `schema v2`), and a list row carries its own summary (a snapshot's date, feeds, articles, size).
+under a row: an explanation belongs to the confirmation dialog of the action it guards (clear the
+library, mark every article read), not under every switch. A row may still carry data on the right (a
+size, a count, `schema v2`).
 Every control a row places on the right is one column: the select trigger, the number-and-unit field and
 the action buttons all take `CONTROL_WIDTH` (`w-36`, 144px) and end on the same right edge, so switching
 sections never shifts the form. A number with a unit keeps the unit inside the field's border. The native number spinner is hidden — arrow keys

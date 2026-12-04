@@ -218,8 +218,7 @@ export const zhUi = {
   'settings.data.storage.used': '已占用',
 
   'settings.data.storage.value': '{used} / {limit}',
-  'settings.data.storage.breakdown':
-    '文章库 {library} · 图标 {icons} · 备份 {backups}（{count} 个，不计入上限）',
+  'settings.data.storage.breakdown': '文章库 {library} · 图标 {icons}',
   'settings.data.storage.limit': '存储上限',
 
   'settings.data.storage.unlimited': '不限制',
@@ -234,31 +233,14 @@ export const zhUi = {
   'settings.data.storage.purgeConfirm': '清空',
   'settings.data.storage.purged': '已清理 {removed} 篇文章，现在占用 {used}',
   'settings.data.storage.purged_one': '已清理 1 篇文章，现在占用 {used}',
-  'settings.data.export.title': '导出与备份',
+  'settings.data.export.title': '导出与导入',
   'settings.data.opml': '订阅清单',
 
   'settings.data.opmlExport': '导出 OPML',
   'settings.data.opmlImport': '从 OPML 导入',
 
   'settings.data.chooseFile': '选择文件',
-  'settings.data.backup': '数据库备份',
 
-  'settings.data.backupNow': '立即备份',
-  'settings.data.restore': '恢复备份',
-
-  'settings.data.restore.entry': '订阅 {feeds} · 文章 {articles} · {size}',
-  'settings.data.restore.newer': '由更新的版本创建，无法读取',
-  'settings.data.restore.unversioned': '不是有效的备份',
-  'settings.data.restore.unreadable': '文件已损坏或不是备份',
-  'settings.data.restoreAction': '恢复',
-  'settings.data.restore.title': '恢复这个备份？',
-  'settings.data.restore.body':
-    '用 {name}（订阅 {feeds} · 文章 {articles} · {size}）替换当前资料库（{currentSize}）。替换前会把当前资料库另存到备份文件夹，选错了还能恢复回来。',
-  'settings.data.restore.confirm': '恢复',
-  'settings.data.deleteBackup': '删除',
-  'settings.data.delete.title': '删除这个备份？',
-  'settings.data.delete.body': '将永久删除 {name}（{size}）。恢复过的库不会因此改变。',
-  'settings.data.delete.confirm': '删除',
   'settings.data.agent.title': '本机代理',
   'settings.data.agent.writes': '允许代理修改订阅',
   'settings.data.agent.writesHint':
@@ -276,9 +258,6 @@ export const zhUi = {
   'settings.licenses.group.data': '数据与运行时',
 
   'settings.transfer.exported': '已导出 OPML：{path}',
-  'settings.transfer.backedUp': '已备份数据库：{path}',
-  'settings.transfer.restored':
-    '已恢复 {name}（订阅 {feeds} · 文章 {articles}）；替换前的资料库已另存为 {safety}',
   'settings.transfer.imported':
     '已导入 {imported} 个订阅（新建 {groups} 个分组）。到点自动刷新时抓取内容，也可在单个订阅上点刷新。',
   'settings.transfer.importedSkipped':

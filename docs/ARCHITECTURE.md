@@ -36,7 +36,7 @@ src/
 │   ├── taxonomy/   groups and tags (components: pickers, hooks: useTaxonomy, useTaxonomyDraft,
 │   │               lib: normalisation, merge, toggle)
 │   ├── settings/   settings dialog and panels, license notice (components, model)
-│   ├── transfer/   OPML / backup / restore
+│   ├── transfer/   OPML export and import
 │   └── <module>/index.ts   public surface — the only cross-module entry
 ├── shared/         no product workflow, safe for anyone to import
 │   ├── ui/         shadcn generated primitives (never edit logic)
@@ -77,7 +77,7 @@ Rules 1–5 are machine-checked where deterministic (layers, cross-module entry,
 `scripts/check-rules.ts`, run by `pnpm lint`.
 
 Deliberate cross-module dependencies, kept small: `library → feeds` (FeedIcon), `reader → library`
-(`UseLibrary`), `feeds → taxonomy` (pickers + draft hook), `settings → transfer` (backup/import).
+(`UseLibrary`), `feeds → taxonomy` (pickers + draft hook), `settings → transfer` (OPML import/export).
 
 ## 3. Backend: `crates/` and `src-tauri/`
 
@@ -88,14 +88,12 @@ crates/
 │   ├── migrations/  immutable, checksum-verified
 │   ├── src/repo/    one module per aggregate; articles/ splits read/write, evicted.rs is the
 │   │                deletion memory the schema's cascades cannot keep
-│   └── src/backup.rs  inspect a snapshot file, copy one into the live connection
 ├── feed/      HTTP client, SSRF guard (address policy at DNS time via pkix-net-guard,
 │              plus a literal pre-check), discovery, parsing, favicon fetching
 ├── article/   body extraction and sanitising
 ├── summary/   extractive summarizer (TextRank); plain text in, sentences out, no db
 ├── core/      services: subscribe, refresh (fetch/store), taxonomy, opml, icons, storage,
-│              backup (where snapshots live, which are restorable), summary cache, body
-│              fetch, types
+│              summary cache, body fetch, types
 └── api/       loopback HTTP surface for local agents (axum), no Tauri, no SQL
 src-tauri/
 ├── src/lib.rs       builder, binding export, event loop
@@ -184,8 +182,8 @@ policy is duplicated and no SQL appears outside `crates/db`.
   and `Authorization: Bearer <token>`; there is no CORS and no anonymous endpoint.
 - **Request bodies** use `#[serde(deny_unknown_fields)]` like IPC, and ids/URLs go through the same
   validators as the commands (`feedora_shared::validate_id`, `feedora_core::validate_input`).
-- **Scope.** Feeds, groups, tags, articles (list/detail/read/star/mark-all), OPML, counts. Backup,
-  settings and the web preview stay UI-only; `crates/api` never writes files outside the agent dir.
+- **Scope.** Feeds, groups, tags, articles (list/detail/read/star/mark-all), OPML, counts.
+  Settings and the web preview stay UI-only; `crates/api` never writes files outside the agent dir.
 
 Tests: `crates/api/tests/http.rs` drives the router with `tower::oneshot` (no socket),
 `crates/api/tests/lazy.rs` owns the wake/idle lifecycle over a real socket, and

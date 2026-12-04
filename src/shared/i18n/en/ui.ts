@@ -227,8 +227,7 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.storage.used': 'Used',
 
   'settings.data.storage.value': '{used} / {limit}',
-  'settings.data.storage.breakdown':
-    'library {library} · icons {icons} · backups {backups} ({count}, outside the cap)',
+  'settings.data.storage.breakdown': 'library {library} · icons {icons}',
   'settings.data.storage.limit': 'Storage limit',
 
   'settings.data.storage.unlimited': 'No limit',
@@ -243,31 +242,14 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.storage.purgeConfirm': 'Clear',
   'settings.data.storage.purged': 'Cleared {removed} articles; {used} in use',
   'settings.data.storage.purged_one': 'Cleared 1 article; {used} in use',
-  'settings.data.export.title': 'Export and backup',
+  'settings.data.export.title': 'Export and import',
   'settings.data.opml': 'Subscriptions',
 
   'settings.data.opmlExport': 'Export OPML',
   'settings.data.opmlImport': 'Import from OPML',
 
   'settings.data.chooseFile': 'Choose file',
-  'settings.data.backup': 'Database backup',
 
-  'settings.data.backupNow': 'Back up now',
-  'settings.data.restore': 'Restore a backup',
-
-  'settings.data.restore.entry': 'Feeds {feeds} · Articles {articles} · {size}',
-  'settings.data.restore.newer': 'Written by a newer version — cannot be read',
-  'settings.data.restore.unversioned': 'Not a valid backup',
-  'settings.data.restore.unreadable': 'Damaged, or not a backup',
-  'settings.data.restoreAction': 'Restore',
-  'settings.data.restore.title': 'Restore this backup?',
-  'settings.data.restore.body':
-    'Replaces the current library ({currentSize}) with {name} (feeds {feeds} · articles {articles} · {size}). The current library is saved into the backups folder first, so a wrong pick can be restored back.',
-  'settings.data.restore.confirm': 'Restore',
-  'settings.data.deleteBackup': 'Delete',
-  'settings.data.delete.title': 'Delete this backup?',
-  'settings.data.delete.body': 'Deletes {name} ({size}) for good. The library itself is untouched.',
-  'settings.data.delete.confirm': 'Delete',
   'settings.data.agent.title': 'Local agent',
   'settings.data.agent.writes': 'Let an agent change the library',
   'settings.data.agent.writesHint':
@@ -285,9 +267,6 @@ export const enUi: Record<MessageKey, string> = {
   'settings.licenses.group.data': 'Data and runtime',
 
   'settings.transfer.exported': 'OPML exported: {path}',
-  'settings.transfer.backedUp': 'Database backed up: {path}',
-  'settings.transfer.restored':
-    'Restored {name} (feeds {feeds} · articles {articles}); the library it replaced is saved as {safety}',
   'settings.transfer.imported':
     'Imported {imported} feeds ({groups} new groups). The next automatic refresh fetches them; a single feed can also be refreshed on its own.',
   'settings.transfer.importedSkipped':

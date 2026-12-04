@@ -241,20 +241,3 @@ fn foreign_keys_are_enforced() {
         "deleting a feed should keep articles"
     );
 }
-
-#[test]
-fn snapshot_writes_a_readable_copy() {
-    let db = migrated_db();
-    let root = tempfile::tempdir().expect("temp dir");
-    let target = root.path().join("snapshot.db");
-
-    db.snapshot(&target).expect("write snapshot");
-
-    let copy = Database::open(&target).expect("open the copy");
-    assert_eq!(
-        copy.schema_version().expect("read schema version"),
-        LATEST_VERSION
-    );
-
-    drop(copy);
-}

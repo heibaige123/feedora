@@ -174,25 +174,15 @@ fn a_purge_empties_everything_but_the_stars() {
 }
 
 #[test]
-fn the_cap_counts_the_icon_cache_and_reports_the_backups() {
+fn used_bytes_is_pages_plus_icons() {
     let dir = scratch_dir("usage");
     let icons = dir.path().join("icons");
-    let backups = dir.path().join("backups");
     std::fs::create_dir_all(&icons).expect("icons dir");
-    std::fs::create_dir_all(&backups).expect("backups dir");
-    // 3 MB of "icons" and a 5 MB snapshot: the panel has to see both, while only the
-    // icons push the cap.
     std::fs::write(icons.join("f1.img"), vec![1u8; 3 * 1024 * 1024]).expect("icon file");
-    std::fs::write(backups.join("feedora-1.db"), vec![2u8; 5 * 1024 * 1024])
-        .expect("snapshot file");
-    std::fs::write(backups.join("feedora.opml"), b"<opml/>").expect("opml file");
 
     let db = Database::open_in_memory().expect("in-memory db");
     db.migrate().expect("migrate");
-    let core = Core::new(Arc::new(db))
-        .expect("core")
-        .with_icon_dir(&icons)
-        .with_backup_dir(&backups);
+    let core = Core::new(Arc::new(db)).expect("core").with_icon_dir(&icons);
 
     let usage = core.storage_usage().expect("usage");
     assert_eq!(usage.icons_bytes, 3.0 * 1024.0 * 1024.0);
@@ -201,8 +191,6 @@ fn the_cap_counts_the_icon_cache_and_reports_the_backups() {
         usage.library_bytes + usage.icons_bytes,
         "the cap governs pages and icons together"
     );
-    assert_eq!(usage.backups_bytes, 5.0 * 1024.0 * 1024.0 + 7.0);
-    assert_eq!(usage.backup_count, 1, "the OPML export is not a snapshot");
 }
 
 #[test]

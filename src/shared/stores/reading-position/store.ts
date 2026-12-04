@@ -35,8 +35,3 @@ export function rememberPosition(articleId: string, ratio: number): void {
 export function positionFor(articleId: string, stored: number): number {
   return places.get(articleId) ?? stored;
 }
-
-/** Drops every remembered place: the library behind them is gone (a restore). */
-export function forgetPositions(): void {
-  places.clear();
-}
