@@ -165,3 +165,69 @@ fn a_purge_empties_everything_but_the_stars() {
         "{outcome:?}"
     );
 }
+
+fn scratch_dir(name: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!(
+        "feedora-core-storage-{name}-{}",
+        std::process::id()
+    ))
+}
+
+#[test]
+fn the_cap_counts_the_icon_cache_and_reports_the_backups() {
+    let dir = scratch_dir("usage");
+    let icons = dir.join("icons");
+    let backups = dir.join("backups");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&icons).expect("icons dir");
+    std::fs::create_dir_all(&backups).expect("backups dir");
+    // 3 MB of "icons" and a 5 MB snapshot: the panel has to see both, while only the
+    // icons push the cap.
+    std::fs::write(icons.join("f1.img"), vec![1u8; 3 * 1024 * 1024]).expect("icon file");
+    std::fs::write(backups.join("feedora-1.db"), vec![2u8; 5 * 1024 * 1024])
+        .expect("snapshot file");
+    std::fs::write(backups.join("feedora.opml"), b"<opml/>").expect("opml file");
+
+    let db = Database::open_in_memory().expect("in-memory db");
+    db.migrate().expect("migrate");
+    let core = Core::new(Arc::new(db))
+        .expect("core")
+        .with_icon_dir(&icons)
+        .with_backup_dir(&backups);
+
+    let usage = core.storage_usage().expect("usage");
+    assert_eq!(usage.icons_bytes, 3.0 * 1024.0 * 1024.0);
+    assert_eq!(
+        usage.used_bytes,
+        usage.library_bytes + usage.icons_bytes,
+        "the cap governs pages and icons together"
+    );
+    assert_eq!(usage.backups_bytes, 5.0 * 1024.0 * 1024.0 + 7.0);
+    assert_eq!(usage.backup_count, 1, "the OPML export is not a snapshot");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_cap_counts_the_icon_cache() {
+    let dir = scratch_dir("cap");
+    let icons = dir.join("icons");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&icons).expect("icons dir");
+    // 9.5 MB of icons inside the smallest cap a reader may set (10 MB): with the
+    // article pages on top of it the cap is over, and a cap that only counted pages
+    // would evict nothing here. The icons must still fit once every page is gone.
+    std::fs::write(icons.join("f1.img"), vec![1u8; 9_500_000]).expect("icon file");
+
+    let db = Database::open_in_memory().expect("in-memory db");
+    db.migrate().expect("migrate");
+    let core = Core::new(Arc::new(db)).expect("core").with_icon_dir(&icons);
+    seed(&core, 5, 400_000);
+
+    let before = core.storage_usage().expect("usage");
+    assert_eq!(before.article_count, 5);
+    let after = core.set_storage_limit(Some(10 * 1024 * 1024)).expect("cap");
+    assert_eq!(after.article_count, 0, "the icons left no room: {after:?}");
+    assert!(after.used_bytes <= 10.0 * 1024.0 * 1024.0, "{after:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

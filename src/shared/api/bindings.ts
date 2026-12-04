@@ -356,7 +356,22 @@ export type RestoreOutcome = {
 };
 
 export type StorageUsage = {
+	/**
+	 *  What the cap governs: SQLite live pages plus the icon cache. `f64` because
+	 *  specta refuses to export 64-bit integers to TypeScript; a byte count stays
+	 *  exact far beyond any library this app can hold.
+	 */
 	usedBytes: number,
+	/**  The same number, split so the panel can say where it went. */
+	libraryBytes: number,
+	iconsBytes: number,
+	/**
+	 *  Snapshots are the reader's undo points and are counted by number, not bytes:
+	 *  evicting articles to make room for them would be the wrong trade, so they are
+	 *  reported and left out of `used_bytes`.
+	 */
+	backupsBytes: number,
+	backupCount: number,
 	/**  `None` means the cap is off and nothing is ever evicted. */
 	limitBytes: number | null,
 	articleCount: number,

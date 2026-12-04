@@ -25,7 +25,6 @@ more.
 | ID | Item | Size | Depends on |
 | --- | --- | --- | --- |
 | T03 | Refresh progress | M | — |
-| T04 | Storage usage honesty | S | — |
 | T07 | AI provider layer + secrets | L | — |
 | T08 | AI profiles + per-scenario bindings | M | T07 |
 | T09 | Real translation | M | T07, T08 |
@@ -60,19 +59,6 @@ and the user cannot tell "working" from "stuck".
 events; a cancelled/aborted run leaves no row stuck "refreshing".
 
 ## P3 — trust and docs
-
-### T04 · Storage usage honesty · S
-
-**Why** — `storage_usage` (`crates/core/src/storage.rs:41`) reports SQLite live pages only; the icon cache
-under the data dir (`crates/core/src/icons.rs`) is invisible, so the panel understates the library and the
-cap is enforced against a number the user cannot see.
-
-**Do** — count the icon directory in `usage()` (or move icon bytes into SQLite), and the backups folder,
-which is capped at five snapshots but still invisible to the number the panel shows; make the panel copy
-match the eviction rule `oldest_unstarred` implements.
-
-**Done when** — the panel's number matches the data directory within a few percent on a library with known
-icons; the cap test covers the directory, not just pages.
 
 ## P5 — the AI direction (a product decision gates the whole section)
 

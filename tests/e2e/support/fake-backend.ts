@@ -26,12 +26,6 @@ export function installFakeBackend(state: Fixtures): void {
   const calls: { cmd: string; args: Params }[] = [];
   let nextHandler = 1;
   let nextId = 100;
-  let storageLimit: number | null = 200 * 1024 * 1024;
-  const storageUsage = () => ({
-    usedBytes: 13 * 1024 * 1024,
-    limitBytes: storageLimit,
-    articleCount: state.articles.length,
-  });
 
   const perFeedUnread = () => {
     const unread = new Map<string, number>();
@@ -146,12 +140,6 @@ export function installFakeBackend(state: Fixtures): void {
       dbPath: '/tmp/feedora-e2e/feedora.db',
       schemaVersion: 2,
     }),
-    storage_usage: () => storageUsage(),
-    storage_set_limit: (args) => {
-      storageLimit = num(only(args, ['limitBytes'])['limitBytes']);
-      return storageUsage();
-    },
-    storage_purge: () => ({ removed: state.articles.length, usage: storageUsage() }),
     feeds_list: () => {
       syncUnread();
       return state.feeds;

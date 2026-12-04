@@ -114,6 +114,16 @@ export function StorageSection({
             : t('common.loading')
         }
       />
+      {usage ? (
+        <p className="text-[11px] leading-relaxed text-muted-foreground select-text">
+          {t('settings.data.storage.breakdown', {
+            library: formatBytes(usage.libraryBytes, locale),
+            icons: formatBytes(usage.iconsBytes, locale),
+            backups: formatBytes(usage.backupsBytes, locale),
+            count: usage.backupCount,
+          })}
+        </p>
+      ) : null}
       <Row label={t('settings.data.storage.limit')}>
         {current === null ? (
           <p className="text-xs text-muted-foreground">{t('common.loading')}</p>

@@ -226,6 +226,8 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.storage.used': 'Used',
 
   'settings.data.storage.value': '{used} / {limit}',
+  'settings.data.storage.breakdown':
+    'library {library} · icons {icons} · backups {backups} ({count}, outside the cap)',
   'settings.data.storage.limit': 'Storage limit',
 
   'settings.data.storage.unlimited': 'No limit',

@@ -217,6 +217,8 @@ export const zhUi = {
   'settings.data.storage.used': '已占用',
 
   'settings.data.storage.value': '{used} / {limit}',
+  'settings.data.storage.breakdown':
+    '文章库 {library} · 图标 {icons} · 备份 {backups}（{count} 个，不计入上限）',
   'settings.data.storage.limit': '存储上限',
 
   'settings.data.storage.unlimited': '不限制',

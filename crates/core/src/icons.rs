@@ -32,6 +32,12 @@ impl IconCache {
         Self { dir: dir.into() }
     }
 
+    /// Where the icons live: the data panel counts this directory, because a library
+    /// that is 40 MB of icons and 160 MB of pages is not 160 MB.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     fn icon_path(&self, feed_id: &str) -> Option<PathBuf> {
         safe_name(feed_id).map(|name| self.dir.join(format!("{name}.img")))
     }

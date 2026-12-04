@@ -10,6 +10,11 @@ test('the data section shows storage use and remembers a new cap', async ({ page
   await dialog.getByRole('button', { name: 'Data' }).click();
 
   await expect(dialog.getByText('13 MB / 200 MB')).toBeVisible();
+  // The breakdown is what stops "13 MB" from being a number the reader cannot check:
+  // pages, icons and snapshots, with the snapshots marked as outside the cap.
+  await expect(
+    dialog.getByText('library 12 MB · icons 1 MB · backups 4 MB (2, outside the cap)'),
+  ).toBeVisible();
 
   await chooseOption(page, 'Storage limit', '500 MB');
   await expect(dialog.getByText('13 MB / 500 MB')).toBeVisible();
