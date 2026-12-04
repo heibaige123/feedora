@@ -84,8 +84,9 @@ events; a cancelled/aborted run leaves no row stuck "refreshing".
 under the data dir (`crates/core/src/icons.rs`) is invisible, so the panel understates the library and the
 cap is enforced against a number the user cannot see.
 
-**Do** — count the icon directory in `usage()` (or move icon bytes into SQLite); make the panel copy match
-T02's new eviction rule.
+**Do** — count the icon directory in `usage()` (or move icon bytes into SQLite), and the backups folder,
+which is capped at five snapshots but still invisible to the number the panel shows; make the panel copy
+match T02's new eviction rule.
 
 **Done when** — the panel's number matches the data directory within a few percent on a library with known
 icons; the cap test covers the directory, not just pages.

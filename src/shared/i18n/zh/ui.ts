@@ -225,9 +225,9 @@ export const zhUi = {
   'settings.data.storage.purgeAction': '立即清理',
   'settings.data.storage.purgeTitle': '清空所有文章？',
   'settings.data.storage.purgeBody':
-    '将删除 {count} 篇文章（星标 {starred} 篇保留）。订阅、分组和标签不受影响，下次刷新会重新抓到新文章。',
+    '将删除 {count} 篇文章（星标 {starred} 篇保留）。订阅、分组和标签不受影响；刷新只会带来之后发布的新文章，删掉的这些 30 天内不会被重新抓回。',
   'settings.data.storage.purgeBody_one':
-    '将删除 1 篇文章（星标 {starred} 篇保留）。订阅、分组和标签不受影响，下次刷新会重新抓到新文章。',
+    '将删除 1 篇文章（星标 {starred} 篇保留）。订阅、分组和标签不受影响；刷新只会带来之后发布的新文章，删掉的这篇 30 天内不会被重新抓回。',
   'settings.data.storage.purgeConfirm': '清空',
   'settings.data.storage.purged': '已清理 {removed} 篇文章，现在占用 {used}',
   'settings.data.storage.purged_one': '已清理 1 篇文章，现在占用 {used}',

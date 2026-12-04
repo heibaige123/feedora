@@ -234,9 +234,9 @@ export const enUi: Record<MessageKey, string> = {
   'settings.data.storage.purgeAction': 'Clear now',
   'settings.data.storage.purgeTitle': 'Empty the library?',
   'settings.data.storage.purgeBody':
-    'Deletes {count} articles ({starred} starred stay). Feeds, groups and tags are kept, and the next refresh fetches new articles again.',
+    'Deletes {count} articles ({starred} starred stay). Feeds, groups and tags are kept; a refresh only brings what was published afterwards, and these stay gone for 30 days.',
   'settings.data.storage.purgeBody_one':
-    'Deletes 1 article ({starred} starred stay). Feeds, groups and tags are kept, and the next refresh fetches new articles again.',
+    'Deletes 1 article ({starred} starred stay). Feeds, groups and tags are kept; a refresh only brings what was published afterwards, and this one stays gone for 30 days.',
   'settings.data.storage.purgeConfirm': 'Clear',
   'settings.data.storage.purged': 'Cleared {removed} articles; {used} in use',
   'settings.data.storage.purged_one': 'Cleared 1 article; {used} in use',
