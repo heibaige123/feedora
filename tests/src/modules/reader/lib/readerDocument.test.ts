@@ -111,6 +111,7 @@ describe('buildDocument', () => {
     wordCount: 10,
     digest: null,
     bodyPending: false,
+    scrollRatio: 0,
   };
 
   const theme = { background: '#ffffff', dark: false };

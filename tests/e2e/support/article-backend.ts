@@ -21,11 +21,25 @@ export function installArticleBackend(): void {
     return value;
   };
 
+  // Reading positions are written by the scrolling reader and read back by the next
+  // `article_get`, so a spec can prove the place survives j/k and a reload.
+  const positions = (state.positions ??= {});
+  handlers['article_set_position'] = (args) => {
+    only(args, ['articleId', 'ratio']);
+    const ratio = args['ratio'];
+    positions[str(args['articleId'])] = typeof ratio === 'number' ? ratio : 0;
+    return null;
+  };
+
   handlers['article_get'] = (args) => {
     only(args, ['articleId', 'includeSummary']);
     const id = str(args['articleId']);
+    const scrollRatio = positions[id] ?? 0;
     const cached = state.details[id];
-    if (cached) return flag(args['includeSummary']) ? cached : { ...cached, digest: null };
+    if (cached) {
+      const detail = flag(args['includeSummary']) ? cached : { ...cached, digest: null };
+      return { ...detail, scrollRatio };
+    }
     const row = state.articles.find((article) => article.id === id);
     if (!row) throw 'this article no longer exists';
     return {
@@ -35,6 +49,7 @@ export function installArticleBackend(): void {
       wordCount: 2,
       digest: null,
       bodyPending: false,
+      scrollRatio,
     };
   };
 

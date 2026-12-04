@@ -289,6 +289,18 @@ impl Core {
         })
     }
 
+    /// Where the reader stopped, and that it was just opened. Deliberately silent: a
+    /// position is not a list change, so it must not wake the sidebar, the tray or the
+    /// change feed the way a read/star write does.
+    pub fn set_position(&self, article_id: &str, ratio: f64) -> AppResult<()> {
+        self.db.with_conn(|conn| {
+            if !repo::articles::exists(conn, article_id)? {
+                return Err(AppError::not_found("This article no longer exists"));
+            }
+            repo::reading::set_position(conn, article_id, ratio, &now_utc_iso())
+        })
+    }
+
     // The three scopes are mutually exclusive; all empty means the whole library,
     // so callers must always pass the scope they actually own.
     pub fn mark_all_read(

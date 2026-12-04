@@ -12,6 +12,8 @@ export interface Fixtures {
   tags: TagSummary[];
   articles: ArticleRow[];
   details: Record<string, ArticleDetail>;
+  /** Reading positions written by `article_set_position`, keyed by article id. */
+  positions?: Record<string, number>;
   icons?: Record<string, string>;
   template?: FeedSummary;
 }
@@ -88,6 +90,7 @@ baseFixtures.details.a1 = {
   wordCount: 20,
   digest: null,
   bodyPending: false,
+  scrollRatio: 0,
 };
 
 export const PARAGRAPH =

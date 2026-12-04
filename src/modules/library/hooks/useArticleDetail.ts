@@ -5,6 +5,7 @@ import * as api from '@/shared/api/api';
 import { events } from '@/shared/api/bindings';
 import { toAppError } from '@/shared/api/ipc';
 import { usePreferences } from '@/shared/stores/preferences';
+import { forgetPositions } from '@/shared/stores/reading-position';
 import type { AppError, ArticleDetail } from '@/shared/api/bindings';
 
 interface ArticleDetailOptions {
@@ -171,6 +172,9 @@ export function useArticleDetail({ setError }: ArticleDetailOptions): ArticleDet
 
   const reset = useCallback(() => {
     cacheRef.current.clear();
+    // The places point at articles that may no longer exist (a restore replaced the
+    // library), and unlike the details they have no row to validate against.
+    forgetPositions();
     close();
   }, [close]);
 

@@ -268,6 +268,12 @@ test('the progress and outline rebind after the body reloads', async ({ page }) 
   await bodyFrame(page).evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(ring).toHaveAttribute('aria-label', 'Reading progress 100%');
 
+  // The place is sampled on a timer, so a remount can only restore what has been
+  // written: wait for the bottom to reach the backend first.
+  await expect
+    .poll(() => page.evaluate(() => window.__E2E__?.state?.positions?.['a1'] ?? 0))
+    .toBeGreaterThan(0.9);
+
   // Toggling the web preview remounts the body: the iframe reloads from the same
   // blob URL, so `ready` never flips and only a fresh load can rebind the outline.
   await reader.getByRole('button', { name: 'Preview page in app' }).click();
@@ -276,6 +282,11 @@ test('the progress and outline rebind after the body reloads', async ({ page }) 
   await expect(
     reader.frameLocator('iframe').getByRole('heading', { name: 'First post' }),
   ).toBeVisible();
+  // The remount lands where the reader stopped — the bottom — so the ring proves it
+  // measured the new document's box rather than keeping the old one's numbers.
+  await expect(ring).toHaveAttribute('aria-label', 'Reading progress 100%');
+
+  await bodyFrame(page).evaluate(() => window.scrollTo(0, 0));
   await expect(ring).toHaveAttribute('aria-label', 'Reading progress 0%');
 
   await bodyFrame(page).evaluate(() => window.scrollTo(0, document.body.scrollHeight));

@@ -125,7 +125,10 @@ Every later change adds a numbered file; the baseline stays frozen and checksum-
 attached to that version as a Rust step (`Migration::after`), so the conversion commits or rolls back
 together with the version row. `003_evicted_entries.sql` adds the memory a cascade delete cannot keep:
 the (feed, entry key) pairs eviction removed, read by `repo/evicted.rs` so a refresh does not store
-the same articles again. Retention is a parameter the core passes in.
+the same articles again. Retention is a parameter the core passes in. `004_reading_position.sql` puts
+`last_opened_at` and `scroll_ratio` on `reading_states` rather than on `articles`: a position is
+something the reader did, it cascades with the article, and eviction reads the same row it already
+joins for `is_starred`.
 
 ### Article bodies: one detail, two phases
 

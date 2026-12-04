@@ -39,6 +39,10 @@ pub struct ArticleDetail {
     /// Set by the core, not by this repository: true when a body fetch is expected
     /// to land later, so the reader can show the excerpt instead of a spinner.
     pub body_pending: bool,
+    /// Where this reader stopped last time, 0..1 of the body's scrollable height.
+    /// A detail field and not a row field: the list never needs it, and the reader
+    /// is the only writer.
+    pub scroll_ratio: f64,
 }
 
 /// One extractive summary, as the reader receives it and as it is cached.

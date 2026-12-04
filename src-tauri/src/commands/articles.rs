@@ -116,6 +116,19 @@ pub async fn article_set_starred(
     state.core.set_starred(&article_id, starred)
 }
 
+/// Where the reader stopped. Fire-and-forget from the body: the value is only ever
+/// read back on the next open, and a write that loses a race costs one scroll.
+#[tauri::command]
+#[specta::specta]
+pub async fn article_set_position(
+    state: State<'_, AppState>,
+    article_id: String,
+    ratio: f64,
+) -> AppResult<()> {
+    ensure_id(&article_id, "article id")?;
+    state.core.set_position(&article_id, ratio)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn articles_mark_all_read(

@@ -68,6 +68,7 @@ test('a slow image never brings the skeleton back over a painted body', async ({
       wordCount: 2,
       digest: null,
       bodyPending: false,
+      scrollRatio: 0,
     },
   };
 

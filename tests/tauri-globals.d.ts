@@ -24,6 +24,8 @@ interface Window {
     state?: {
       articles: { id: string }[];
       details: Record<string, Record<string, unknown>>;
+      /** Reading positions the reader wrote, keyed by article id. */
+      positions?: Record<string, number>;
     };
   };
 }

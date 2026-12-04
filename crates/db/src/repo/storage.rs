@@ -22,15 +22,23 @@ pub fn usage(conn: &Connection) -> AppResult<Usage> {
     })
 }
 
-/// Oldest first, by the same key the article list sorts on, and never a starred
-/// article: the cap may stay above the limit rather than delete a user's pick.
+/// The order this deletes in, and why it is not publication date.
+///
+/// An opened article has been consumed: it is the first thing a full library can
+/// lose, oldest open first. Never-opened articles come after every opened one, and
+/// among themselves keep the date order — the unread backlog is the last thing to
+/// go, but a cap that can never be met would be worse than a late one. Starred is
+/// never deleted, so the cap may stay above the limit rather than drop a pick.
 pub fn oldest_unstarred(conn: &Connection, limit: i64) -> AppResult<Vec<String>> {
     let mut statement = conn
         .prepare(
             "SELECT a.id FROM articles a
-              WHERE NOT EXISTS (SELECT 1 FROM reading_states r
-                                 WHERE r.article_id = a.id AND r.is_starred = 1)
-              ORDER BY COALESCE(a.published_at, a.first_seen_at) ASC, a.id ASC
+              LEFT JOIN reading_states r ON r.article_id = a.id
+              WHERE COALESCE(r.is_starred, 0) = 0
+              ORDER BY (r.last_opened_at IS NULL) ASC,
+                       r.last_opened_at ASC,
+                       COALESCE(a.published_at, a.first_seen_at) ASC,
+                       a.id ASC
               LIMIT ?1",
         )
         .map_err(db_error)?;
@@ -147,6 +155,39 @@ mod tests {
             Ok(())
         })
         .expect("oldest first");
+    }
+
+    #[test]
+    fn an_opened_article_goes_before_the_unread_backlog() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            repo::articles::insert_or_get(conn, &article("read", "2026-03-01T00:00:00Z"))?;
+            repo::articles::insert_or_get(conn, &article("unread", "2026-01-01T00:00:00Z"))?;
+            // Opened today, but published later than the unread one: the place the
+            // reader has already been is what the cap reclaims first.
+            repo::reading::set_position(conn, "read", 0.4, "2026-03-02T00:00:00Z")?;
+
+            let ids = oldest_unstarred(conn, 10)?;
+            assert_eq!(ids, vec!["read".to_string(), "unread".to_string()]);
+            Ok(())
+        })
+        .expect("opened first");
+    }
+
+    #[test]
+    fn the_longest_unopened_article_goes_first() {
+        let db = test_db();
+        db.with_conn(|conn| {
+            repo::articles::insert_or_get(conn, &article("recently", "2026-03-01T00:00:00Z"))?;
+            repo::articles::insert_or_get(conn, &article("long_ago", "2026-03-02T00:00:00Z"))?;
+            repo::reading::set_position(conn, "recently", 0.1, "2026-03-03T00:00:00Z")?;
+            repo::reading::set_position(conn, "long_ago", 0.1, "2026-02-01T00:00:00Z")?;
+
+            let ids = oldest_unstarred(conn, 10)?;
+            assert_eq!(ids, vec!["long_ago".to_string(), "recently".to_string()]);
+            Ok(())
+        })
+        .expect("least recently opened first");
     }
 
     #[test]

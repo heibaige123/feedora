@@ -19,6 +19,7 @@ function excerptOnly(): Fixtures {
       wordCount: null,
       digest: null,
       bodyPending: true,
+      scrollRatio: 0,
     },
   };
   return fixtures;

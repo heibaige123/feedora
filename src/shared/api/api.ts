@@ -140,6 +140,11 @@ export async function setArticleStarred(articleId: string, starred: boolean): Pr
   await commands.articleSetStarred(articleId, starred);
 }
 
+/** Where the reader stopped, 0..1 of the body. Only the next open reads it back. */
+export async function setArticlePosition(articleId: string, ratio: number): Promise<void> {
+  await commands.articleSetPosition(articleId, ratio);
+}
+
 export function markAllRead(
   feedId: string | null,
   categoryId: string | null,

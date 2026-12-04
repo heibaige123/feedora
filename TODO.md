@@ -24,7 +24,6 @@ more.
 
 | ID | Item | Size | Depends on |
 | --- | --- | --- | --- |
-| T02 | Reading position (+ eviction key) | M | — |
 | T03 | Refresh progress | M | — |
 | T04 | Storage usage honesty | S | — |
 | T07 | AI provider layer + secrets | L | — |
@@ -42,22 +41,6 @@ more.
 ---
 
 ## P1 — close the promises the UI already makes
-
-### T02 · Reading position (+ the eviction key) · M
-
-**Why** — reopening a long article starts at the top. The library stores read/starred but no scroll
-offset, so "resume next time" is only half true. The same missing column is why eviction
-(`repo::storage::oldest_unstarred`, `crates/db/src/repo/storage.rs:27`) deletes by publication date — after
-two-phase bodies, the articles holding the most bytes are exactly the ones the user already read.
-
-**Do**
-
-- New migration (`001_init.sql` is frozen): `last_opened_at` + a scroll ratio; write on open and on
-  throttled scroll; restore after the body iframe fires load.
-- Eviction key becomes "least recently opened"; `PRODUCT.md`'s storage row and the eviction test follow.
-
-**Done when** — the position survives `j`/`k`, closing the reader and an app restart; a restored position
-does not count as a fresh open for eviction; an article that predates the column still opens at the top.
 
 ## P2 — product gaps
 
@@ -86,7 +69,7 @@ cap is enforced against a number the user cannot see.
 
 **Do** — count the icon directory in `usage()` (or move icon bytes into SQLite), and the backups folder,
 which is capped at five snapshots but still invisible to the number the panel shows; make the panel copy
-match T02's new eviction rule.
+match the eviction rule `oldest_unstarred` implements.
 
 **Done when** — the panel's number matches the data directory within a few percent on a library with known
 icons; the cap test covers the directory, not just pages.

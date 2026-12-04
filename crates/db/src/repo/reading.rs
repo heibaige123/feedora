@@ -31,6 +31,27 @@ pub fn set_starred(conn: &Connection, article_id: &str, starred: bool, now: &str
     Ok(())
 }
 
+/// Where the reader stopped, and that this is a fresh open of the article.
+///
+/// Both in one statement on purpose: the ratio alone cannot say whether the reader
+/// was here today (a restored position is saved with the ratio it found), so the
+/// timestamp is what eviction sorts on and the ratio is what the reader resumes.
+/// The value is clamped rather than rejected — a scroll that overshot by a pixel is
+/// not an error the UI could do anything about.
+pub fn set_position(conn: &Connection, article_id: &str, ratio: f64, now: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO reading_states (article_id, last_opened_at, scroll_ratio, updated_at)
+         VALUES (?1, ?2, ?3, ?2)
+         ON CONFLICT(article_id) DO UPDATE SET
+             last_opened_at = excluded.last_opened_at,
+             scroll_ratio = excluded.scroll_ratio,
+             updated_at = excluded.updated_at",
+        params![article_id, now, ratio.clamp(0.0, 1.0)],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MarkAllScope<'a> {
     pub feed_id: Option<&'a str>,
@@ -153,6 +174,59 @@ mod tests {
             Ok(())
         })
         .expect("repository operation");
+    }
+
+    #[test]
+    fn a_position_survives_and_keeps_the_read_flag() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            set_read(conn, "a1", true, "2026-11-30T01:00:00.000Z")?;
+            set_position(conn, "a1", 0.42, "2026-11-30T02:00:00.000Z")?;
+
+            let detail = crate::repo::articles::get(conn, "a1")?.expect("article");
+            assert!((detail.scroll_ratio - 0.42).abs() < f64::EPSILON);
+            assert!(
+                detail.article.is_read,
+                "the position write is not a read reset"
+            );
+            assert_eq!(
+                crate::repo::articles::counts(conn)?.unread,
+                1,
+                "a2 is still unread"
+            );
+            Ok(())
+        })
+        .expect("position round trip");
+    }
+
+    #[test]
+    fn a_position_is_clamped_to_the_body() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            set_position(conn, "a1", 4.5, "2026-11-30T01:00:00.000Z")?;
+            set_position(conn, "a2", -1.0, "2026-11-30T01:00:00.000Z")?;
+            let over = crate::repo::articles::get(conn, "a1")?.expect("article");
+            let under = crate::repo::articles::get(conn, "a2")?.expect("article");
+            assert!((over.scroll_ratio - 1.0).abs() < f64::EPSILON);
+            assert!(under.scroll_ratio.abs() < f64::EPSILON);
+            Ok(())
+        })
+        .expect("clamped");
+    }
+
+    #[test]
+    fn an_article_that_predates_the_column_opens_at_the_top() {
+        let db = test_db();
+        seed_articles(&db);
+        db.with_conn(|conn| {
+            set_read(conn, "a1", true, "2026-11-30T01:00:00.000Z")?;
+            let detail = crate::repo::articles::get(conn, "a1")?.expect("article");
+            assert!(detail.scroll_ratio.abs() < f64::EPSILON);
+            Ok(())
+        })
+        .expect("default position");
     }
 
     #[test]

@@ -28,6 +28,7 @@ import { useSlowFlag } from '@/shared/hooks/useSlowFlag';
 import { openExternal } from '@/shared/lib/open';
 import type { ArticleDetail, ArticleRow } from '@/shared/api/bindings';
 import { useI18n } from '@/shared/i18n';
+import { positionFor } from '@/shared/stores/reading-position';
 import type { OpenMode } from '@/shared/stores/preferences';
 
 const DETAIL_SKELETON_DELAY_MS = 150;
@@ -44,6 +45,7 @@ export interface ReaderProps {
   onClose: () => void;
   onToggleStar: () => void;
   onToggleRead: () => void;
+  onSavePosition: (articleId: string, ratio: number) => void;
 }
 
 export function Reader({
@@ -58,6 +60,7 @@ export function Reader({
   onClose,
   onToggleStar,
   onToggleRead,
+  onSavePosition,
 }: ReaderProps): ReactElement {
   const { t, locale } = useI18n();
   const theme = useReaderTheme();
@@ -205,6 +208,9 @@ export function Reader({
                 src={src}
                 ready={readySrc === src}
                 title={detail.title}
+                articleId={articleId}
+                initialRatio={positionFor(detail.id, detail.scrollRatio)}
+                onSavePosition={onSavePosition}
                 onLoad={() => setReadySrc(src)}
               />
             ) : (

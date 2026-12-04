@@ -10,7 +10,8 @@ const SELECT: &str = "SELECT a.id, a.url, a.title, a.author, a.summary, a.image_
         (SELECT fe1.feed_id FROM feed_entries fe1
           WHERE fe1.article_id = a.id ORDER BY fe1.feed_id LIMIT 1) AS feed_id,
         (SELECT f1.title FROM feed_entries fe2 JOIN feeds f1 ON f1.id = fe2.feed_id
-          WHERE fe2.article_id = a.id ORDER BY fe2.feed_id LIMIT 1) AS feed_title
+          WHERE fe2.article_id = a.id ORDER BY fe2.feed_id LIMIT 1) AS feed_title,
+        COALESCE(rs.scroll_ratio, 0)
     FROM articles a
     LEFT JOIN reading_states rs ON rs.article_id = a.id";
 
@@ -80,6 +81,7 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<ArticleDetail>> {
                 word_count: None,
                 digest: None,
                 body_pending: false,
+                scroll_ratio: row.get(13)?,
             })
         })
         .optional()

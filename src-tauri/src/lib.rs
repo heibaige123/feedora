@@ -55,6 +55,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             commands::articles::articles_summarize,
             commands::articles::article_set_read,
             commands::articles::article_set_starred,
+            commands::articles::article_set_position,
             commands::articles::articles_mark_all_read,
             commands::articles::preview_open,
             commands::articles::preview_set_bounds,

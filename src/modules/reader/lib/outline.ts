@@ -33,6 +33,19 @@ export function progressRatio(
   return Math.min(1, Math.max(0, scrollTop / range));
 }
 
+/**
+ * The inverse of `progressRatio`, for putting the reader back where they stopped.
+ * A ratio of 0 or a document that does not scroll yet both mean "the top": nothing
+ * to restore is not an error, and a body that is still one screen tall has no place
+ * to scroll to.
+ */
+export function scrollTopFor(ratio: number, scrollHeight: number, clientHeight: number): number {
+  const range = scrollHeight - clientHeight;
+  if (!Number.isFinite(range) || range <= 0) return 0;
+  if (!Number.isFinite(ratio) || ratio <= 0) return 0;
+  return Math.min(range, Math.max(0, ratio * range));
+}
+
 export interface ScrollBox {
   element: Element;
   top: number;

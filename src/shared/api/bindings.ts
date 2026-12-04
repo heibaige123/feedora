@@ -73,6 +73,11 @@ export const commands = {
 	articlesSummarize: (articleIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<ArticleSummaryEntry[]>("articles_summarize", { articleIds }, options),
 	articleSetRead: (articleId: string, read: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_read", { articleId, read }, options),
 	articleSetStarred: (articleId: string, starred: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_starred", { articleId, starred }, options),
+	/**
+	 *  Where the reader stopped. Fire-and-forget from the body: the value is only ever
+	 *  read back on the next open, and a write that loses a race costs one scroll.
+	 */
+	articleSetPosition: (articleId: string, ratio: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("article_set_position", { articleId, ratio }, options),
 	articlesMarkAllRead: (feedId: string | null, categoryId: string | null, tagIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<number>("articles_mark_all_read", { feedId, categoryId, tagIds }, options),
 	previewOpen: (url: string, bounds: PreviewBounds, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_open", { url, bounds }, options),
 	previewSetBounds: (bounds: PreviewBounds, options?: InvokeOptions) => __TAURI_INVOKE<null>("preview_set_bounds", { bounds }, options),
@@ -146,6 +151,12 @@ export type ArticleDetail = {
 	 *  to land later, so the reader can show the excerpt instead of a spinner.
 	 */
 	bodyPending: boolean,
+	/**
+	 *  Where this reader stopped last time, 0..1 of the body's scrollable height.
+	 *  A detail field and not a row field: the list never needs it, and the reader
+	 *  is the only writer.
+	 */
+	scrollRatio: number,
 } & ArticleRow;
 
 export type ArticleListResult = {

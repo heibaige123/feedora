@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 
 import { ReaderColumn } from './ReaderColumn';
 import type { ReaderProps } from './Reader';
+import { setArticlePosition } from '@/shared/api/api';
+import { rememberPosition } from '@/shared/stores/reading-position';
 import type { UseLibrary } from '@/modules/library';
 
 interface ReaderPaneProps {
@@ -43,6 +45,14 @@ export const ReaderPane = memo(function ReaderPane({
       }}
       onToggleRead={() => {
         if (target) void library.toggleRead(target);
+      }}
+      onSavePosition={(articleId, ratio) => {
+        // Locally first: the detail cache would otherwise hand an older ratio back
+        // when the same article is reopened from memory later in the session.
+        rememberPosition(articleId, ratio);
+        // A few writes a minute while scrolling, so a failure stays silent: the cost
+        // is one lost scroll, not a banner over the text.
+        setArticlePosition(articleId, ratio).catch(() => undefined);
       }}
     />
   );

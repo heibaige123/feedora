@@ -8,6 +8,7 @@ import {
   describeSection,
   progressRatio,
   readingLine,
+  scrollTopFor,
   sameSections,
   scrollMarkOf,
   scrollingElementOf,
@@ -38,6 +39,25 @@ describe('progressRatio', () => {
     expect(progressRatio(900, 1000, 800)).toBe(1);
     expect(progressRatio(Number.NaN, 1000, 800)).toBe(0);
     expect(progressRatio(10, Number.NaN, 800)).toBe(1);
+  });
+});
+
+describe('scrollTopFor', () => {
+  it('inverts progressRatio', () => {
+    expect(scrollTopFor(0.5, 1000, 800)).toBe(100);
+    expect(scrollTopFor(1, 1000, 800)).toBe(200);
+    expect(progressRatio(scrollTopFor(0.37, 1400, 900), 1400, 900)).toBeCloseTo(0.37, 6);
+  });
+
+  it('has nowhere to go in a body that fits', () => {
+    expect(scrollTopFor(0.6, 800, 800)).toBe(0);
+    expect(scrollTopFor(0.6, 400, 800)).toBe(0);
+  });
+
+  it('clamps out-of-range and invalid input', () => {
+    expect(scrollTopFor(-1, 1000, 800)).toBe(0);
+    expect(scrollTopFor(4, 1000, 800)).toBe(200);
+    expect(scrollTopFor(Number.NaN, 1000, 800)).toBe(0);
   });
 });
 

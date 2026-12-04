@@ -5,6 +5,7 @@ import { ReaderOutline } from './ReaderOutline';
 import { ReaderProgressBar } from './ReaderProgressBar';
 import { ReaderSkeletonBody } from './ReaderSkeleton';
 import { useReaderOutline } from '../hooks/useReaderOutline';
+import { useReadingPosition } from '../hooks/useReadingPosition';
 import { useI18n } from '@/shared/i18n';
 
 interface ReaderBodyProps {
@@ -12,6 +13,10 @@ interface ReaderBodyProps {
   src: string;
   ready: boolean;
   title: string;
+  articleId: string | null;
+  /** Where the reader stopped last time, 0..1, straight from `article_get`. */
+  initialRatio: number;
+  onSavePosition: (articleId: string, ratio: number) => void;
   onLoad: () => void;
 }
 
@@ -19,10 +24,27 @@ const SKELETON_DELAY_MS = 120;
 
 // A blob document is committed within a frame or two, so its body has children
 // long before its `load` event: that event waits for every image in the article.
-export function ReaderBody({ frameRef, src, ready, title, onLoad }: ReaderBodyProps): ReactElement {
+export function ReaderBody({
+  frameRef,
+  src,
+  ready,
+  title,
+  articleId,
+  initialRatio,
+  onSavePosition,
+  onLoad,
+}: ReaderBodyProps): ReactElement {
   const { t } = useI18n();
   const [loadId, setLoadId] = useState(0);
   const [painted, setPainted] = useState(false);
+  useReadingPosition({
+    frameRef,
+    articleId,
+    initialRatio,
+    painted,
+    loadId,
+    onSave: onSavePosition,
+  });
   const { sections, activeIndex, progress, scrollToSection, scrollBy, scrollToTop } =
     useReaderOutline(frameRef, painted, loadId);
   const [showSkeleton, setShowSkeleton] = useState(false);
