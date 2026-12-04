@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures, manyArticles } from '../support/fixtures';
-import { callsOf, openApp } from '../support/harness';
+import { callsOf, nextFrame, openApp } from '../support/harness';
 
 test('first paint renders feeds, unread counts, and the article list', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -148,7 +148,9 @@ test('clicking a feed row changes only the background', async ({ page }) => {
 
   const before = await read();
   await row.click();
-  await page.waitForTimeout(300);
+  // The background is the only thing that moves, and it is also the signal that the
+  // click landed: once it has, the text must be exactly what it was.
+  await expect.poll(async () => (await read()).bg).not.toBe(before.bg);
   const after = await read();
 
   expect(after.color).toBe(before.color);
@@ -171,7 +173,7 @@ test('clicking the selected feed again does not refetch the list', async ({ page
 
   const before = await listCalls();
   await feed.click();
-  await page.waitForTimeout(150);
+  await nextFrame(page);
 
   expect(await listCalls()).toBe(before);
   await expect(title).toHaveText('First post');

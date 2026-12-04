@@ -22,8 +22,11 @@ test('⌘N adds and ⌘, opens settings; ⌘R is not a shortcut any more', async
 
   // Refreshing every feed is the scheduler's job; the timer is off here, so any
   // call would have to come from the key.
+  // `j` is the round trip: by the time the selection moves, a handler for ⌘R would have
+  // called the backend too.
   await page.keyboard.press('Meta+r');
-  await page.waitForTimeout(200);
+  await page.keyboard.press('j');
+  await expect(selectedRow(page)).toContainText('First post');
   expect(await refreshCalls(page)).toBe(0);
 });
 

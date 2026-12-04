@@ -13,9 +13,16 @@ const port = devServer ? 1420 : 1421;
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
+  // Half the cores (Playwright's default) leaves the machine half idle: 188 tests on 12
+  // cores measured 48s at 6 workers, 28s at 12, and 36s at 16 — this box peaks at one
+  // worker per core.
+  workers: process.env.CI ? 2 : '100%',
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
+  // A ceiling, not a wait: one worker per core starves a test that would take 200ms
+  // alone, and 5s is where a loaded machine starts failing assertions it would pass.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${port}`,
     // Tracing every test costs ~30% of the run and is only read after a
@@ -32,9 +39,11 @@ export default defineConfig({
     },
   ],
   webServer: {
+    // `scripts/e2e/build.ts` hashes every build input and skips `vite build` when
+    // `dist/` already matches them.
     command: devServer
       ? 'pnpm dev:vite'
-      : `npx vite build && npx vite preview --port ${port} --strictPort`,
+      : `node scripts/e2e/build.ts && pnpm exec vite preview --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     // A reused preview server would silently serve the previous build.
     reuseExistingServer: devServer && !process.env.CI,

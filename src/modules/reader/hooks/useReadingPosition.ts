@@ -116,6 +116,10 @@ export function useReadingPosition({
       current: openedWith.current,
       moved: false,
     };
+    // A new article starts at its own top. The anchor belongs to the document that
+    // is on screen, and the previous article's place is not evidence that the reader
+    // scrolled this one.
+    anchor.current = 0;
     save.current(articleId, openedWith.current);
   }, [articleId]);
 

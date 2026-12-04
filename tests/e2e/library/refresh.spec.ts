@@ -55,11 +55,12 @@ test('a single feed refresh reads as busy without dimming its button', async ({ 
   // Not natively disabled, so the click still reaches Base UI: it must swallow it.
   const started = await refreshFeedCalls(page);
   await button.dispatchEvent('click');
-  await page.waitForTimeout(150);
-  expect(await refreshFeedCalls(page)).toBe(started);
 
+  // The run ending is what proves the second click was handled: had it been accepted, a
+  // new call would be in the backend by now.
   await expect(button).not.toHaveAttribute('aria-busy', 'true');
   await expect(icon).toHaveCSS('animation-name', 'none');
+  expect(await refreshFeedCalls(page)).toBe(started);
 });
 
 test('refreshing a feed with nothing to show draws skeleton rows, not the empty state', async ({
@@ -90,7 +91,8 @@ test('auto refresh does not fire when turned off', async ({ page }) => {
   await openApp(page, baseFixtures);
 
   await page.clock.fastForward(48 * 60 * 60_000);
-  await page.waitForTimeout(100);
+  // The clock is fake, so the timers behind that minute run on demand.
+  await page.clock.runFor(100);
 
   expect(await refreshAllCalls(page)).toBe(0);
 });

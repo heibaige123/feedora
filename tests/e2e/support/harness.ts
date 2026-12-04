@@ -101,3 +101,14 @@ export async function emitEvent(page: Page, event: string, payload: unknown): Pr
 export function callsOf(page: Page): Promise<Call[]> {
   return page.evaluate(() => window.__E2E__?.calls ?? []);
 }
+
+/**
+ * Lets the browser apply and paint what the last action did. Two frames, not a fixed
+ * sleep: a handler that reacts synchronously to the gesture has run by then, while a
+ * `waitForTimeout` costs the same hundreds of milliseconds on a passing run.
+ */
+export async function nextFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}

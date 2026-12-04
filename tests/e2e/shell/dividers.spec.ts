@@ -30,13 +30,16 @@ test('columns are separated by a single 1px line', async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: /First post/ }).click();
 
-  const [sidebar, list, reader] = await Promise.all(
-    [SIDEBAR, LIST, READER_COLUMN].map((selector) => sides(page, selector)),
-  );
-  expect(sidebar?.right).toBe(0);
-  expect(list?.left).toBe(0);
-  expect(list?.right).toBe(0);
-  expect(reader?.left).toBe(0);
+  // The width reaches the app through a resize observer, so the three-pane decision
+  // lands a frame or two after mount: read the borders once it has.
+  await expect
+    .poll(async () => {
+      const [sidebar, list, reader] = await Promise.all(
+        [SIDEBAR, LIST, READER_COLUMN].map((selector) => sides(page, selector)),
+      );
+      return [sidebar?.right, list?.left, list?.right, reader?.left];
+    })
+    .toEqual([0, 0, 0, 0]);
 
   const separators = page.locator('[role="separator"][aria-orientation="vertical"]');
   await expect(separators).toHaveCount(2);

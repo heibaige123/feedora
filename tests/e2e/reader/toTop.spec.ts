@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { PARAGRAPH, baseFixtures, longBodyFixtures } from '../support/fixtures';
 import type { Fixtures } from '../support/fixtures';
-import { bodyFrame, openApp } from '../support/harness';
+import { bodyFrame, nextFrame, openApp } from '../support/harness';
 
 const fixtures = longBodyFixtures;
 
@@ -47,11 +47,13 @@ test('hovering the back-to-top icon never opens the outline panel', async ({ pag
   // The icon lives in the rail but outside the section track, so it neither opens the panel
   // on hover nor on the click that focuses it.
   await toTop.hover();
-  await page.waitForTimeout(300);
+  // Opening is synchronous on `pointerenter`, so one painted frame is all a wrong
+  // handler would need to show itself.
+  await nextFrame(page);
   await expect(panel).toBeHidden();
 
   await toTop.click();
-  await page.waitForTimeout(300);
+  await nextFrame(page);
   await expect(panel).toBeHidden();
 
   await nav.getByRole('button', { name: 'Section 20', exact: true }).hover();

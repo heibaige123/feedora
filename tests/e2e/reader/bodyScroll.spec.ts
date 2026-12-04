@@ -33,8 +33,9 @@ test('the body wears no scrollbar until the article actually moves', async ({ pa
   expect(thumbRules.length).toBeGreaterThan(0);
   expect(thumbRules.every((background) => background === 'transparent')).toBe(true);
 
-  // At rest the mark is fully transparent; nothing is reserved or drawn.
-  expect((await mark()).opacity).toBe(0);
+  // At rest the mark is fully transparent; nothing is reserved or drawn. Polled rather
+  // than read once: the body fades in, and a frame sampled mid-fade is not a resting mark.
+  await expect.poll(async () => (await mark()).opacity).toBe(0);
 
   await frame.evaluate(() => window.scrollTo(0, 1600));
   await expect.poll(async () => (await mark()).opacity).toBe(1);
