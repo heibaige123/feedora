@@ -244,12 +244,17 @@ promise about another machine.
 | `vitest run` | 0.9s warm / 2.9s cold | cold means the transform cache in `node_modules/.vitest-cache` was empty |
 | `cargo test --workspace` | 3.7s warm, 7s after a `crates/core` edit | dependencies build optimised in dev (`[profile.dev.package."*"]`), which is what the storage fixtures need |
 | `pnpm check` | 5.3s warm, 15.5s after a Rust edit | the four steps run concurrently (`scripts/check.ts`) |
-| `pnpm test:e2e` | 26s | one worker per core; a boot costs ~0.3s of it |
+| `pnpm test:e2e` | 27s | one worker per core; a boot costs ~0.3s of it |
+| `pnpm test:e2e:smoke` | 10s | 25 `@smoke` tests, one per pane, dialog and write path; setup is half of it |
 
 Two thirds of the e2e run is the tests themselves, spread over every core, so raising workers past the core
 count makes it slower (16 workers: 36s) and shortening a spec that already runs in 300ms does not move the
 wall clock. What does: `scripts/e2e/build.ts` skipping `vite build` when `dist/` matches its inputs, and waits
 that watch a real signal (`expect.poll`, `page.clock.runFor`, `nextFrame`) instead of a fixed sleep.
+
+Past a certain point the remaining time is the *number* of tests, not their speed, and the only lever left is
+running fewer: the push hook runs the smoke tier, and the full suite is `pnpm test:e2e` or
+`FEEDORA_PUSH_FULL=1 git push`.
 
 ## 5. Generated and configured files
 

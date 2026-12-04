@@ -51,40 +51,44 @@ test('long titles take three lines and replace the summary with the author', asy
   await expect(row).toContainText('Grace Hopper');
 });
 
-test('a fast scope switch keeps the rows and never paints the skeleton', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await openApp(page, baseFixtures);
-  await page.evaluate(() => {
-    window.__E2E__!.delays = { articles_list: 100 };
-  });
-
-  const frames = page.evaluate(async () => {
-    const seen = { skeleton: 0, blank: 0 };
-    const start = performance.now();
-    await new Promise<void>((resolve) => {
-      const tick = (): void => {
-        if (document.querySelector('#article-list [aria-busy="true"]')) seen.skeleton += 1;
-        if (document.querySelectorAll('#article-list li').length === 0) seen.blank += 1;
-        if (performance.now() - start < 260) requestAnimationFrame(tick);
-        else resolve();
-      };
-      requestAnimationFrame(tick);
+test(
+  'a fast scope switch keeps the rows and never paints the skeleton',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openApp(page, baseFixtures);
+    await page.evaluate(() => {
+      window.__E2E__!.delays = { articles_list: 100 };
     });
-    return seen;
-  });
 
-  await page
-    .getByRole('complementary')
-    .getByRole('button', { name: /^Source Two/ })
-    .click();
+    const frames = page.evaluate(async () => {
+      const seen = { skeleton: 0, blank: 0 };
+      const start = performance.now();
+      await new Promise<void>((resolve) => {
+        const tick = (): void => {
+          if (document.querySelector('#article-list [aria-busy="true"]')) seen.skeleton += 1;
+          if (document.querySelectorAll('#article-list li').length === 0) seen.blank += 1;
+          if (performance.now() - start < 260) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      });
+      return seen;
+    });
 
-  const sampled = await frames;
-  expect(sampled.skeleton).toBe(0);
-  expect(sampled.blank).toBe(0);
-  await expect(
-    page.getByRole('region', { name: 'Article list' }).getByRole('listitem'),
-  ).toHaveCount(1);
-});
+    await page
+      .getByRole('complementary')
+      .getByRole('button', { name: /^Source Two/ })
+      .click();
+
+    const sampled = await frames;
+    expect(sampled.skeleton).toBe(0);
+    expect(sampled.blank).toBe(0);
+    await expect(
+      page.getByRole('region', { name: 'Article list' }).getByRole('listitem'),
+    ).toHaveCount(1);
+  },
+);
 
 test('the loading skeleton sits in the middle of the list', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

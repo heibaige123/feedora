@@ -3,29 +3,33 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { callsOf, openApp } from '../support/harness';
 
-test('a backup is restorable only after a confirmation that names it', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Data' }).click();
+test(
+  'a backup is restorable only after a confirmation that names it',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Data' }).click();
 
-  // The row is the snapshot's own summary, not a file name or an explanation.
-  await expect(dialog.getByText('Feeds 2 · Articles 3 · 2 MB')).toBeVisible();
+    // The row is the snapshot's own summary, not a file name or an explanation.
+    await expect(dialog.getByText('Feeds 2 · Articles 3 · 2 MB')).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
-  const confirm = page.getByRole('alertdialog');
-  await expect(confirm.getByText('Restore this backup?')).toBeVisible();
-  await expect(confirm).toContainText('feedora-20261201-090000000.db');
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm.getByText('Restore this backup?')).toBeVisible();
+    await expect(confirm).toContainText('feedora-20261201-090000000.db');
 
-  await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(
-    dialog.getByText(/^Restored feedora-20261201-090000000\.db .*feedora-pre-restore/),
-  ).toBeVisible();
+    await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(
+      dialog.getByText(/^Restored feedora-20261201-090000000\.db .*feedora-pre-restore/),
+    ).toBeVisible();
 
-  const calls = await callsOf(page);
-  const restore = calls.find((call) => call.cmd === 'backup_restore');
-  expect(restore?.args['path']).toBe('/tmp/feedora-e2e/backups/feedora-20261201-090000000.db');
-});
+    const calls = await callsOf(page);
+    const restore = calls.find((call) => call.cmd === 'backup_restore');
+    expect(restore?.args['path']).toBe('/tmp/feedora-e2e/backups/feedora-20261201-090000000.db');
+  },
+);
 
 test('a backup this build cannot read is listed with its reason and no action', async ({
   page,

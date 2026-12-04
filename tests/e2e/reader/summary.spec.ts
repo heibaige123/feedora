@@ -22,26 +22,30 @@ function withDigest(): Fixtures {
   return fixtures;
 }
 
-test('the reader shows the extracted summary above the body', async ({ page }) => {
-  await openApp(page, withDigest());
-  await page.getByRole('button', { name: /First post/ }).click();
+test(
+  'the reader shows the extracted summary above the body',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, withDigest());
+    await page.getByRole('button', { name: /First post/ }).click();
 
-  const frame = page.getByRole('region', { name: 'Reader' }).frameLocator('iframe');
-  const block = frame.locator('.digest');
-  await expect(block).toContainText(DIGEST.sentences[0]!);
-  await expect(frame.locator('.digest-label')).toHaveText(/摘要|Summary/);
+    const frame = page.getByRole('region', { name: 'Reader' }).frameLocator('iframe');
+    const block = frame.locator('.digest');
+    await expect(block).toContainText(DIGEST.sentences[0]!);
+    await expect(frame.locator('.digest-label')).toHaveText(/摘要|Summary/);
 
-  // It is a block of its own, above the article text rather than inside it.
-  const order = await bodyFrame(page).evaluate(() => {
-    const digest = document.querySelector('.digest');
-    const body = document.querySelector('.body');
-    if (!digest || !body) return 'missing';
-    return digest.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING
-      ? 'before'
-      : 'after';
-  });
-  expect(order).toBe('before');
-});
+    // It is a block of its own, above the article text rather than inside it.
+    const order = await bodyFrame(page).evaluate(() => {
+      const digest = document.querySelector('.digest');
+      const body = document.querySelector('.body');
+      if (!digest || !body) return 'missing';
+      return digest.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING
+        ? 'before'
+        : 'after';
+    });
+    expect(order).toBe('before');
+  },
+);
 
 test('the app asks for no summary once the setting is off', async ({ page }) => {
   await seedPreferences(page, { articleSummary: false });

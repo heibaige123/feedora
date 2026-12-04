@@ -3,16 +3,20 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures, manyArticles } from '../support/fixtures';
 import { callsOf, nextFrame, openApp } from '../support/harness';
 
-test('first paint renders feeds, unread counts, and the article list', async ({ page }) => {
-  await openApp(page, baseFixtures);
+test(
+  'first paint renders feeds, unread counts, and the article list',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
 
-  const sidebar = page.getByRole('complementary');
-  await expect(sidebar.getByRole('button', { name: /^Source One/ })).toBeVisible();
+    const sidebar = page.getByRole('complementary');
+    await expect(sidebar.getByRole('button', { name: /^Source One/ })).toBeVisible();
 
-  const views = sidebar.getByRole('navigation', { name: 'Views' });
-  await expect(views.getByRole('button', { name: /^Unread/ })).toContainText('3');
-  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
-});
+    const views = sidebar.getByRole('navigation', { name: 'Views' });
+    await expect(views.getByRole('button', { name: /^Unread/ })).toContainText('3');
+    await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+  },
+);
 
 test('switching to All refetches the list', async ({ page }) => {
   await openApp(page, baseFixtures);
@@ -26,7 +30,7 @@ test('switching to All refetches the list', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('All articles');
 });
 
-test('clicking a feed shows only its articles', async ({ page }) => {
+test('clicking a feed shows only its articles', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, baseFixtures);
   await page
     .getByRole('complementary')

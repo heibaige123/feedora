@@ -49,7 +49,7 @@ test('a body still being fetched shows the excerpt, not skeleton lines', async (
   await expect(reader.getByRole('status')).toHaveCount(0);
 });
 
-test('a failed fetch falls back to the missing-body copy', async ({ page }) => {
+test('a failed fetch falls back to the missing-body copy', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, excerptOnly());
   const reader = page.getByRole('region', { name: 'Reader' });
   await page.getByRole('button', { name: /Second post/ }).click();

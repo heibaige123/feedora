@@ -23,32 +23,33 @@ async function openDiagram(
   await page.getByRole('button', { name: /First post/ }).click();
 }
 
-test('a mermaid fence is drawn as a diagram and still copies its source', async ({
-  page,
-  context,
-}) => {
-  await openDiagram(page, context);
+test(
+  'a mermaid fence is drawn as a diagram and still copies its source',
+  { tag: '@smoke' },
+  async ({ page, context }) => {
+    await openDiagram(page, context);
 
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const doc = document.querySelector('iframe')?.contentDocument;
-        const chart = doc?.querySelector<HTMLImageElement>('.code-diagram img');
-        if (!chart || !chart.complete || chart.naturalWidth === 0) return null;
-        return {
-          drawn: chart.naturalWidth > 0,
-          keepsCodeBlock: doc?.querySelector('.body pre') !== null,
-          fetchesFonts: chart.outerHTML.includes('fonts.googleapis.com'),
-        };
-      }),
-    )
-    .toEqual({ drawn: true, keepsCodeBlock: false, fetchesFonts: false });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const doc = document.querySelector('iframe')?.contentDocument;
+          const chart = doc?.querySelector<HTMLImageElement>('.code-diagram img');
+          if (!chart || !chart.complete || chart.naturalWidth === 0) return null;
+          return {
+            drawn: chart.naturalWidth > 0,
+            keepsCodeBlock: doc?.querySelector('.body pre') !== null,
+            fetchesFonts: chart.outerHTML.includes('fonts.googleapis.com'),
+          };
+        }),
+      )
+      .toEqual({ drawn: true, keepsCodeBlock: false, fetchesFonts: false });
 
-  await page.frameLocator('iframe').getByRole('button', { name: 'Copy code' }).click();
-  await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-    .toContain('flowchart LR');
-});
+    await page.frameLocator('iframe').getByRole('button', { name: 'Copy code' }).click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('flowchart LR');
+  },
+);
 
 test('a diagram opens in the image zoom so a wide graph stays readable', async ({
   page,

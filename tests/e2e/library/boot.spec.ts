@@ -30,12 +30,16 @@ test('the boot frame shows skeletons, not the empty copy', async ({ page }) => {
   await expect(sidebar.getByRole('button', { name: /^Source One/ })).toBeVisible();
 });
 
-test('a loaded but genuinely empty library still explains itself', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await openApp(page, { ...baseFixtures, feeds: [], groups: [], tags: [], articles: [] });
+test(
+  'a loaded but genuinely empty library still explains itself',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openApp(page, { ...baseFixtures, feeds: [], groups: [], tags: [], articles: [] });
 
-  await expect(page.getByRole('complementary').getByText(/^No feeds yet/)).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Article list' }).getByText('No feeds yet'),
-  ).toBeVisible();
-});
+    await expect(page.getByRole('complementary').getByText(/^No feeds yet/)).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Article list' }).getByText('No feeds yet'),
+    ).toBeVisible();
+  },
+);

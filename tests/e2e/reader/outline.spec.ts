@@ -11,46 +11,50 @@ function scrollTopOf(page: Page): Promise<number> {
   return bodyFrame(page).evaluate(() => document.scrollingElement?.scrollTop ?? 0);
 }
 
-test('the outline rail lists sections and tracks reading progress', async ({ page }) => {
-  await openApp(page, fixtures);
-  await page.getByRole('button', { name: /First post/ }).click();
+test(
+  'the outline rail lists sections and tracks reading progress',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, fixtures);
+    await page.getByRole('button', { name: /First post/ }).click();
 
-  const reader = page.getByRole('region', { name: 'Reader' });
-  const nav = reader.getByRole('navigation', { name: 'Article sections' });
-  const progress = reader.getByRole('group', { name: /Reading progress/ });
-  await expect(nav).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-label', 'Reading progress 0%');
+    const reader = page.getByRole('region', { name: 'Reader' });
+    const nav = reader.getByRole('navigation', { name: 'Article sections' });
+    const progress = reader.getByRole('group', { name: /Reading progress/ });
+    await expect(nav).toBeVisible();
+    await expect(progress).toHaveAttribute('aria-label', 'Reading progress 0%');
 
-  await nav.getByRole('button', { name: 'Section 12', exact: true }).click();
-  await expect(nav.getByRole('button', { name: 'Section 12', exact: true })).toHaveAttribute(
-    'aria-current',
-    'true',
-  );
-  await expect.poll(() => scrollTopOf(page)).toBeGreaterThan(0);
+    await nav.getByRole('button', { name: 'Section 12', exact: true }).click();
+    await expect(nav.getByRole('button', { name: 'Section 12', exact: true })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect.poll(() => scrollTopOf(page)).toBeGreaterThan(0);
 
-  await bodyFrame(page).evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(progress).toHaveAttribute('aria-label', 'Reading progress 100%');
+    await bodyFrame(page).evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(progress).toHaveAttribute('aria-label', 'Reading progress 100%');
 
-  const barWidth = await reader
-    .locator('[data-reader-progress] > div')
-    .evaluate((node) => node.getBoundingClientRect().width);
-  expect(barWidth).toBeGreaterThan(0);
+    const barWidth = await reader
+      .locator('[data-reader-progress] > div')
+      .evaluate((node) => node.getBoundingClientRect().width);
+    expect(barWidth).toBeGreaterThan(0);
 
-  // No track: the unfilled rest stays the pane's own background, so the bar can
-  // never read as a groove.
-  const track = await reader
-    .locator('[data-reader-progress]')
-    .evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(track).toBe('rgba(0, 0, 0, 0)');
+    // No track: the unfilled rest stays the pane's own background, so the bar can
+    // never read as a groove.
+    const track = await reader
+      .locator('[data-reader-progress]')
+      .evaluate((node) => getComputedStyle(node).backgroundColor);
+    expect(track).toBe('rgba(0, 0, 0, 0)');
 
-  // The bar belongs to the body, not the pane: it starts right under the toolbar.
-  const [barBox, headerBox] = await Promise.all([
-    reader.locator('[data-reader-progress]').boundingBox(),
-    reader.locator('header').first().boundingBox(),
-  ]);
-  if (!barBox || !headerBox) throw new Error('progress bar did not render');
-  expect(barBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
-});
+    // The bar belongs to the body, not the pane: it starts right under the toolbar.
+    const [barBox, headerBox] = await Promise.all([
+      reader.locator('[data-reader-progress]').boundingBox(),
+      reader.locator('header').first().boundingBox(),
+    ]);
+    if (!barBox || !headerBox) throw new Error('progress bar did not render');
+    expect(barBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
+  },
+);
 
 test('the current section follows the reading line, not the top edge', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });

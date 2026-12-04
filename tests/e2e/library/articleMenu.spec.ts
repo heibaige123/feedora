@@ -26,18 +26,22 @@ test('right-clicking an article row opens the row menu', async ({ page }) => {
   ]);
 });
 
-test('the row menu stars the article and then offers to unstar it', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await openMenu(page, 'First post');
-  await page.getByRole('menuitem', { name: 'Star' }).click();
+test(
+  'the row menu stars the article and then offers to unstar it',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    await openMenu(page, 'First post');
+    await page.getByRole('menuitem', { name: 'Star' }).click();
 
-  await expect
-    .poll(async () => (await callsOf(page)).filter((call) => call.cmd === 'article_set_starred'))
-    .toEqual([{ cmd: 'article_set_starred', args: { articleId: 'a1', starred: true } }]);
+    await expect
+      .poll(async () => (await callsOf(page)).filter((call) => call.cmd === 'article_set_starred'))
+      .toEqual([{ cmd: 'article_set_starred', args: { articleId: 'a1', starred: true } }]);
 
-  await openMenu(page, 'First post');
-  await expect(page.getByRole('menuitem', { name: 'Unstar' })).toBeVisible();
-});
+    await openMenu(page, 'First post');
+    await expect(page.getByRole('menuitem', { name: 'Unstar' })).toBeVisible();
+  },
+);
 
 test('the row menu opens the article in the system browser', async ({ page }) => {
   await openApp(page, baseFixtures);

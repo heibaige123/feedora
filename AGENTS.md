@@ -43,7 +43,8 @@ pnpm test             # cargo test --workspace + vitest (test:rust, test:web)
 pnpm test:watch       # vitest in watch mode, for the loop between commits
 pnpm test:coverage    # cargo llvm-cov → target/llvm-cov (separate from target/)
 pnpm lint:supply      # cargo deny (needs network for the advisory DB; not part of check)
-pnpm test:e2e         # playwright on a production build with a fake Tauri core
+pnpm test:e2e         # playwright on a production build with a fake Tauri core (full suite)
+pnpm test:e2e:smoke   # `--grep @smoke`: one test per pane, dialog and write path
 pnpm test:e2e:changed # playwright --only-changed: the specs touched since HEAD
 pnpm check            # typecheck + lint + format:check + test, run concurrently
 ```
@@ -56,14 +57,16 @@ Run `pnpm check` before committing. **Never claim a check passed unless you ran 
 
 `pnpm install` also wires Git hooks through `simple-git-hooks` (configured in `package.json`): pre-commit runs
 `pnpm lint-staged` (oxlint/oxfmt on staged files); pre-push runs `scripts/pre-push.ts`, which is **the gate that
-runs on every push** — `pnpm check` + Playwright by default, plus `cargo deny` and `cargo llvm-cov` with
-`FEEDORA_PUSH_FULL=1`. Docs-only and tag-only pushes skip; `--no-verify` still bypasses everything.
+runs on every push** — `pnpm check` + the `@smoke` Playwright tier (25 of 190 tests, every pane and dialog once).
+`FEEDORA_PUSH_FULL=1` swaps in the whole suite and adds `cargo deny` and `cargo llvm-cov`; that, or a manual
+`pnpm test:e2e`, is the only thing that runs the untagged specs. Docs-only and tag-only pushes skip;
+`--no-verify` still bypasses everything.
 
 **GitHub Actions is on demand, by decision** (`.github/workflows/ci.yml` is `workflow_dispatch` only, no push
 or pull_request trigger): the repository is pushed often and the minutes are the owner's. A manual run does
-typecheck/lint/test + Playwright; tick `full` to add `cargo deny` and `cargo llvm-cov`. So the local hook, not
-CI, is what stands between a broken tree and `main` — and CI remains authoritative only when it is asked to
-run. `release.yml` is manual for the same reason.
+typecheck/lint/test + the full Playwright suite; tick `full` to add `cargo deny` and `cargo llvm-cov`. So the
+local hook, not CI, is what stands between a broken tree and `main` — and CI remains authoritative only when
+it is asked to run. `release.yml` is manual for the same reason.
 
 ## 4. Architecture red lines (non-negotiable)
 
@@ -212,12 +215,15 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
   in the Tauri shell: the dev server answers ~250 module requests per page load and every test boots the app,
   so preview halves the run. The build script hashes every input of `vite build` and skips it when `dist/`
   already matches (`FEEDORA_E2E_REBUILD=1` forces it) — a stamp that missed an input would serve the previous
-  bundle, so the input list is exhaustive, not a guess. One worker per core: 188 tests measure 48s at half the
-  cores and 26s at all of them. `FEEDORA_E2E_DEV=1 pnpm test:e2e` uses the dev server instead (port 1420,
+  bundle, so the input list is exhaustive, not a guess. One worker per core: 190 tests measure 48s at half the
+  cores and 27s at all of them. `FEEDORA_E2E_DEV=1 pnpm test:e2e` uses the dev server instead (port 1420,
   reuses a running one). `tests/e2e/support/fake-backend.ts` injects
   `__TAURI_INTERNALS__` as an in-memory backend whose command names match `collect_commands![]`, so
   multi-step flows work. Network, SQLite and webview preview belong to `cargo test`. E2E is not part of
   `pnpm check`. Tracing defaults to `on-first-retry`; add `--trace on` to debug a run.
+- The `@smoke` tag is the push gate: `test('…', { tag: '@smoke' }, …)` on the one test per pane, dialog and
+  write path (25 of 190, ~10s). When a flow gains a new entry point, tag its representative test too — an
+  untagged smoke tier silently stops covering the thing it was named after.
 - No real-app (WebDriver) layer: `tauri-driver` is Linux/Windows only. Re-adding one means deciding the
   driver story again.
 - Coverage targets: `crates/shared` ≥90% lines, other `crates/*` ≥80% lines / 75% branches. `pnpm test:coverage`

@@ -74,7 +74,7 @@ test('editing a feed: an existing group name selects the group instead of creati
   expect((await callsOf(page)).filter((call) => call.cmd === 'groups_create')).toHaveLength(0);
 });
 
-test('adding a feed writes its group and tags together', async ({ page }) => {
+test('adding a feed writes its group and tags together', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.keyboard.press('Meta+n');
   const dialog = page.getByRole('dialog', { name: 'Add feed' });

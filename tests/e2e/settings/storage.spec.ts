@@ -3,29 +3,33 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { callsOf, chooseOption, openApp } from '../support/harness';
 
-test('the data section shows storage use and remembers a new cap', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Data' }).click();
+test(
+  'the data section shows storage use and remembers a new cap',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Data' }).click();
 
-  await expect(dialog.getByText('13 MB / 200 MB')).toBeVisible();
-  // The breakdown is what stops "13 MB" from being a number the reader cannot check:
-  // pages, icons and snapshots, with the snapshots marked as outside the cap.
-  await expect(
-    dialog.getByText('library 12 MB · icons 1 MB · backups 4 MB (2, outside the cap)'),
-  ).toBeVisible();
+    await expect(dialog.getByText('13 MB / 200 MB')).toBeVisible();
+    // The breakdown is what stops "13 MB" from being a number the reader cannot check:
+    // pages, icons and snapshots, with the snapshots marked as outside the cap.
+    await expect(
+      dialog.getByText('library 12 MB · icons 1 MB · backups 4 MB (2, outside the cap)'),
+    ).toBeVisible();
 
-  await chooseOption(page, 'Storage limit', '500 MB');
-  await expect(dialog.getByText('13 MB / 500 MB')).toBeVisible();
+    await chooseOption(page, 'Storage limit', '500 MB');
+    await expect(dialog.getByText('13 MB / 500 MB')).toBeVisible();
 
-  const calls = await callsOf(page);
-  expect(
-    calls.some(
-      (call) => call.cmd === 'storage_set_limit' && call.args['limitBytes'] === 500 * 1024 * 1024,
-    ),
-  ).toBe(true);
-});
+    const calls = await callsOf(page);
+    expect(
+      calls.some(
+        (call) => call.cmd === 'storage_set_limit' && call.args['limitBytes'] === 500 * 1024 * 1024,
+      ),
+    ).toBe(true);
+  },
+);
 
 test('the limit offers the presets and a way out', async ({ page }) => {
   await openApp(page, baseFixtures);

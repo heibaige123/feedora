@@ -30,24 +30,28 @@ test('⌘N adds and ⌘, opens settings; ⌘R is not a shortcut any more', async
   expect(await refreshCalls(page)).toBe(0);
 });
 
-test('j / k open the next / previous article and stop at the ends', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  // The shell mounts before `articles_list` resolves; a key pressed in between
-  // has no row to move onto.
-  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+test(
+  'j / k open the next / previous article and stop at the ends',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    // The shell mounts before `articles_list` resolves; a key pressed in between
+    // has no row to move onto.
+    await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
 
-  await page.keyboard.press('j');
-  await expect(selectedRow(page)).toContainText('First post');
+    await page.keyboard.press('j');
+    await expect(selectedRow(page)).toContainText('First post');
 
-  await page.keyboard.press('j');
-  await expect(selectedRow(page)).toContainText('Second post');
+    await page.keyboard.press('j');
+    await expect(selectedRow(page)).toContainText('Second post');
 
-  await page.keyboard.press('k');
-  await expect(selectedRow(page)).toContainText('First post');
+    await page.keyboard.press('k');
+    await expect(selectedRow(page)).toContainText('First post');
 
-  await page.keyboard.press('k');
-  await expect(selectedRow(page)).toContainText('First post');
-});
+    await page.keyboard.press('k');
+    await expect(selectedRow(page)).toContainText('First post');
+  },
+);
 
 test('single keys in an input go to typing, without clearing selection or navigating', async ({
   page,

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { chooseOption, openApp, seedPreferences } from '../support/harness';
 
-test('follows the browser locale by default', async ({ page }) => {
+test('follows the browser locale by default', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, baseFixtures);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unread');

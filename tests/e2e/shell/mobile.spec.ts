@@ -5,17 +5,19 @@ import { openApp } from '../support/harness';
 
 test.use({ viewport: { width: 360, height: 780 } });
 
-test('on narrow screens the sidebar starts closed and the menu button opens the drawer', async ({
-  page,
-}) => {
-  await openApp(page, baseFixtures);
+test(
+  'on narrow screens the sidebar starts closed and the menu button opens the drawer',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
 
-  const sidebar = page.getByRole('complementary');
-  await expect(sidebar).not.toBeInViewport();
+    const sidebar = page.getByRole('complementary');
+    await expect(sidebar).not.toBeInViewport();
 
-  await page.getByRole('button', { name: 'Open sidebar' }).click();
-  await expect(sidebar).toBeInViewport();
-});
+    await page.getByRole('button', { name: 'Open sidebar' }).click();
+    await expect(sidebar).toBeInViewport();
+  },
+);
 
 test('picking a view closes the drawer', async ({ page }) => {
   await openApp(page, baseFixtures);

@@ -61,7 +61,7 @@ async function openFirstPost(page: Page): Promise<void> {
   await expect.poll(async () => (await place(page)).range).toBeGreaterThan(4000);
 }
 
-test('an article reopens where the reader stopped', async ({ page }) => {
+test('an article reopens where the reader stopped', { tag: '@smoke' }, async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
   await openApp(page, longBodyFixtures);
   await openFirstPost(page);

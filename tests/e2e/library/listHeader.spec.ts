@@ -14,7 +14,7 @@ async function selectSourceOne(page: Page): Promise<void> {
     .click();
 }
 
-test('the list header refreshes the selected feed', async ({ page }) => {
+test('the list header refreshes the selected feed', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, baseFixtures);
   await selectSourceOne(page);
 

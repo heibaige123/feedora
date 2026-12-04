@@ -1,10 +1,11 @@
 // Pre-push gate. Mirrors the CI workflow on the commits actually being pushed:
 //
-//   pnpm check         ← the `check` job (typecheck, lint, format, cargo test, vitest)
-//   pnpm test:e2e      ← the `e2e` job
+//   pnpm check          ← the `check` job (typecheck, lint, format, cargo test, vitest)
+//   pnpm test:e2e:smoke ← the `e2e` job, the 25 `@smoke` tests that touch every pane
 //   FEEDORA_PUSH_FULL=1 adds the slow jobs:
-//   pnpm lint:supply   ← the `supply` job (needs network for the advisory DB)
-//   pnpm test:coverage ← the `coverage` job
+//   pnpm test:e2e       ← the whole Playwright suite (190 tests), instead of the smoke tier
+//   pnpm lint:supply    ← the `supply` job (needs network for the advisory DB)
+//   pnpm test:coverage  ← the `coverage` job
 //
 // A docs-only push skips the run. `git push --no-verify` still bypasses the hook.
 // GitHub Actions is a manual dispatch (`.github/workflows/ci.yml`), so on a normal push
@@ -85,13 +86,19 @@ if (tagOnly || docsOnly) {
 
 step('typecheck / lint / format / tests (CI: check)', 'pnpm', ['check']);
 // CI retries once; mirror that instead of inventing a stricter local policy.
-step('Playwright (CI: e2e)', 'pnpm', ['test:e2e', '--retries=1']);
+// The smoke tier is 25 of 190 tests and covers every pane, dialog and write path, so an
+// ordinary push pays seconds instead of half a minute. CI's e2e job still runs them all.
+const full = process.env['FEEDORA_PUSH_FULL'] === '1';
+step(full ? 'Playwright, full suite (CI: e2e)' : 'Playwright, smoke tier (CI: e2e)', 'pnpm', [
+  full ? 'test:e2e' : 'test:e2e:smoke',
+  '--retries=1',
+]);
 
-if (process.env['FEEDORA_PUSH_FULL'] === '1') {
+if (full) {
   step('cargo deny (CI: supply)', 'pnpm', ['lint:supply']);
   step('cargo llvm-cov (CI: coverage)', 'pnpm', ['test:coverage']);
 } else {
   process.stdout.write(
-    '\n[pre-push] full CI parity adds supply + coverage: FEEDORA_PUSH_FULL=1 git push\n',
+    '\n[pre-push] full CI parity (all Playwright specs + supply + coverage): FEEDORA_PUSH_FULL=1 git push\n',
   );
 }

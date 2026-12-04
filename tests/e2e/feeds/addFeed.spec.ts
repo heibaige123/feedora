@@ -3,25 +3,27 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { callsOf, openApp } from '../support/harness';
 
-test('stays in the dialog with a receipt after Enter: how many articles were fetched', async ({
-  page,
-}) => {
-  await openApp(page, baseFixtures);
-  await page.keyboard.press('Meta+n');
+test(
+  'stays in the dialog with a receipt after Enter: how many articles were fetched',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    await page.keyboard.press('Meta+n');
 
-  const field = page.getByRole('textbox');
-  await field.fill('https://new.example.com');
-  await field.press('Enter');
+    const field = page.getByRole('textbox');
+    await field.fill('https://new.example.com');
+    await field.press('Enter');
 
-  const receipt = page.getByRole('status');
-  await expect(receipt).toContainText('Added “New feed');
-  await expect(receipt).toContainText('3 articles fetched');
-  await expect(page.getByRole('dialog')).toBeVisible();
+    const receipt = page.getByRole('status');
+    await expect(receipt).toContainText('Added “New feed');
+    await expect(receipt).toContainText('3 articles fetched');
+    await expect(page.getByRole('dialog')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Open feed' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('New feed');
-});
+    await page.getByRole('button', { name: 'Open feed' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('New feed');
+  },
+);
 
 test('a failed first fetch still confirms the feed was saved and suggests the next step', async ({
   page,

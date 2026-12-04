@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { callsOf, chooseOption, openApp } from '../support/harness';
 
-test('settings switch sections and the content follows', async ({ page }) => {
+test('settings switch sections and the content follows', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, baseFixtures);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
 

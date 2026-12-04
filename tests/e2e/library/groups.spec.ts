@@ -4,24 +4,28 @@ import type { Page } from '@playwright/test';
 import { baseFixtures } from '../support/fixtures';
 import { openApp } from '../support/harness';
 
-test('creating a group in the feed dialog adds a group header to the sidebar', async ({ page }) => {
-  await openApp(page, baseFixtures);
-  const sidebar = page.getByRole('complementary');
+test(
+  'creating a group in the feed dialog adds a group header to the sidebar',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    const sidebar = page.getByRole('complementary');
 
-  await sidebar.getByRole('button', { name: /^Source One/ }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Group & tags' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Source One' });
-  await dialog.getByRole('button', { name: /^Group/ }).click();
+    await sidebar.getByRole('button', { name: /^Source One/ }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Group & tags' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Source One' });
+    await dialog.getByRole('button', { name: /^Group/ }).click();
 
-  const input = page.getByRole('dialog', { name: 'Group' }).getByRole('textbox', {
-    name: 'New group name',
-  });
-  await input.fill('Reading list');
-  await input.press('Enter');
-  await dialog.getByRole('button', { name: 'Save' }).click();
+    const input = page.getByRole('dialog', { name: 'Group' }).getByRole('textbox', {
+      name: 'New group name',
+    });
+    await input.fill('Reading list');
+    await input.press('Enter');
+    await dialog.getByRole('button', { name: 'Save' }).click();
 
-  await expect(sidebar.getByRole('button', { name: /^Reading list/ })).toBeVisible();
-});
+    await expect(sidebar.getByRole('button', { name: /^Reading list/ })).toBeVisible();
+  },
+);
 
 test('the feeds header carries no new-group button', async ({ page }) => {
   await openApp(page, baseFixtures);

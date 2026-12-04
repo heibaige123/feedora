@@ -13,28 +13,32 @@ const HEADERS = [
 const paddingLeft = (locator: Locator): Promise<string> =>
   locator.evaluate((el) => getComputedStyle(el).paddingLeft);
 
-test('all top bars share one height and sit flush; the list header names the feed', async ({
-  page,
-}) => {
-  await openApp(page, baseFixtures);
-  await page
-    .getByRole('complementary')
-    .getByRole('button', { name: /^Source One/ })
-    .click();
-  await page.getByRole('button', { name: /First post/ }).click();
-  await page.locator(HEADERS[2]).waitFor();
+test(
+  'all top bars share one height and sit flush; the list header names the feed',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await openApp(page, baseFixtures);
+    await page
+      .getByRole('complementary')
+      .getByRole('button', { name: /^Source One/ })
+      .click();
+    await page.getByRole('button', { name: /First post/ }).click();
+    await page.locator(HEADERS[2]).waitFor();
 
-  const boxes = await Promise.all(HEADERS.map((selector) => page.locator(selector).boundingBox()));
+    const boxes = await Promise.all(
+      HEADERS.map((selector) => page.locator(selector).boundingBox()),
+    );
 
-  expect(boxes.map((box) => box?.y)).toEqual([0, 0, 0]);
-  expect(boxes.map((box) => box?.height)).toEqual([44, 44, 44]);
+    expect(boxes.map((box) => box?.y)).toEqual([0, 0, 0]);
+    expect(boxes.map((box) => box?.height)).toEqual([44, 44, 44]);
 
-  const listHeader = page.locator(HEADERS[1]);
-  await expect(listHeader.getByRole('heading', { level: 1 })).toHaveText('Source One');
-  await expect(listHeader.getByRole('button', { name: 'Refresh feed' })).toBeVisible();
-  await expect(listHeader.getByRole('button', { name: 'Unread only' })).toBeVisible();
-  await expect(listHeader.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
-});
+    const listHeader = page.locator(HEADERS[1]);
+    await expect(listHeader.getByRole('heading', { level: 1 })).toHaveText('Source One');
+    await expect(listHeader.getByRole('button', { name: 'Refresh feed' })).toBeVisible();
+    await expect(listHeader.getByRole('button', { name: 'Unread only' })).toBeVisible();
+    await expect(listHeader.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
+  },
+);
 
 test('the sidebar header is two right-aligned buttons, with no logo or wordmark', async ({
   page,

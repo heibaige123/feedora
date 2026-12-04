@@ -28,6 +28,7 @@
     "lint:supply": "cargo deny check",
     "check": "node scripts/check.ts",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test --grep @smoke",
     "screenshots": "node scripts/screenshots.ts",
     "test:e2e:report": "playwright show-report",
     "lint:rules": "node scripts/check-rules.ts",
