@@ -81,6 +81,7 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<ArticleDetail>> {
                 word_count: None,
                 digest: None,
                 body_pending: false,
+                excerpt_only: false,
                 scroll_ratio: row.get(13)?,
             })
         })

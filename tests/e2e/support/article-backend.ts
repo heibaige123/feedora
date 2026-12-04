@@ -49,6 +49,7 @@ export function installArticleBackend(): void {
       wordCount: 2,
       digest: null,
       bodyPending: false,
+      excerptOnly: false,
       scrollRatio,
     };
   };

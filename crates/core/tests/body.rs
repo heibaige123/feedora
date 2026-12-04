@@ -76,6 +76,7 @@ fn a_stored_body_is_not_pending() {
     let detail = core.get_article("a1", false).expect("detail");
     assert_eq!(detail.content_html.as_deref(), Some("<p>Body</p>"));
     assert!(!detail.body_pending);
+    assert!(!detail.excerpt_only, "a stored body is not an excerpt");
     assert_eq!(
         runtime()
             .block_on(core.ensure_body("a1"))
@@ -106,6 +107,10 @@ fn an_article_without_a_url_can_never_be_fetched() {
 
     let detail = core.get_article("a1", false).expect("detail");
     assert!(!detail.body_pending);
+    assert!(
+        detail.excerpt_only,
+        "no link means the excerpt is the whole article"
+    );
     assert_eq!(
         runtime()
             .block_on(core.ensure_body("a1"))
@@ -122,6 +127,10 @@ fn a_login_wall_is_not_worth_a_request() {
     assert!(
         !detail.body_pending,
         "x.com serves a login wall, not the post text"
+    );
+    assert!(
+        detail.excerpt_only,
+        "the post's own words in the feed are all there is"
     );
     assert_eq!(
         runtime()

@@ -58,6 +58,13 @@ fn fetchable_url(detail: &repo::ArticleDetail) -> Option<&str> {
     (!is_login_wall(url)).then_some(url)
 }
 
+/// True when no request will ever produce a body for this article: the feed gave no
+/// link, or the link is a login wall. What the reader has is the feed's own excerpt,
+/// and asking for a page would only replace the post's words with a sign-up form.
+pub(crate) fn body_is_unreachable(detail: &repo::ArticleDetail) -> bool {
+    fetchable_url(detail).is_none()
+}
+
 /// How long to wait after the given number of failures.
 pub fn retry_minutes(attempts: i32) -> i64 {
     let index = usize::try_from(attempts.max(1))

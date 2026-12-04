@@ -39,6 +39,11 @@ pub struct ArticleDetail {
     /// Set by the core, not by this repository: true when a body fetch is expected
     /// to land later, so the reader can show the excerpt instead of a spinner.
     pub body_pending: bool,
+    /// Set by the core, not by this repository: true when the feed shipped no body
+    /// and no page can supply one either (the row has no link, or the link is a
+    /// login wall). The feed's own excerpt is then the whole text this app will ever
+    /// have, so the reader shows it as the body instead of offering a fetch.
+    pub excerpt_only: bool,
     /// Where this reader stopped last time, 0..1 of the body's scrollable height.
     /// A detail field and not a row field: the list never needs it, and the reader
     /// is the only writer.

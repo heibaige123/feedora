@@ -180,11 +180,6 @@ export function SidebarFeeds({
     (feed: FeedSummary) => onSelect({ kind: 'feed', feedId: feed.id }),
     [onSelect],
   );
-  const selectGroup = useCallback(
-    (group: CategorySummary) => onSelect({ kind: 'category', categoryId: group.id }),
-    [onSelect],
-  );
-  const selectUngrouped = useCallback(() => onSelect({ kind: 'ungrouped' }), [onSelect]);
   const toggleFold = useCallback((groupId: string) => {
     setCollapsed((current) => ({ ...current, [groupId]: current[groupId] !== true }));
   }, []);
@@ -220,11 +215,9 @@ export function SidebarFeeds({
             <SidebarGroupRow
               group={group}
               folded={folded}
-              active={selection.kind === 'category' && selection.categoryId === group.id}
               dragging={drag?.kind === 'group' && drag.id === group.id}
               dropTarget={overId === group.id && drag?.kind === 'group' && drag.id !== group.id}
               dragProps={groupDragProps(group)}
-              onSelect={selectGroup}
               onToggleFold={toggleFold}
               onRename={onRenameGroup}
               onRemove={onDeleteGroup}
@@ -242,11 +235,9 @@ export function SidebarFeeds({
             ungrouped
             draggable={false}
             folded={collapsed[UNGROUPED_ID] === true}
-            active={selection.kind === 'ungrouped'}
             dragging={false}
             dropTarget={false}
             dragProps={NO_DRAG}
-            onSelect={selectUngrouped}
             onToggleFold={toggleFold}
           />
           {collapsed[UNGROUPED_ID] === true ? null : (

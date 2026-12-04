@@ -6,8 +6,9 @@ import type { AppError, ArticleRow, Counts, FeedSummary } from '@/shared/api/bin
 import type { UseLibrary } from '@/modules/library/model/libraryTypes';
 import { sameSelection, type Selection } from '@/shared/lib/selection';
 import { appendUnique } from '@/modules/library/lib/mergeArticles';
-import { useBodyPrefetch } from './useBodyPrefetch';
 import { useArticleDetail } from './useArticleDetail';
+import { useEmptyFeedRefresh } from './useEmptyFeedRefresh';
+import { useOpenArticle } from './useOpenArticle';
 import { useFeedLifecycle } from './useFeedLifecycle';
 import { useMarkAllRead } from './useMarkAllRead';
 import { useReading } from './useReading';
@@ -47,7 +48,11 @@ export function useLibrary(): UseLibrary {
   const offsetRef = useRef(0);
 
   const loadArticles = useCallback(
-    async (target: Selection, offset = 0, onApplied?: () => void): Promise<boolean> => {
+    async (
+      target: Selection,
+      offset = 0,
+      onApplied?: (stored: number) => void,
+    ): Promise<boolean> => {
       const requestId = ++requestRef.current;
       const result = await api.listArticles(target, offset, api.PAGE_SIZE, unreadOnlyRef.current);
       if (requestId !== requestRef.current) return false;
@@ -59,7 +64,7 @@ export function useLibrary(): UseLibrary {
         setHasMore(result.items.length === api.PAGE_SIZE);
         if (offset === 0) setListEmpty(result.items.length === 0);
         if (onApplied) setListGeneration((current) => current + 1);
-        onApplied?.();
+        onApplied?.(result.items.length);
       };
       // Committing a scope switch in a transition is what lets the list cross-fade.
       if (onApplied) startTransition(apply);
@@ -134,6 +139,8 @@ export function useLibrary(): UseLibrary {
     };
   }, [taxonomy.load]);
 
+  const refreshIfEmpty = useEmptyFeedRefresh(refresh.refreshFeed);
+
   const reading = useReading({
     setArticles,
     setCounts,
@@ -151,9 +158,12 @@ export function useLibrary(): UseLibrary {
       articleDetail.close();
       setSelection(next);
       setLoading(true);
-      void loadArticles(next, 0, () => setLoading(false)).catch(failScope);
+      void loadArticles(next, 0, (stored) => {
+        setLoading(false);
+        void refreshIfEmpty(next, stored, unreadOnlyRef.current);
+      }).catch(failScope);
     },
-    [loadArticles, failScope],
+    [articleDetail.close, loadArticles, failScope, refreshIfEmpty],
   );
 
   const setUnreadOnly = useCallback(
@@ -167,12 +177,7 @@ export function useLibrary(): UseLibrary {
     [loadArticles, failScope],
   );
 
-  const { markAllRead, markEverythingRead } = useMarkAllRead({
-    selectionRef,
-    feeds,
-    reload,
-    setError,
-  });
+  const { markAllRead, markEverythingRead } = useMarkAllRead({ selectionRef, reload, setError });
 
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
@@ -186,19 +191,11 @@ export function useLibrary(): UseLibrary {
     }
   }, [loadArticles, loadingMore, setError]);
 
-  const prefetchBodies = useBodyPrefetch(articles);
-
-  const openArticle = useCallback(
-    async (id: string) => {
-      const loaded = await articleDetail.load(id);
-      if (!loaded) return;
-      prefetchBodies(id);
-      if (loaded.isRead) return;
-      await api.setArticleRead(id, true);
-      reading.patchRead(id, loaded.feedId, true);
-    },
-    [articleDetail.load, prefetchBodies, reading],
-  );
+  const openArticle = useOpenArticle({
+    articles,
+    load: articleDetail.load,
+    patchRead: reading.patchRead,
+  });
 
   const closeArticle = articleDetail.close;
 

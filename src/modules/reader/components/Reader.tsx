@@ -217,9 +217,14 @@ export function Reader({
               // No document at all: the feed shipped only an excerpt. When the core
               // is already fetching the page, the excerpt still paints first and
               // says so, instead of parking skeleton lines in front of real text.
+              // A source that can never yield a page (`x.com`-style login walls, a
+              // row with no link) is not waiting on anything: its own text is the
+              // body, so the notice and the buttons would only describe a failure
+              // that did not happen.
               <MissingBody
                 detail={detail}
                 pending={detail.bodyPending}
+                excerptOnly={detail.excerptOnly}
                 onPreview={() => setPreviewOn(true)}
               />
             )}

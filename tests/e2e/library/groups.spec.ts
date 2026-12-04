@@ -120,19 +120,24 @@ test('the pencil on a tag row opens the rename dialog', async ({ page }) => {
   await expect(rename.getByRole('textbox', { name: 'Tag name' })).toHaveValue('Rust');
 });
 
-test('clicking a group header filters the group and toggles its feeds', async ({ page }) => {
+test('clicking a group header folds its feeds and leaves the list alone', async ({ page }) => {
   await openApp(page, baseFixtures);
   const sidebar = page.getByRole('complementary');
   const head = sidebar.getByRole('button', { name: /^Tech/ });
+  const listHeading = page.getByRole('heading', { level: 1 });
+
+  await expect(listHeading).toHaveText('Unread');
 
   const box = await head.boundingBox();
   if (!box) throw new Error('group header did not render');
   await head.click({ position: { x: 10, y: box.height / 2 } });
 
   await expect(head).toHaveAttribute('aria-expanded', 'false');
-  await expect(head).toHaveAttribute('aria-current', 'page');
   await expect(sidebar.getByRole('button', { name: /^Source Two/ })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tech');
+  // A group row is a fold, not a filter: the article list keeps its scope.
+  await expect(head).not.toHaveAttribute('aria-current', 'page');
+  await expect(listHeading).toHaveText('Unread');
+  await expect(page.getByRole('button', { name: /Third post/ })).toBeVisible();
 
   await head.click();
   await expect(head).toHaveAttribute('aria-expanded', 'true');
@@ -155,7 +160,7 @@ test('feeds indent under their group header, including uncategorized', async ({ 
   expect(looseBox.x - looseHead.x).toBeCloseTo(12, 0);
 });
 
-test('uncategorized behaves like a group and filters its feeds', async ({ page }) => {
+test('uncategorized folds its feeds without filtering them', async ({ page }) => {
   await openApp(page, baseFixtures);
   const sidebar = page.getByRole('complementary');
   const head = sidebar.getByRole('button', { name: /^Uncategorized/ });
@@ -165,12 +170,10 @@ test('uncategorized behaves like a group and filters its feeds', async ({ page }
 
   await head.click();
 
-  await expect(head).toHaveAttribute('aria-current', 'page');
   await expect(head).toHaveAttribute('aria-expanded', 'false');
   await expect(sidebar.getByRole('button', { name: /^Source One/ })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Uncategorized');
-  await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Third post/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unread');
+  await expect(page.getByRole('button', { name: /Third post/ })).toBeVisible();
 
   await head.click();
   await expect(head).toHaveAttribute('aria-expanded', 'true');

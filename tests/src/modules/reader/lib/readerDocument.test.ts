@@ -111,6 +111,7 @@ describe('buildDocument', () => {
     wordCount: 10,
     digest: null,
     bodyPending: false,
+    excerptOnly: false,
     scrollRatio: 0,
   };
 

@@ -19,6 +19,7 @@ function excerptOnly(): Fixtures {
       wordCount: null,
       digest: null,
       bodyPending: true,
+      excerptOnly: false,
       scrollRatio: 0,
     },
   };
@@ -63,6 +64,42 @@ test('a failed fetch falls back to the missing-body copy', { tag: '@smoke' }, as
       'This feed only provides a summary. Open the original page to read the whole article.',
     ),
   ).toBeVisible();
+  await expect(reader.locator('iframe')).toHaveCount(0);
+});
+
+// `x.com`-style sources: the page is a login wall, so the core never fetches it and
+// the feed's own text is the article.
+function loginWall(): Fixtures {
+  const fixtures: Fixtures = structuredClone(baseFixtures);
+  fixtures.details = {
+    ...fixtures.details,
+    a2: {
+      ...fixtures.articles[1]!,
+      contentHtml: null,
+      contentSource: null,
+      wordCount: null,
+      digest: null,
+      bodyPending: false,
+      excerptOnly: true,
+      scrollRatio: 0,
+    },
+  };
+  return fixtures;
+}
+
+test('a login-wall source shows its feed text as the body, with no fetch notice', async ({
+  page,
+}) => {
+  await openApp(page, loginWall());
+  const reader = page.getByRole('region', { name: 'Reader' });
+  await page.getByRole('button', { name: /Second post/ }).click();
+
+  await expect(reader.getByText('Summary of Second post.')).toBeVisible();
+  // Nothing is pending, so there is no status line, no failure copy and no buttons:
+  // the post's own words are the body, and the header already opens the original.
+  await expect(reader.getByRole('status')).toHaveCount(0);
+  await expect(reader.getByText(/only provides a summary/)).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'Preview in app' })).toHaveCount(0);
   await expect(reader.locator('iframe')).toHaveCount(0);
 });
 

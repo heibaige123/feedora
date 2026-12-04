@@ -374,6 +374,7 @@ export function demoLibrary(): DemoLibrary {
         },
         wordCount: 640,
         bodyPending: false,
+        excerptOnly: false,
         scrollRatio: 0,
       },
     },

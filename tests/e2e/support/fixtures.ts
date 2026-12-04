@@ -90,6 +90,7 @@ baseFixtures.details.a1 = {
   wordCount: 20,
   digest: null,
   bodyPending: false,
+  excerptOnly: false,
   scrollRatio: 0,
 };
 

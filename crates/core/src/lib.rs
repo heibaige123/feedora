@@ -22,6 +22,8 @@ use feedora_db::repo;
 use feedora_feed::FeedClient;
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 
+use crate::body::body_is_unreachable;
+
 pub use backup::{BackupEntry, BackupProblem, RestoreOutcome};
 pub use body::{BodyEvent, BodyFetched, BodyListener};
 pub use refresh::RefreshListener;
@@ -202,6 +204,9 @@ impl Core {
             detail.digest = self.digest_for(&detail);
         }
         detail.body_pending = self.body_pending(&detail)?;
+        // A feed that ships only a teaser for a page this app will never fetch has
+        // said all it is going to say: the excerpt is the body.
+        detail.excerpt_only = detail.content_html.is_none() && body_is_unreachable(&detail);
         Ok(detail)
     }
 

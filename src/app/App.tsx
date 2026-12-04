@@ -82,7 +82,6 @@ export function App(): ReactElement {
   const heading = useHeading({
     selection: library.selection,
     feeds: library.feeds,
-    groups: library.groups,
     tags: library.tags,
     lastSyncedAt: library.lastSyncedAt,
   });
@@ -251,12 +250,6 @@ export function App(): ReactElement {
           }}
           onConfirm={(group) => {
             setPendingGroupRemoval(null);
-            if (
-              library.selection.kind === 'category' &&
-              library.selection.categoryId === group.id
-            ) {
-              library.selectView({ kind: 'view', view: 'all' });
-            }
             void library.removeGroup(group.id);
           }}
         />

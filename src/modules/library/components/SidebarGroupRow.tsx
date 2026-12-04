@@ -34,13 +34,11 @@ export interface GroupRowDragProps {
 interface SidebarGroupRowProps {
   group: CategorySummary;
   folded: boolean;
-  active: boolean;
   dragging: boolean;
   dropTarget: boolean;
   dragProps: GroupRowDragProps;
   ungrouped?: boolean;
   draggable?: boolean;
-  onSelect: (group: CategorySummary) => void;
   onToggleFold: (groupId: string) => void;
   onRename?: (group: CategorySummary) => void;
   onRemove?: (group: CategorySummary) => void;
@@ -49,13 +47,11 @@ interface SidebarGroupRowProps {
 function SidebarGroupRowView({
   group,
   folded,
-  active,
   dragging,
   dropTarget,
   dragProps,
   ungrouped = false,
   draggable = true,
-  onSelect,
   onToggleFold,
   onRename,
   onRemove,
@@ -71,7 +67,7 @@ function SidebarGroupRowView({
           <div
             className={cn(
               'group/row relative flex items-center rounded-lg transition-colors',
-              active ? 'bg-accent hover:bg-accent' : 'hover:bg-muted',
+              'hover:bg-muted',
               dragging && 'opacity-40',
               dropTarget && 'ring-1 ring-primary/40',
             )}
@@ -85,12 +81,8 @@ function SidebarGroupRowView({
           type="button"
           variant="ghost"
           aria-expanded={!folded}
-          aria-current={active ? 'page' : undefined}
           title={folded ? t('sidebar.group.expandShort') : t('sidebar.group.collapseShort')}
-          onClick={() => {
-            onSelect(group);
-            onToggleFold(group.id);
-          }}
+          onClick={() => onToggleFold(group.id)}
           className={cn(ITEM, 'min-w-0 flex-1 font-medium', NO_SELF_BG)}
         >
           <span className="grid size-4 shrink-0 place-items-center">
