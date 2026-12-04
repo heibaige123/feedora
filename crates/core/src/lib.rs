@@ -12,6 +12,7 @@ pub mod types;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use dashmap::DashSet;
 use parking_lot::Mutex;
@@ -42,6 +43,8 @@ pub struct Core {
     icons: Option<icons::IconCache>,
     /// One eviction pass at a time: the refresh pool deletes in parallel otherwise.
     storage_lock: Mutex<()>,
+    /// One full refresh at a time: the window, the tray and an agent all ask for it.
+    refresh_in_flight: AtomicBool,
     on_change: Mutex<Option<ChangeListener>>,
     /// Articles whose body is being fetched right now; the prefetch and the open
     /// path must not race on the same page.
@@ -57,6 +60,7 @@ impl Core {
             http: FeedClient::new()?,
             icons: None,
             storage_lock: Mutex::new(()),
+            refresh_in_flight: AtomicBool::new(false),
             on_change: Mutex::new(None),
             bodies_in_flight: DashSet::new(),
             on_body: Mutex::new(None),
@@ -116,20 +120,17 @@ impl Core {
     }
 
     pub(crate) fn summary(&self, feed: repo::FeedRow) -> AppResult<FeedSummary> {
-        let (unread, links) = self.db.with_conn(|conn| {
+        // One feed in, one feed's numbers out: the list-wide queries would charge
+        // this call for every other feed in the library.
+        let (unread, tags) = self.db.with_conn(|conn| {
             Ok((
-                repo::articles::per_feed_unread(conn)?,
-                repo::tags::links(conn)?,
+                repo::articles::unread_in_feed(conn, &feed.id)?,
+                repo::tags::of_feed(conn, &feed.id)?,
             ))
         })?;
-        let unread = unread
-            .iter()
-            .find(|count| count.feed_id == feed.id)
-            .map_or(0, |count| count.unread);
-        let tags = links
+        let tags = tags
             .into_iter()
-            .filter(|(feed_id, _)| *feed_id == feed.id)
-            .map(|(_, tag)| TagRef {
+            .map(|tag| TagRef {
                 id: tag.id,
                 name: tag.name,
             })
@@ -139,12 +140,20 @@ impl Core {
 
     pub fn remove_feed(&self, feed_id: &str) -> AppResult<()> {
         let removed = self.db.with_conn(|conn| {
-            let removed = repo::feeds::delete(conn, feed_id)?;
+            // One transaction: a crash between the delete and the prune would keep
+            // the feed's articles in the library with nothing pointing at them.
+            let tx = conn.unchecked_transaction().map_err(|source| {
+                AppError::database("Could not start a database transaction").with_source(source)
+            })?;
+            let removed = repo::feeds::delete(&tx, feed_id)?;
             if removed == 0 {
                 return Ok(0);
             }
-            repo::articles::prune_orphans(conn)?;
-            repo::tags::prune_orphans(conn)?;
+            repo::articles::prune_orphans(&tx)?;
+            repo::tags::prune_orphans(&tx)?;
+            tx.commit().map_err(|source| {
+                AppError::database("Could not commit the database transaction").with_source(source)
+            })?;
             Ok(removed)
         })?;
         if removed == 0 {
@@ -221,8 +230,13 @@ impl Core {
     /// article, so the reader still gets its body.
     fn digest_for(&self, detail: &repo::ArticleDetail) -> Option<repo::ArticleSummaryView> {
         let html = detail.content_html.as_deref()?;
-        match summary::cached_or_compute(&self.db, &detail.article.id, &detail.article.title, html)
-        {
+        // jieba + TextRank are CPU-bound, exactly like the sanitising a refresh does:
+        // computing them in place holds a Tokio worker for as long as the article is
+        // long, and every other command that lands on it waits.
+        let computed = crate::cpu_bound(|| {
+            summary::cached_or_compute(&self.db, &detail.article.id, &detail.article.title, html)
+        });
+        match computed {
             Ok(view) if !view.sentences.is_empty() => Some(view),
             Ok(_) => None,
             Err(error) => {
@@ -244,7 +258,7 @@ impl Core {
                 "This article has no body to summarize yet",
             ));
         };
-        summary::regenerate(&self.db, article_id, &detail.article.title, html)
+        crate::cpu_bound(|| summary::regenerate(&self.db, article_id, &detail.article.title, html))
     }
 
     /// Batch form of [`Self::get_article`]'s digest: an id with no body or no
@@ -376,7 +390,3 @@ pub(crate) fn cpu_bound<T>(work: impl FnOnce() -> T) -> T {
 
 /// The settings key behind [`Core::agent_writes_allowed`].
 const AGENT_WRITES_KEY: &str = "agent_writes_allowed";
-
-pub(crate) fn next_fetch_at(interval_minutes: i64) -> String {
-    feedora_shared::iso_after_minutes(interval_minutes.clamp(5, 24 * 60))
-}

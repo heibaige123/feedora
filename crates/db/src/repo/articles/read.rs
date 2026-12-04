@@ -167,6 +167,21 @@ pub fn per_feed_unread(conn: &Connection) -> AppResult<Vec<FeedCount>> {
     Ok(rows)
 }
 
+/// The unread count of one feed, for the callers that answer for a single feed. The
+/// list-wide version groups every feed; asking it to describe one made a one-feed
+/// reply cost the whole library.
+pub fn unread_in_feed(conn: &Connection, feed_id: &str) -> AppResult<i32> {
+    conn.query_row(
+        "SELECT count(DISTINCT fe.article_id)
+           FROM feed_entries fe
+           LEFT JOIN reading_states rs ON rs.article_id = fe.article_id
+          WHERE fe.feed_id = ?1 AND COALESCE(rs.is_read, 0) = 0",
+        params![feed_id],
+        |row| row.get(0),
+    )
+    .map_err(db_error)
+}
+
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArticleRow> {
     Ok(ArticleRow {
         id: row.get(0)?,

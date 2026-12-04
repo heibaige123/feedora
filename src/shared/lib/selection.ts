@@ -29,6 +29,8 @@ export function selectionQuery(selection: Selection, unreadOnly = false): Articl
   if (selection.kind === 'tags') {
     return { ...base, view, tagIds: selection.tagIds };
   }
+  // Starred wins over the unread filter: the header hides that toggle in this view, so
+  // the only thing a leftover `unreadOnly` could do here is hide starred rows silently.
   if (selection.view === 'starred') {
     return { ...base, view: 'starred' };
   }

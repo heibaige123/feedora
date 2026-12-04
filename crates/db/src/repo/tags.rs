@@ -48,6 +48,29 @@ pub fn links(conn: &Connection) -> AppResult<Vec<(String, TagRow)>> {
     Ok(rows)
 }
 
+/// The tags of one feed.
+///
+/// The export asks this once per feed; `links` reads and joins the whole library,
+/// so using it there made the cost grow with the feeds it was iterating over.
+/// `feed_tag_links` is keyed by `(feed_id, tag_id)`, so this is a primary-key read.
+pub fn of_feed(conn: &Connection, feed_id: &str) -> AppResult<Vec<TagRow>> {
+    let mut statement = conn
+        .prepare(
+            "SELECT t.id, t.name
+               FROM feed_tag_links l
+               JOIN feed_tags t ON t.id = l.tag_id
+              WHERE l.feed_id = ?1
+              ORDER BY t.name COLLATE NOCASE",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map(params![feed_id], map_tag)
+        .map_err(db_error)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_error)?;
+    Ok(rows)
+}
+
 pub fn find_by_name(conn: &Connection, name: &str) -> AppResult<Option<TagRow>> {
     conn.query_row(
         "SELECT id, name FROM feed_tags WHERE name = ?1 COLLATE NOCASE",

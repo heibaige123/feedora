@@ -239,7 +239,6 @@ export type FeedRow = {
 	iconUrl: string | null,
 	feedType: string,
 	categoryId: string | null,
-	fetchIntervalMinutes: number,
 	etag: string | null,
 	lastModified: string | null,
 	lastFetchedAt: string | null,
@@ -247,7 +246,6 @@ export type FeedRow = {
 	lastStatus: string | null,
 	lastErrorMessage: string | null,
 	consecutiveFailures: number,
-	nextFetchAt: string | null,
 };
 
 export type FeedSummary = {

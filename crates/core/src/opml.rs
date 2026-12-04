@@ -1,18 +1,25 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::io::Write;
 
 use feedora_db::repo::{self, NewFeed};
 use feedora_shared::{AppError, AppResult, new_id, normalize_http_url, now_utc_iso};
+use quick_xml::Writer;
 use quick_xml::events::{BytesDecl, BytesText, Event};
-use quick_xml::{Reader, Writer};
 
 use crate::Core;
 use crate::types::{ImportSummary, TagRef};
 
+mod parse;
+
+use parse::{ParsedOutline, parse_opml};
+
 /// The namespace our own `feedora:tags` attribute lives in: an OPML reader that
 /// does not know it ignores the attribute instead of refusing the file.
 const TAG_NS: &str = "https://feedora.app/ns/opml";
+/// The attribute that carries a feed's tags through a round trip. Written by the
+/// export, read by the import, ignored by every other reader.
+const TAG_ATTRIBUTE: &str = "feedora:tags";
 
 impl Core {
     /// Writes the export to a path the reader picked in the platform save dialog.
@@ -115,18 +122,17 @@ impl Core {
     ) -> (i32, i32) {
         let mut imported = 0i32;
         let mut skipped = 0i32;
-        let mut seen: Vec<String> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
 
         for entry in entries {
             let Some(normalized) = normalize_http_url(&entry.url) else {
                 skipped += 1;
                 continue;
             };
-            if existing.contains_key(&normalized) || seen.contains(&normalized) {
+            if existing.contains_key(&normalized) || !seen.insert(normalized.clone()) {
                 skipped += 1;
                 continue;
             }
-            seen.push(normalized.clone());
 
             let feed_id = new_id();
             let inserted = self.db.with_conn(|conn| {
@@ -153,7 +159,21 @@ impl Core {
             });
 
             match inserted {
-                Ok(()) => imported += 1,
+                Ok(()) => {
+                    imported += 1;
+                    // Tags ride along in our own export; a plain OPML simply has none,
+                    // and an empty list is not worth a write of its own. A failure here
+                    // must not turn an imported feed into a skipped one.
+                    if !entry.tags.is_empty()
+                        && let Err(error) = self.set_feed_tags(&feed_id, &entry.tags)
+                    {
+                        tracing::warn!(
+                            feed_id = %feed_id,
+                            error = %error.message,
+                            "could not apply imported OPML tags"
+                        );
+                    }
+                }
                 Err(_) => skipped += 1,
             }
         }
@@ -234,166 +254,11 @@ fn write_feed(
         element = element.with_attribute(("htmlUrl", site_url));
     }
     if !joined.is_empty() {
-        element = element.with_attribute(("feedora:tags", joined.as_str()));
+        element = element.with_attribute((TAG_ATTRIBUTE, joined.as_str()));
     }
     element.write_empty().map(|_| ())
 }
 
 fn write_error(source: io::Error) -> AppError {
     AppError::internal("Could not write the OPML export").with_source(source)
-}
-
-struct ParsedOutline {
-    url: String,
-    title: String,
-    group: Option<String>,
-}
-
-/// Some exporters (MrRSS, older Reader clients) write `xmlUrl=""` on category outlines, so the
-/// key alone does not make an outline a feed — an empty value still means group.
-fn has_feed_url(attributes: &HashMap<String, String>) -> bool {
-    attributes
-        .get("xmlUrl")
-        .is_some_and(|url| !url.trim().is_empty())
-}
-
-fn outline_entry(
-    attributes: &HashMap<String, String>,
-    group: Option<String>,
-) -> Option<ParsedOutline> {
-    let url = attributes.get("xmlUrl")?;
-    if url.trim().is_empty() {
-        return None;
-    }
-    let title = attributes
-        .get("title")
-        .or_else(|| attributes.get("text"))
-        .cloned()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| url.clone());
-    Some(ParsedOutline {
-        url: url.trim().to_string(),
-        title,
-        group,
-    })
-}
-
-fn parse_opml(xml: &str) -> AppResult<Vec<ParsedOutline>> {
-    let mut reader = Reader::from_str(xml);
-    reader.config_mut().trim_text(true);
-
-    let mut entries = Vec::new();
-    let mut current_group: Option<String> = None;
-    let mut depth = 0usize;
-    let mut group_depth: Option<usize> = None;
-
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(element)) => {
-                if element.name().as_ref() != "outline" {
-                    continue;
-                }
-                depth += 1;
-                let attributes = read_attributes(&element);
-                if has_feed_url(&attributes) {
-                    if let Some(entry) = outline_entry(&attributes, current_group.clone()) {
-                        entries.push(entry);
-                    }
-                } else if group_depth.is_none() {
-                    let label = attributes
-                        .get("title")
-                        .or_else(|| attributes.get("text"))
-                        .cloned()
-                        .unwrap_or_default();
-                    let label = label.trim().to_string();
-                    if !label.is_empty() {
-                        current_group = Some(label);
-                        group_depth = Some(depth);
-                    }
-                }
-            }
-            Ok(Event::Empty(element)) => {
-                if element.name().as_ref() != "outline" {
-                    continue;
-                }
-                let attributes = read_attributes(&element);
-                if has_feed_url(&attributes)
-                    && let Some(entry) = outline_entry(&attributes, current_group.clone())
-                {
-                    entries.push(entry);
-                }
-            }
-            Ok(Event::End(element)) => {
-                if element.name().as_ref() == "outline" {
-                    if group_depth == Some(depth) {
-                        current_group = None;
-                        group_depth = None;
-                    }
-                    depth = depth.saturating_sub(1);
-                }
-            }
-            Ok(Event::Eof) => break,
-            Err(error) => {
-                return Err(AppError::parse("This file is not valid OPML").with_source(error));
-            }
-            _ => {}
-        }
-    }
-
-    Ok(entries)
-}
-
-fn read_attributes(element: &quick_xml::events::BytesStart<'_>) -> HashMap<String, String> {
-    let mut map = HashMap::new();
-    for attribute in element.attributes().flatten() {
-        let key = attribute.key.as_ref().to_string();
-        let raw = attribute.value.to_string();
-        let value = quick_xml::escape::unescape(&raw)
-            .map(|value| value.to_string())
-            .unwrap_or(raw);
-        map.insert(key, value);
-    }
-    map
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_groups_and_flat_feeds() {
-        let xml = r#"<?xml version="1.0"?>
-<opml version="2.0"><body>
-  <outline text="Tech">
-    <outline type="rss" text="Source One" xmlUrl="https://a.example/rss"/>
-  </outline>
-  <outline type="rss" title="Source Two" xmlUrl="https://b.example/feed"/>
-</body></opml>"#;
-        let entries = parse_opml(xml).expect("parse");
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].group.as_deref(), Some("Tech"));
-        assert_eq!(entries[0].title, "Source One");
-        assert_eq!(entries[1].group, None);
-        assert_eq!(entries[1].title, "Source Two");
-    }
-
-    #[test]
-    fn treats_empty_xml_url_as_group() {
-        let xml = r#"<opml version="1.0"><body>
-  <outline text="Tech" type="rss" xmlUrl="" htmlUrl="">
-    <outline text="Source One" type="rss" xmlUrl="https://a.example/rss"></outline>
-  </outline>
-  <outline text="Flat" type="rss" xmlUrl="https://b.example/feed"></outline>
-</body></opml>"#;
-        let entries = parse_opml(xml).expect("parse");
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].group.as_deref(), Some("Tech"));
-        assert_eq!(entries[1].group, None);
-    }
-
-    #[test]
-    fn ignores_outlines_without_xml_url() {
-        let xml = r#"<opml><body><outline text="group only"/></body></opml>"#;
-        assert!(parse_opml(xml).expect("parse").is_empty());
-    }
 }

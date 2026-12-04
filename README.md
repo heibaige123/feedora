@@ -43,7 +43,7 @@ on macOS, Windows and Linux, and as a mobile app on iOS and Android.
   a failed page backs off instead of re-timing out on every open. An optional extractive summary sits above the
   body, computed on the device with no model and no network.
 - **Organize and keep state** — one group and many tags per feed, drag ordering, read/unread/starred, per-view
-  filters, OPML import/export, restorable `VACUUM INTO` backups.
+  filters, and OPML import/export.
 - **Storage that trims itself** — a size cap evicts the oldest unstarred articles first, starred ones never go,
   and **Clear now** empties everything the cap is allowed to touch.
 - **A badge, not a window** — on macOS a menu-bar item carries the unread count, Refresh All and Mark All as Read;

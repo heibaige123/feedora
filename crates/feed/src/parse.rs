@@ -106,19 +106,29 @@ pub fn parse_feed(
 }
 
 fn parse_document(body: &[u8]) -> AppResult<feed_rs::model::Feed> {
-    match feed_rs::parser::parse(body) {
+    match parse_with(body) {
         Ok(feed) => Ok(feed),
         Err(source) => {
             let Some(repaired) = repair::strip_empty_text_elements(body) else {
                 tracing::warn!(error = %source, "Feed parsing failed");
                 return Err(invalid_feed());
             };
-            feed_rs::parser::parse(repaired.as_slice()).map_err(|error| {
+            parse_with(repaired.as_slice()).map_err(|error| {
                 tracing::warn!(error = %error, "Feed parsing failed after dropping empty elements");
                 invalid_feed()
             })
         }
     }
+}
+
+/// The parser is built here rather than called as `parser::parse` so the id generator
+/// is ours: feed-rs hands an entry without a link a random UUID, and that id becomes
+/// part of the entry key (see [`crate::stable_id`]).
+fn parse_with(body: &[u8]) -> Result<feed_rs::model::Feed, feed_rs::parser::ParseFeedError> {
+    feed_rs::parser::Builder::new()
+        .id_generator(crate::stable_id::stable_id)
+        .build()
+        .parse(body)
 }
 
 fn invalid_feed() -> AppError {

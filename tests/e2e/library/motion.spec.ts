@@ -43,6 +43,17 @@ test('picking the view that is already open stays silent', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openApp(page, baseFixtures);
   await expect(page.getByRole('button', { name: /First post/ })).toBeVisible();
+  // The silence has a precondition: the reader holds an article, which is the state
+  // where re-picking must not jump. With an empty reader that click legitimately
+  // reloads the list to its first row, so the transition it runs would make the
+  // round trip below read 2 and the assertion pass or fail on timing alone.
+  await page.getByRole('button', { name: /First post/ }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Reader' })
+      .frameLocator('iframe')
+      .getByRole('heading', { name: 'First post' }),
+  ).toBeVisible();
 
   const before = await count(page);
   const nav = page.getByRole('navigation', { name: 'Views' });

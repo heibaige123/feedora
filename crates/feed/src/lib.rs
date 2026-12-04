@@ -6,6 +6,7 @@ pub mod icon;
 pub mod parse;
 pub mod repair;
 mod ssrf;
+mod stable_id;
 
 pub use discover::{DiscoveredFeed, extract_feed_links, no_candidates, probe_candidates};
 pub use http::{Conditional, FeedClient, FetchResponse, Fetched};

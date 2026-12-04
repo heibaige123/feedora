@@ -59,7 +59,7 @@ fn empty_database_migrates_to_latest() {
         LATEST_VERSION,
         "migrate must return LATEST_VERSION"
     );
-    assert_eq!(LATEST_VERSION, 4, "bumped by 004_reading_position.sql");
+    assert_eq!(LATEST_VERSION, 5, "bumped by 005_drop_feeds_due_index.sql");
 
     let tables = table_names(&db);
     for expected in BUSINESS_TABLES {

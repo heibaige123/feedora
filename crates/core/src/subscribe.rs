@@ -171,7 +171,6 @@ impl Core {
                     icon_url: parsed.icon_url.clone(),
                     feed_type: Some(parsed.kind.as_str().to_string()),
                     fetched_at,
-                    next_fetch_at: crate::next_fetch_at(60),
                 },
             )
         })?;

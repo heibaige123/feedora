@@ -183,11 +183,12 @@ impl Core {
     }
 
     pub(crate) fn feed_tags(&self, feed_id: &str) -> AppResult<Vec<TagRef>> {
-        let links = self.db.with_conn(repo::tags::links)?;
-        Ok(links
+        let tags = self
+            .db
+            .with_conn(|conn| repo::tags::of_feed(conn, feed_id))?;
+        Ok(tags
             .into_iter()
-            .filter(|(linked_feed, _)| linked_feed == feed_id)
-            .map(|(_, tag)| TagRef {
+            .map(|tag| TagRef {
                 id: tag.id,
                 name: tag.name,
             })

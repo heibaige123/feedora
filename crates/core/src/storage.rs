@@ -185,8 +185,8 @@ impl Core {
     }
 }
 
-/// The bytes of the files directly inside `dir` (the icon cache and the backups
-/// folder are both flat). A missing directory is 0: nothing has been written yet.
+/// The bytes of the files directly inside `dir` (the icon cache is flat). A missing
+/// directory is 0: nothing has been written yet.
 fn dir_bytes(dir: Option<&std::path::Path>) -> i64 {
     let Some(dir) = dir else {
         return 0;

@@ -16,6 +16,10 @@ pub struct FeedRow {
     pub icon_url: Option<String>,
     pub feed_type: String,
     pub category_id: Option<String>,
+    /// Scales the error backoff, nothing else: the scheduler is the interval the
+    /// reader sets, and it fires a full pass. Kept out of the IPC payload because no
+    /// screen reads it.
+    #[serde(skip)]
     pub fetch_interval_minutes: i32,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
@@ -24,6 +28,9 @@ pub struct FeedRow {
     pub last_status: Option<String>,
     pub last_error_message: Option<String>,
     pub consecutive_failures: i32,
+    /// When this feed may be tried again after a failure, and `None` outside one: a
+    /// success clears it. It is a retry clock, not a schedule.
+    #[serde(skip)]
     pub next_fetch_at: Option<String>,
 }
 
@@ -49,7 +56,6 @@ pub struct FeedFetchSuccess {
     pub icon_url: Option<String>,
     pub feed_type: Option<String>,
     pub fetched_at: String,
-    pub next_fetch_at: String,
 }
 
 pub struct FeedFetchFailure {
@@ -149,7 +155,7 @@ pub fn record_success(conn: &Connection, success: &FeedFetchSuccess) -> AppResul
              last_error_code = NULL,
              last_error_message = NULL,
              consecutive_failures = 0,
-             next_fetch_at = ?10,
+             next_fetch_at = NULL,
              updated_at = ?9
          WHERE id = ?1",
         params![
@@ -162,20 +168,19 @@ pub fn record_success(conn: &Connection, success: &FeedFetchSuccess) -> AppResul
             success.icon_url,
             success.feed_type,
             success.fetched_at,
-            success.next_fetch_at,
         ],
     )
     .map_err(db_error)?;
     Ok(())
 }
 
-pub fn record_not_modified(conn: &Connection, id: &str, now: &str, next: &str) -> AppResult<()> {
+pub fn record_not_modified(conn: &Connection, id: &str, now: &str) -> AppResult<()> {
     conn.execute(
         "UPDATE feeds SET last_fetched_at = ?2, last_success_at = ?2, last_status = 'not_modified',
              last_error_code = NULL, last_error_message = NULL, consecutive_failures = 0,
-             next_fetch_at = ?3, updated_at = ?2
+             next_fetch_at = NULL, updated_at = ?2
          WHERE id = ?1",
-        params![id, now, next],
+        params![id, now],
     )
     .map_err(db_error)?;
     Ok(())
@@ -275,14 +280,13 @@ mod tests {
             assert_eq!(failed.consecutive_failures, 2);
             assert_eq!(failed.last_status.as_deref(), Some("error"));
 
-            record_not_modified(
-                conn,
-                "f1",
-                "2026-11-30T01:00:00.000Z",
-                "2026-11-30T02:00:00.000Z",
-            )?;
+            record_not_modified(conn, "f1", "2026-11-30T01:00:00.000Z")?;
             let recovered = get(conn, "f1")?.expect("present");
             assert_eq!(recovered.consecutive_failures, 0);
+            assert!(
+                recovered.next_fetch_at.is_none(),
+                "a success clears the retry clock"
+            );
             assert_eq!(recovered.last_status.as_deref(), Some("not_modified"));
             assert!(recovered.last_error_message.is_none());
             Ok(())

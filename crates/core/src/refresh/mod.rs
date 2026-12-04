@@ -1,5 +1,6 @@
 mod fetch;
 mod progress;
+mod schedule;
 mod store;
 
 pub use progress::RefreshListener;
@@ -12,6 +13,8 @@ use feedora_db::repo::{self, FeedFetchSuccess};
 use feedora_feed::{Conditional, Fetched};
 use feedora_shared::{AppError, AppResult, now_utc_iso};
 use futures_util::stream::{self, StreamExt};
+
+use schedule::{RefreshGuard, is_backing_off};
 
 use crate::Core;
 use crate::types::{RefreshProgress, RefreshResult, RefreshStatus};
@@ -73,13 +76,13 @@ impl Core {
         began: Instant,
     ) -> AppResult<RefreshResult> {
         if !self.local_library_is_empty(feed_id)? {
-            return self.record_not_modified(feed_id, feed, log_id, began);
+            return self.record_not_modified(feed_id, log_id, began);
         }
 
         match self.http.fetch(&feed.url_normalized, None).await {
             Ok(Fetched::Ok(response)) => self.finish_ok(feed_id, feed, log_id, began, response),
             // Answering `304` to an unconditional request means the same thing: nothing new.
-            Ok(Fetched::NotModified) => self.record_not_modified(feed_id, feed, log_id, began),
+            Ok(Fetched::NotModified) => self.record_not_modified(feed_id, log_id, began),
             Err(error) => {
                 self.record_failure(feed, &error, log_id, began)?;
                 Ok(failure_result(feed_id, &error, began))
@@ -96,14 +99,12 @@ impl Core {
     fn record_not_modified(
         &self,
         feed_id: &str,
-        feed: &repo::FeedRow,
         log_id: i64,
         began: Instant,
     ) -> AppResult<RefreshResult> {
         let now = now_utc_iso();
-        let next = crate::next_fetch_at(i64::from(feed.fetch_interval_minutes));
         self.db.with_conn(|conn| {
-            repo::feeds::record_not_modified(conn, feed_id, &now, &next)?;
+            repo::feeds::record_not_modified(conn, feed_id, &now)?;
             repo::logs::finish(
                 conn,
                 log_id,
@@ -159,7 +160,7 @@ impl Core {
             began,
             inserted,
         };
-        self.record_fetch(feed_id, feed, &response, &parsed, log)?;
+        self.record_fetch(feed_id, &response, &parsed, log)?;
         // A full library only grows here, and a failed trim must not fail a refresh
         // that already stored its articles.
         if let Err(error) = self.enforce_storage_limit() {
@@ -179,7 +180,6 @@ impl Core {
     fn record_fetch(
         &self,
         feed_id: &str,
-        feed: &repo::FeedRow,
         response: &feedora_feed::FetchResponse,
         parsed: &feedora_feed::ParsedFeed,
         log: FetchLog,
@@ -199,7 +199,6 @@ impl Core {
                     icon_url: parsed.icon_url.clone(),
                     feed_type: Some(parsed.kind.as_str().to_string()),
                     fetched_at: now.clone(),
-                    next_fetch_at: crate::next_fetch_at(i64::from(feed.fetch_interval_minutes)),
                 },
             )?;
             repo::logs::finish(
@@ -221,6 +220,13 @@ impl Core {
     }
 
     pub async fn refresh_all(&self) -> AppResult<Vec<RefreshResult>> {
+        // The caller that arrives second has nothing to do: the run in flight is
+        // already walking the same feeds, and the window is showing its progress. An
+        // empty answer is what a second request gets either way.
+        let Some(_running) = RefreshGuard::try_acquire(&self.refresh_in_flight) else {
+            tracing::info!("a full refresh is already running; not starting a second");
+            return Ok(Vec::new());
+        };
         let feeds = self.db.with_conn(repo::feeds::list)?;
         let now = now_utc_iso();
         let due: Vec<_> = feeds
@@ -290,12 +296,6 @@ fn elapsed_ms(began: Instant) -> i32 {
     i32::try_from(began.elapsed().as_millis()).unwrap_or(i32::MAX)
 }
 
-// A bulk refresh honours the error backoff; refreshing one feed by hand does not,
-// because that click is exactly the user asking to retry now.
-fn is_backing_off(last_status: Option<&str>, next_fetch_at: Option<&str>, now: &str) -> bool {
-    last_status == Some("error") && next_fetch_at.is_some_and(|next| next > now)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -303,8 +303,6 @@ mod tests {
     use feedora_db::Database;
 
     use super::*;
-
-    const NOW: &str = "2026-12-02T12:00:00.000Z";
 
     fn core_with_one_stored_article() -> Core {
         let db = Database::open_in_memory().expect("in-memory db");
@@ -358,6 +356,23 @@ mod tests {
     }
 
     #[test]
+    fn a_second_full_refresh_returns_nothing_while_one_runs() {
+        let core = core_with_one_stored_article();
+        let runtime = tokio::runtime::Runtime::new().expect("runtime");
+
+        // Hold the flag the way a pass in flight holds it.
+        core.refresh_in_flight
+            .store(true, std::sync::atomic::Ordering::Release);
+        let results = runtime.block_on(core.refresh_all()).expect("refresh");
+        assert!(results.is_empty(), "a second pass must not start");
+        assert!(
+            core.refresh_in_flight
+                .load(std::sync::atomic::Ordering::Acquire),
+            "and it must not release the flag the first pass owns"
+        );
+    }
+
+    #[test]
     fn a_purged_feed_asks_the_server_again() {
         let core = core_with_one_stored_article();
         assert!(!core.local_library_is_empty("f1").expect("read entries"));
@@ -367,30 +382,5 @@ mod tests {
             core.local_library_is_empty("f1").expect("read entries"),
             "a feed emptied by the purge must not trust the 304 it still gets"
         );
-    }
-
-    #[test]
-    fn erroring_feeds_wait_out_their_backoff() {
-        assert!(is_backing_off(
-            Some("error"),
-            Some("2026-12-02T13:00:00.000Z"),
-            NOW
-        ));
-    }
-
-    #[test]
-    fn healthy_and_expired_feeds_are_fetched() {
-        assert!(!is_backing_off(
-            Some("ok"),
-            Some("2026-12-02T13:00:00.000Z"),
-            NOW
-        ));
-        assert!(!is_backing_off(
-            Some("error"),
-            Some("2026-12-02T11:00:00.000Z"),
-            NOW
-        ));
-        assert!(!is_backing_off(Some("error"), None, NOW));
-        assert!(!is_backing_off(None, None, NOW));
     }
 }

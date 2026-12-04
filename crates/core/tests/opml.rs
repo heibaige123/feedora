@@ -71,6 +71,40 @@ fn group_id_of(core: &Core) -> String {
 }
 
 #[test]
+fn export_then_import_round_trips_tags() {
+    let source = core_with_feeds();
+    source
+        .set_feed_tags("f1", &["rust".to_string(), "reading".to_string()])
+        .expect("tag the feed");
+
+    let xml = source.export_opml().expect("export");
+    // Tag order is the tag table's (name, NOCASE), not the order they were set in.
+    assert!(xml.contains("feedora:tags=\"reading,rust\""), "{xml}");
+
+    let target = empty_core();
+    target.import_opml(&xml).expect("import");
+
+    let feeds = target.list_feeds().expect("list feeds");
+    let tagged = feeds
+        .iter()
+        .find(|feed| feed.feed.title == "Source One")
+        .expect("Source One");
+    let mut names: Vec<&str> = tagged.tags.iter().map(|tag| tag.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        vec!["reading", "rust"],
+        "the export's tags must land"
+    );
+
+    let untagged = feeds
+        .iter()
+        .find(|feed| feed.feed.title == "Source Two")
+        .expect("Source Two");
+    assert!(untagged.tags.is_empty());
+}
+
+#[test]
 fn import_skips_duplicates_and_invalid_urls() {
     let core = empty_core();
     let xml = r#"<opml version="2.0"><body>

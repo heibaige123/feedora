@@ -246,10 +246,13 @@ pub fn request_sync(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(SYNC_DEBOUNCE);
+        sync_now(&app);
+        // Cleared *after* the count, not before: a write that lands while the query
+        // runs has to schedule another pass, or the badge stays one behind until
+        // something else changes.
         if let Some(state) = app.try_state::<TrayState>() {
             state.scheduled.store(false, Ordering::Release);
         }
-        sync_now(&app);
     });
 }
 
