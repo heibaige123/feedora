@@ -22,10 +22,20 @@ sources and content hashes; update skills with `npx skills update`.
 
 ## Application dependencies
 
-The dependencies that ship inside the app are declared in
-`src/modules/settings/model/licenses.ts` (direct dependencies only: name,
-license, homepage) and shown in Settings → Licenses. Add or drop an entry there
-in the same commit as the dependency change; versions stay out of the notice,
-since `Cargo.lock` and `pnpm-lock.yaml` already pin them. Transitive
-dependencies keep their own licenses — `cargo deny` (`pnpm lint:supply`) is what
-keeps that tree admissible.
+The dependencies that ship inside the app live in
+`src/modules/settings/model/licenses/` — one file per group, all rendered in
+Settings → Licenses. Every entry carries `ids`: the exact `package.json` key or
+Cargo dependency name it stands for, which is what makes the notice checkable.
+`pnpm lint:rules` fails when a direct dependency has no entry
+(`licenses/coverage`), when an entry claims a name no manifest declares any more
+(`licenses/stale-id`), or when two entries claim the same name
+(`licenses/duplicate-id`). Versions stay out of the notice, since `Cargo.lock`
+and `pnpm-lock.yaml` already pin them.
+
+This is a courtesy list, not a licence-delivery artifact: it names each
+dependency and links its homepage, but ships no copyright lines and no licence
+texts — which is what MIT and Apache-2.0 ask for when the binary is handed to
+someone else. A public signed bundle needs a generated notice (`cargo about` over
+the lockfile, bundled next to the app); that is a known gap, not an oversight of
+this list. Transitive dependencies keep their own licences — `cargo deny`
+(`pnpm lint:supply`) is what keeps that tree admissible.

@@ -3,10 +3,11 @@
 import { checkBackend } from './rules/backend.ts';
 import { checkConfig } from './rules/config.ts';
 import { checkFrontend } from './rules/frontend.ts';
+import { checkLicenses } from './rules/licenses.ts';
 import type { Violation } from './rules/scan.ts';
 
 const violations: Violation[] = [];
-for (const check of [checkFrontend, checkBackend, checkConfig]) check(violations);
+for (const check of [checkFrontend, checkBackend, checkConfig, checkLicenses]) check(violations);
 
 if (violations.length > 0) {
   const rules = new Set(violations.map((violation) => violation.rule));

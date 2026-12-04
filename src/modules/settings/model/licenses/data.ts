@@ -1,0 +1,127 @@
+// Settings → Licenses, data group. `ids` is the manifest name
+// `pnpm lint:rules` matches; `name` is only what the panel prints.
+export const DATA_ENTRIES = [
+  { name: 'SQLite', license: 'Public Domain', url: 'https://sqlite.org', ids: ['sqlite'] },
+  {
+    name: 'rusqlite',
+    license: 'MIT',
+    url: 'https://github.com/rusqlite/rusqlite',
+    ids: ['rusqlite'],
+  },
+  {
+    name: 'flate2',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/rust-lang/flate2-rs',
+    ids: ['flate2'],
+  },
+  {
+    name: 'serde',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/serde-rs/serde',
+    ids: ['serde'],
+  },
+  {
+    name: 'serde_json',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/serde-rs/json',
+    ids: ['serde_json'],
+  },
+  { name: 'tokio', license: 'MIT', url: 'https://github.com/tokio-rs/tokio', ids: ['tokio'] },
+  {
+    name: 'time',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/time-rs/time',
+    ids: ['time'],
+  },
+  {
+    name: 'sha2',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/RustCrypto/hashes',
+    ids: ['sha2'],
+  },
+  {
+    name: 'uuid',
+    license: 'Apache-2.0 OR MIT',
+    url: 'https://github.com/uuid-rs/uuid',
+    ids: ['uuid'],
+  },
+  {
+    name: 'thiserror',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/dtolnay/thiserror',
+    ids: ['thiserror'],
+  },
+  {
+    name: 'tracing',
+    license: 'MIT',
+    url: 'https://github.com/tokio-rs/tracing',
+    ids: ['tracing', 'tracing-appender', 'tracing-subscriber'],
+  },
+  {
+    name: 'specta',
+    license: 'MIT',
+    url: 'https://github.com/specta-rs/specta',
+    ids: ['specta', 'specta-typescript', 'tauri-specta'],
+  },
+  {
+    name: 'base64',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/marshallpierce/rust-base64',
+    ids: ['base64'],
+  },
+  {
+    name: 'const-hex',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/danipopes/const-hex',
+    ids: ['const-hex'],
+  },
+  {
+    name: 'parking_lot',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/Amanieu/parking_lot',
+    ids: ['parking_lot'],
+  },
+  {
+    name: 'dashmap',
+    license: 'MIT',
+    url: 'https://github.com/xacrimon/dashmap',
+    ids: ['dashmap'],
+  },
+  {
+    name: 'futures-util',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/rust-lang/futures-rs',
+    ids: ['futures-util'],
+  },
+  {
+    name: 'atomic-write-file',
+    license: 'BSD-3-Clause',
+    url: 'https://github.com/andreacorbellini/rust-atomic-write-file',
+    ids: ['atomic-write-file'],
+  },
+  {
+    name: 'subtle',
+    license: 'BSD-3-Clause',
+    url: 'https://github.com/dalek-cryptography/subtle',
+    ids: ['subtle'],
+  },
+  { name: 'axum', license: 'MIT', url: 'https://github.com/tokio-rs/axum', ids: ['axum'] },
+  {
+    name: 'tower-http',
+    license: 'MIT',
+    url: 'https://github.com/tower-rs/tower-http',
+    ids: ['tower-http'],
+  },
+  {
+    name: 'jieba-rs',
+    license: 'MIT',
+    url: 'https://github.com/messense/jieba-rs',
+    ids: ['jieba-rs'],
+  },
+  {
+    name: 'stop-words',
+    license: 'MIT OR Apache-2.0',
+    url: 'https://github.com/cmccomb/rust-stop-words',
+    ids: ['stop-words'],
+  },
+] as const;
