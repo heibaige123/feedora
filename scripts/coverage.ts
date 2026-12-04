@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+
+import { aggregate, filesOf, missing, shortfalls, table } from './coverage/floors.ts';
 
 const cargoHome = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
 const rustupHome = process.env.RUSTUP_HOME ?? join(homedir(), '.rustup');
@@ -70,18 +72,69 @@ if (!toolchain) {
   );
 }
 
-const result = spawnSync(
-  rustup,
-  ['run', toolchain, 'cargo', 'llvm-cov', ...process.argv.slice(2)],
-  {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      RUSTUP_TOOLCHAIN: toolchain,
-      CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? 'target/llvm-cov',
-      PATH: [dirname(rustup), join(cargoHome, 'bin'), process.env.PATH].filter(Boolean).join(':'),
-    },
+// `--json` owns stdout, so it is captured instead of streamed: the test binaries write
+// their own output to stderr, and a report mixed into that stream would not parse.
+const args = ['run', toolchain, 'cargo', 'llvm-cov', ...process.argv.slice(2)];
+// Not `--summary-only`: that keeps the per-crate totals but drops the file list, and
+// the floors are per crate, not per workspace.
+const result = spawnSync(rustup, [...args, '--json'], {
+  stdio: ['inherit', 'pipe', 'inherit'],
+  maxBuffer: 256 * 1024 * 1024,
+  encoding: 'utf8',
+  env: {
+    ...process.env,
+    RUSTUP_TOOLCHAIN: toolchain,
+    CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? 'target/llvm-cov',
+    PATH: [dirname(rustup), join(cargoHome, 'bin'), process.env.PATH].filter(Boolean).join(':'),
   },
-);
+});
 
-process.exit(result.status ?? 1);
+if (result.status !== 0) {
+  // A red test run is the reason there is no coverage to judge; the suite already said
+  // so, and a second failure message here would only bury it.
+  process.exit(result.status ?? 1);
+}
+
+const files = filesOf(parseReport(result.stdout));
+if (files.length === 0) fail('cargo llvm-cov printed no usable JSON report');
+
+const crates = measuredCrates();
+const measured = aggregate(files);
+const unmeasured = missing(crates, measured);
+if (unmeasured.length > 0) {
+  fail(`no coverage reported for ${unmeasured.join(', ')} — a floor nobody measured is not a pass`);
+}
+
+process.stdout.write(`${table(crates, measured)}\n`);
+
+// The floors are reported on every run and enforced only with `--strict`: three crates
+// are still under the AGENTS §8 line (see TODO T17), and a gate that is red on main is
+// not a gate — it just teaches everyone to pass `--strict` past it.
+const verdicts = shortfalls(crates, measured);
+const strict = process.argv.includes('--strict');
+for (const verdict of verdicts) {
+  const line = `[coverage] ${verdict.crate}: ${verdict.metric} ${verdict.actual.toFixed(1)}% is below the ${verdict.floor}% floor (AGENTS §8)`;
+  if (strict) console.error(line);
+  else console.warn(`${line} — measured, not enforced (pass --strict)`);
+}
+if (strict && verdicts.length > 0) process.exit(1);
+
+/** The report itself. The slice guards against a stray line before the JSON. */
+function parseReport(stdout: string): unknown {
+  const start = stdout.indexOf('{');
+  const end = stdout.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(stdout.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+/** Every workspace crate that is library code: `crates/*`, minus the shell. */
+function measuredCrates(): string[] {
+  return readdirSync('crates', { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted();
+}

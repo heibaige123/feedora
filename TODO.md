@@ -267,6 +267,15 @@ and the two frontend budgets are asserted once.
 
 ### T17 · Enforce the coverage thresholds · M
 
+**Where it stands** — the mechanism landed: `scripts/coverage.ts` reads
+`cargo llvm-cov --json`, `scripts/coverage/floors.ts` aggregates per crate and is unit-tested, the run
+prints `crate lines actual/floor`, and `--strict` fails naming crate, metric and floor. Three crates are
+under the documented line, measured on 2026-12-04: **core 73.2%** (~180 lines short, mostly
+`subscribe.rs` 187/217 uncovered, `refresh/mod.rs` 153, `body.rs` 113), **feed 74.6%** (~66 short:
+`http.rs` 152, `icon/fetch.rs` 101), **api 77.3%** (~23 short: `routes/feeds.rs` 51, `routes/taxonomy.rs`
+48). Closing them is the remaining work; then `pnpm test:coverage --strict` goes into the `full` CI job and
+the pre-push hook, and this entry is deleted.
+
 **Why** — AGENTS §8 promises `crates/shared` ≥ 90% and the other core crates ≥ 80% statements / 75% branches,
 but `pnpm test:coverage` only prints the table: `cargo llvm-cov` runs without `--fail-under-*`, and a
 workspace-wide floor would be dragged down by `src-tauri` (an uncovered UI shell), so one global number

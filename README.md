@@ -95,7 +95,7 @@ Checks (see `AGENTS.md` §3 for the full list):
 ```bash
 pnpm check         # typecheck + lint + format check + unit tests
 pnpm test:e2e      # Playwright against a production build (fake Tauri core)
-pnpm test:coverage # cargo llvm-cov + vitest coverage
+pnpm test:coverage # cargo llvm-cov, per crate against the AGENTS §8 floors
 pnpm lint:supply   # cargo deny (licenses, TLS backends, sources)
 ```
 

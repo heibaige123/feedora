@@ -195,8 +195,10 @@ Where each suite lives: `docs/ARCHITECTURE.md` §4.
   `pnpm check`. Tracing defaults to `on-first-retry`; add `--trace on` to debug a run.
 - No real-app (WebDriver) layer: `tauri-driver` is Linux/Windows only. Re-adding one means deciding the
   driver story again.
-- Coverage targets: `crates/shared` ≥90%, other core crates ≥80% statements / 75% branches. `pnpm test:coverage`
-  reports them but does not fail on them yet (TODO T17).
+- Coverage targets: `crates/shared` ≥90% lines, other `crates/*` ≥80% lines / 75% branches. `pnpm test:coverage`
+  aggregates `cargo llvm-cov --json` per crate (`scripts/coverage/floors.ts`, unit-tested), prints the table
+  against those floors and names every crate below them; `--strict` is what exits non-zero. Three crates are
+  still under the line (TODO T17 records the gap), so the default run measures and warns.
 - Never delete tests or loosen assertions to make things pass; never leave `#[ignore]` on main.
 
 ## 9. Documentation

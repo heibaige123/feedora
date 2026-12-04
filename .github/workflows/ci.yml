@@ -120,8 +120,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - name: cargo llvm-cov
-        # Reports the per-crate targets in AGENTS §8 but does not fail on them yet;
-        # see TODO T17.
+        # Prints the per-crate table against the AGENTS §8 floors and names what is
+        # below. Add `--strict` once TODO T17's three crates are up: a gate that is
+        # red on main teaches everyone to skip it.
         run: pnpm test:coverage
 
   # No bundle job here on purpose. `release.yml` builds the macOS / Windows / Linux
