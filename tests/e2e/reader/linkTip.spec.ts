@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { baseFixtures } from '../support/fixtures';
-import { openApp } from '../support/harness';
+import { callsOf, nextFrame, openApp } from '../support/harness';
 
 const withLinks = {
   ...baseFixtures,
@@ -12,6 +12,16 @@ const withLinks = {
         '<p>In the body, <a href="/posts/hello">Hello</a> is a relative address, ' +
         '<a href="https://example.com/very/long/path?with=query&amp;and=more">long link</a> is absolute.</p>' +
         '<p><a href="#section-2">in-page jump</a> has no address to show.</p>',
+    },
+  },
+};
+
+const withMail = {
+  ...baseFixtures,
+  details: {
+    a1: {
+      ...baseFixtures.details.a1!,
+      contentHtml: '<p>Write to <a href="mailto:hi@example.com">hi@example.com</a>.</p>',
     },
   },
 };
@@ -121,4 +131,35 @@ test('body links have no underline until hover grows it from left to right', asy
     .toBe('100% 1.5px');
 
   expect((await read('a[href="#section-2"]'))?.arrow).toBe('none');
+});
+
+const opened = async (page: Parameters<typeof callsOf>[0]): Promise<string[]> =>
+  (await callsOf(page))
+    .filter((call) => call.cmd === 'plugin:opener|open_url')
+    .map((call) => String(call.args['url']));
+
+test('clicking a body link opens it outside the frame', async ({ page }) => {
+  await openApp(page, withLinks);
+  await page.getByRole('button', { name: /First post/ }).click();
+
+  const frame = page.frameLocator('iframe');
+  await frame.getByRole('link', { name: 'Hello' }).click();
+
+  await expect.poll(() => opened(page)).toEqual(['https://a.example.com/posts/hello']);
+  // The frame still holds the article: the click handed the address out instead of
+  // navigating the document that the sandbox cannot leave.
+  await expect(frame.getByRole('heading', { name: 'First post' })).toBeVisible();
+
+  // An in-page jump belongs to the article, so it never reaches the opener.
+  await frame.getByRole('link', { name: 'in-page jump' }).click();
+  await nextFrame(page);
+  expect(await opened(page)).toEqual(['https://a.example.com/posts/hello']);
+});
+
+test('a mailto link in an article is handed to the opener too', async ({ page }) => {
+  await openApp(page, withMail);
+  await page.getByRole('button', { name: /First post/ }).click();
+
+  await page.frameLocator('iframe').getByRole('link', { name: 'hi@example.com' }).click();
+  await expect.poll(() => opened(page)).toEqual(['mailto:hi@example.com']);
 });

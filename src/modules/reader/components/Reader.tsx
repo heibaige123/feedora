@@ -20,6 +20,7 @@ import { attachCodeCopy } from '@/modules/reader/lib/readerCopy';
 import { containsCode, containsDiagram } from '@/modules/reader/lib/codeBlocks';
 import { useDiagramReady } from '@/modules/reader/lib/diagrams';
 import { useHighlightReady } from '@/modules/reader/lib/highlight';
+import { attachLinkOpen } from '@/modules/reader/lib/readerLinks';
 import { attachLinkTip } from '@/modules/reader/lib/readerLinkTip';
 import { attachImageZoom, type ReaderImage } from '@/modules/reader/lib/readerImages';
 import { attachShortcutForwarding } from '@/modules/reader/lib/readerKeys';
@@ -150,11 +151,13 @@ export function Reader({
     const frame = frameRef.current;
     if (!frame) return () => {};
     const detachCopy = attachCodeCopy(frame);
+    const detachLinks = attachLinkOpen(frame);
     const detachTip = attachLinkTip(frame);
     const detachKeys = attachShortcutForwarding(frame);
     const detachImages = attachImageZoom(frame, openZoom);
     return () => {
       detachCopy();
+      detachLinks();
       detachTip();
       detachKeys();
       detachImages();

@@ -56,8 +56,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let config = hide_title_bar(config);
 
     let window = WebviewWindowBuilder::from_config(app, &config)?
-        // wry reports subframe navigations here too, so external links clicked in
-        // the article iframe are rejected and handed to the platform opener.
+        // A backstop, not the path a reader's click takes: the body's links are opened
+        // by the renderer (`readerLinks.ts`), because a click inside a sandboxed `blob:`
+        // body never reaches this hook. What it still catches is any other navigation
+        // that would replace the app with a page.
         .on_navigation(|url| {
             if is_app_url(url) {
                 return true;
